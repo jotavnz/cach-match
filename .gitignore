@@ -1,0 +1,19 @@
+# Credenciales — nunca al repositorio
+.env
+.env.*
+*.pem
+*.key
+
+# El .mcp.json SÍ se puede commitear: el token va por variable de entorno,
+# nunca escrito en el archivo. Si alguna vez aparece un "sbp_" ahí dentro,
+# es un error: sacalo y revoca el token.
+
+# Artefactos generados — se reconstruyen con los scripts
+cache-match.html
+
+# Sistema
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini

@@ -1,0 +1,77 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+const OUT=document.getElementById('out'); const o=[]; const flush=()=>OUT.textContent=o.join('\n');
+try{
+const d=await (await fetch('../data/catalog.json')).json();
+const P=d.products.filter(p=>(p.kind||'perfume')==='perfume');
+engine.loadCatalog(d.products);
+const single=QUESTIONS.filter(q=>!q.multi);
+function bank(){const out=[];const rec=(i,acc)=>{
+  if(i===single.length){out.push({...acc,signature:[]});return}
+  for(const opt of single[i].options)rec(i+1,{...acc,[single[i].key]:opt.value});};rec(0,{});return out}
+const B=bank();
+
+// que valores reclama cada perfume en cada dimension
+const VOCAB={
+  occasion:{daily:['daily'],office:['office'],date:['date'],party:['party','night']},
+  climate:{heat:['heat'],warm:['warm'],cool:['cool']},
+  sillage:{close:['soft'],room:['strong'],statement:['intense']},
+  style:{fresh:['fresh','clean'],sweet:['sweet','fruity'],elegant:['elegant','woody'],gourmand:['gourmand','amber']},
+  risk:{safe:['safe'],premium:['premium','designer'],strong:['strong','intense']},
+};
+function reclama(p,dim){
+  const v=VOCAB[dim]; if(!v)return null;
+  return Object.keys(v).filter(k=>v[k].some(t=>p.tags.includes(t)));
+}
+/**
+ * Credito por honrar una dimension, dividido por cuantos valores reclama.
+ * Un perfume que dice servir para las 4 ocasiones aporta 1/4 al pedir
+ * "cita"; uno que solo dice "cita" aporta 1. Reclamar todo deja de pagar.
+ */
+function fitEspecifico(p,a){
+  let s=0;
+  for(const dim of ['occasion','climate','sillage','style','risk']){
+    const rec=reclama(p,dim); if(!rec||!rec.length)continue;
+    if(rec.includes(a[dim])) s += 1/rec.length;
+  }
+  // las dimensiones de valor unico se quedan como estan
+  if(engine.productGender(p)===a.person) s+=1;
+  if(a.school && a.school!=='none' && p.school===a.school) s+=2;
+  if(a.concentration==='lasting' && (p.conc==='lasting'||p.conc==='max')) s+=1;
+  else if(a.concentration==='light' && p.conc==='light') s+=1;
+  return s;
+}
+
+function medir(label, fitFn, desempate){
+  const pick=arr=>{const out=[],seen={};
+    for(const it of arr){if(out.length>=4)break; if(seen[it.brand])continue; out.push(it);seen[it.brand]=1}return out};
+  const win=new Map(), t4=new Set();
+  let n=0, sumDim=0, todas=0;
+  for(const a of B){
+    const scored=P.filter(p=>engine.productGender(p)===a.person).map(p=>{
+      const raw=engine.scoreProduct(p,a); if(raw<=-9999)return null;
+      return {...p, raw, fit:fitFn(p,a), esp: -(p.tags.length)};
+    }).filter(Boolean).sort((x,y)=> y.fit-x.fit || (desempate==='esp'? y.esp-x.esp : y.raw-x.raw));
+    const r=pick(scored);
+    if(!r.length)continue; n++;
+    win.set(r[0].sku,(win.get(r[0].sku)||0)+1);
+    r.forEach(p=>t4.add(p.sku));
+    const dims=engine.fitDimensions(r[0],a);
+    sumDim+=dims; if(dims===8)todas++;
+  }
+  const sh=[...win.values()].sort((x,y)=>y-x);
+  const p=x=>String(Math.round(x*100)).padStart(3)+'%';
+  o.push(`  ${label.padEnd(40)} ${String(win.size).padStart(3)}  ${p(win.size/P.length)}  ${p(sh.slice(0,10).reduce((s,x)=>s+x,0)/n)}  ${p(sh[0]/n)}  ${(sumDim/n).toFixed(2)}  ${p(todas/n)}`);
+}
+o.push('EXPERIMENTO — ¿que arregla que ganen los comodines?');
+o.push('─'.repeat(80));
+o.push('  variante                                 ganan cobert top10 maxsh  dims  8/8');
+medir('A · como esta hoy', (p,a)=>engine.fitCount(p,a), 'raw');
+medir('B · desempate por especificidad', (p,a)=>engine.fitCount(p,a), 'esp');
+medir('C · encaje ponderado por especificidad', fitEspecifico, 'raw');
+medir('D · C + desempate por especificidad', fitEspecifico, 'esp');
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+flush();
+</script></body></html>

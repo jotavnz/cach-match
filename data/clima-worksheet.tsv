@@ -1,0 +1,104 @@
+# LOS 99 SIN ETIQUETA DE CLIMA — el cuello de botella medido.
+# Los 28 productos que nunca aparecen en ningun resultado estan todos aqui.
+# Rellenar CLIMA con: calor / templado / frio  (uno o varios, separados por coma)
+# Rellenar OCASION solo si la columna dice que falta.
+part	marca	perfume	genero	notas	acordes	CLIMA	falta_ocasion
+ZX_PE-AFN-U-075288	Afnan	Afnan 9 Pm Rebel 3.4 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-AFN-W-070573	Afnan	Afnan Turathi Purple 3.0 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-AFN-W-070597	Afnan	Afnan Turathi Red  3.0 Edp Women	women	ámbar,azafrán,dulce,madera	dulce,ambarado,elegante		
+ZX_PE-AH-W-130849	Al Haramain	Al Haramain Junoon Rose 2.5 Oz EDP for Women	women	floral,rosa,jazmín,almizcle	floral,elegante		
+ZX_PE-AU-W-094151	Armaf	Armaf Club De Nuit 3.6 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-AU-W-801116	Armaf	Armaf Club De Nuit Maleka 3.6 Oz EDP  for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-AU-U-132120	Armaf	Armaf Club de Nuit Milestone 3.6 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-AU-M-164176	Armaf	Armaf Club De Nuit Red Untold 3.6 Oz EDP for Men	men	ámbar,azafrán,dulce,madera	dulce,ambarado,elegante		
+ZX_PE-AU-M-810613	Armaf	Armaf Delights Bon Bon 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-AU-W-102253	Armaf	Armaf La Rosa 3.4 Oz Edp Women	women	floral,rosa,jazmín,almizcle	floral,elegante		
+ZX_PE-AU-W-188622	Armaf	Armaf Odyssey Candee 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-AU-U-809525	Armaf	Armaf Odyssey Go Mango Topical 3.4 Oz EDP Unisex	unisex	frutas,dulce,almizcle,jugoso	dulce,frutal		
+ZX_PE-AU-U-807217	Armaf	Armaf Odyssey Marshmallow 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-AU-U-805664	Armaf	Armaf Odyssey Montagne Mountain 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-AU-U-805787	Armaf	Armaf Odyssey Revolution Ultra 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-AU-W-800959	Armaf	Armaf Yum Yum 3.4 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-ATR-U-296026	Atralia	Atralia Amazonas Drift 3.4 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-BHA-U-062769	Bharara	Bharara Rome Imagine 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	dulce,amaderado,ambarado		
+ZX_PE-BHA-W-062509	Bharara	Bharara Rome Pour 3.4 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-BS-W-567442	Britney Spears	Britney Spears Circus Fantasy 3.4 Oz EDP for Women	women	frutas,dulce,almizcle,jugoso	dulce,frutal		
+ZX_PE-BS-W-065405	Britney Spears	Britney Spears Fantasy 3.4 Oz EDP for Women	women	frutas,dulce,almizcle,jugoso	dulce,frutal		
+ZX_PE-BS-W-191814	Britney Spears	Britney Spears Fantasy Intimate 3.4 EDP for Women	women	frutas,dulce,almizcle,jugoso	dulce,frutal		
+ZX_PE-BS-W-094665	Britney Spears	Britney Spears Fantasy Midnight 3.4 Oz EDP for Women	women	frutas,dulce,almizcle,jugoso	dulce,frutal		
+ZX_PE-C-W-533205	Cacharel	Cacharel Anais Anais 3.4 Oz EDT for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-CH-W-865439	Carolina Herrera	Carolina Herrera 212 Sexy 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral,elegante		
+ZX_PE-0-W-794536	Christian Audigier	Christian Audigier Ed Hardy 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-EH-W-190017	Christian Audigier	Christian Audigier Hearts & Daggers 3.4 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-CQ-W-881429	Clinique	Clinique Happy Heart 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-CO-W-126571	Coach	Coach Wild Rose 3.0 Oz Edp Women	women	floral,rosa,jazmín,almizcle	floral,elegante		
+ZX_PE-DM-M-761880	Dumont	Dumont Nitro Red 3.4 Oz Edp Men	men	ámbar,azafrán,dulce,madera	dulce,ambarado,elegante		
+ZX_PE-EA-W-390600	Elizabeth Arden	Elizabeth Arden 5TH Avenue 4.2 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-EMP-U-524893	Emper	Emper Stallion 53 By Emper 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-FI-M-294623	Fila	Fila Red 3.4 Oz Edt Men	men	ámbar,azafrán,dulce,madera	dulce,ambarado,elegante		
+ZX_PE-AU-W-106145	Flavia	Flavia Flavia Ampario 3.4 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-FW-U-372723	Fragrance World	Fragrance World Spectre Ghost 2.7 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-GI-W-394643	Givenchy	Givenchy Hot Couture 3.4 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-GI-W-432918	Givenchy	Givenchy Ysatis 3.4 Oz Edt Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-HB-W-830393	Hugo Boss	Hugo Boss Alive 2.7 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-JL-W-080304	Jennifer Lopez	Jennifer Lopez Glow 3.4 Oz EDT for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-JD-W-342016	Jesus del Pozo	Jesus del Pozo Halloween 3.4 Oz EDT for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-JM-W-075343	Jimmy Choo	Jimmy Choo Illicit Flower 3.4 Oz Edt Women	women	floral,rosa,jazmín,almizcle	floral,elegante		
+ZX_PE-KP-W-125167	Katy Perry	Katy Perry Mad Love 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-K-W-384064	Kenzo	Kenzo World Power 2.5 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LA-W-612768	Lancome	Lancome La Vie Est Belle 1.7 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LT-U-591568	Lattafa	Lattafa Ajayeb Dubai Portrait 3.4 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-U-341826	Lattafa	Lattafa Ana Abiyedh Coral 2.0 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-W-598338	Lattafa	Lattafa Angham 3.4 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-U-598918	Lattafa	Lattafa Atheeri 3.4 Oz Edp Woman	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LT-W-598925	Lattafa	Lattafa Dalal 3.4 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LT-W-456041	Lattafa	Lattafa Fakhar 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LT-W-738504	Lattafa	Lattafa Haya 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LT-W-593180	Lattafa	Lattafa Hayaati Florence 3.4 Oz EDP for Women	women	floral,rosa,jazmín,almizcle	floral,elegante		
+ZX_PE-LT-W-599120	Lattafa	Lattafa Her Confession 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LT-U-590189	Lattafa	Lattafa Maahir Legacy 3.4 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-W-732496	Lattafa	Lattafa Mayar 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LT-U-598956	Lattafa	Lattafa Mishlah 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-W-598796	Lattafa	Lattafa Petra 3.4 OZ EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LT-U-592695	Lattafa	Lattafa Pride Affection 3.4 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-M-592909	Lattafa	Lattafa Pride Vintage Radio 3.4 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-U-739020	Lattafa	Lattafa Qaed Al Fursan Unlimited 3.0 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-W-450605	Lattafa	Lattafa Qimmah 3.4 Oz  Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LT-U-593685	Lattafa	Lattafa Rave Now 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-LT-U-456485	Lattafa	Lattafa Rave Now 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-U-590349	Lattafa	Lattafa Rave Now White 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-U-738481	Lattafa	Lattafa Sakeena 3.4 Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-U-595764	Lattafa	Lattafa Teriaq 3.4 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-LT-W-730515	Lattafa	Lattafa Yara 3.4 Oz EDP for Women	women	dulce,cremoso,vainilla,frutal	dulce		
+ZX_PE-LT-W-591421	Lattafa	Lattafa Yara Moi 3.4 Oz EDP Unisex	unisex	dulce,cremoso,vainilla,frutal	dulce		
+ZX_PE-LT-W-594552	Lattafa	Lattafa Yara Tous 3.4 Oz EDP for Unisex	unisex	dulce,cremoso,vainilla,frutal	dulce		
+ZX_PE-MA-W-730089	Maison Alhambra	Maison Alhambra  Como Moiselle 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-MA-W-340485	Maison Alhambra	Maison Alhambra Celeste 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-MA-W-459196	Maison Alhambra	Maison Alhambra Delilah 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-MA-U-340553	Maison Alhambra	Maison Alhambra Jean Lowe Vibe 3.4 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-MA-U-735794	Maison Alhambra	Maison Alhambra Lovely Cherie 2.7 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-MJ-W-461881	Marc Jacobs	Marc Jacobs Perfect 3.4 Oz EDT for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-MZ-W-026248	Mercedes Benz	Mercedes Benz Rose 3 Oz Edt Women	women	floral,rosa,jazmín,almizcle	floral,elegante		
+ZX_PE-MO-U-878611	Moschino	Moschino Toy 2 Pearl 3.4 Oz Edp Unisex	unisex	frutas,dulce,almizcle,jugoso	dulce,frutal		
+ZX_PE-PP-W-600192	Paloma Picasso	Paloma Picasso By Paloma Picasso 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-PCO-U-205559	Paris Corner	Paris Corner Khair 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-PCO-U-015534	Paris Corner	Paris Corner Khair Confection 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-PCO-U-205986	Paris Corner	Paris Corner Khair Fusion 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-PH-W-580554	Paris Hilton	Paris Hilton Luxe Rush 3.4 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-PH-W-581391	Paris Hilton	Paris Hilton Ruby Rush 3.4 Oz Edp Women	women	ámbar,azafrán,dulce,madera	dulce,ambarado,elegante		
+ZX_PE-PE-W-007963	Perry Ellis	Perry Ellis 360 Purple 3.4 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-PE-W-000575	Perry Ellis	Perry Ellis 360 Red 3.3 Oz Edp Women	women	ámbar,azafrán,dulce,madera	dulce,ambarado,elegante		
+ZX_PE-RA-W-331019	Rasasi	Rasasi Hawas 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-RA-W-339206	Rasasi	Rasasi Hawas Eclat 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-RS-U-178065	Rasasi	Rasasi Hawas Fire 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-RA-M-331040	Rasasi	Rasasi Hawas Ice 3.4 Oz EDP Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI
+ZX_PE-RV-W-057993	Revlon	Revlon Ciara 2.3 Oz EDT for Women 100 STR	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-RH-W-543313	Rihanna	Rihanna Reb'l Fleur 3.4 Oz EDP for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-TM-W-056921	Thierry Mugler	Thierry Mugler Alien 2.0 Oz Edp Women Refillable	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-TH-W-040126	Tommy Hilfiger	Tommy Hilfiger 3.4 Oz EDT for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-TH-W-408032	Tommy Hilfiger	Tommy Hilfiger Now Girl 3.4 Oz Edt Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-BN-W-003000	United Colors Of Benetton	United Colors of Benetton Hot 3.4 Oz EDT for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-VW-W-179415	Vera Wang	Vera Wang Princess 3.4 Oz EDT for Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-ZA-W-731550	Zakat	Zakat Z 40 3.4 Oz Edp Women	women	floral,almizcle,frutal	dulce,floral		
+ZX_PE-ZI-U-072867	Zimaya	Zimaya Rose Of Dream 3.4 Oz Edp Unisex	unisex	floral,rosa,jazmín,almizcle	floral,elegante		
+ZX_PE-ZI-U-075622	Zimaya	Zimaya Tiramisu Carmel 3.4 Oz Edp Unisex	unisex	ámbar,madera,almizcle	amaderado,ambarado		SI

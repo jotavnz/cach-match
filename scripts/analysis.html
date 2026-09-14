@@ -1,0 +1,73 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+const OUT=document.getElementById('out'); const o=[]; const flush=()=>OUT.textContent=o.join('\n');
+try{
+const d=await (await fetch('../data/catalog.json')).json();
+const P=d.products.filter(p=>p.kind==='perfume');
+engine.loadCatalog(d.products);
+const single=QUESTIONS.filter(q=>!q.multi);
+const MULTI=QUESTIONS.find(q=>q.multi);
+
+function mk(seed){let s=seed;const r=n=>{s=(s*1103515245+12345)&0x7fffffff;return s%n;};
+  const a={};for(const q of single)a[q.key]=q.options[r(q.options.length)].value;
+  a.signature=MULTI.options.map(x=>x.value).filter(()=>r(6)===0);return a;}
+
+/* ── 1. COBERTURA: cuantos perfumes distintos pueden ganar ────────────── */
+o.push('1 · COBERTURA DEL CATALOGO');
+o.push('─'.repeat(60));
+const N=1200;
+const winners=new Map(), inTop4=new Set();
+for(let i=0;i<N;i++){
+  const r=engine.rank(mk(i*7919+11),4);
+  if(!r.length)continue;
+  winners.set(r[0].sku,(winners.get(r[0].sku)||0)+1);
+  r.forEach(p=>inTop4.add(p.sku));
+}
+o.push(`  perfiles simulados ................ ${N}`);
+o.push(`  perfumes elegibles ................ ${P.length}`);
+o.push(`  perfumes que llegan a ser #1 ...... ${winners.size}  (${Math.round(winners.size/P.length*100)}% del catalogo)`);
+o.push(`  perfumes que aparecen en top 4 .... ${inTop4.size}  (${Math.round(inTop4.size/P.length*100)}%)`);
+const top=[...winners.entries()].sort((a,b)=>b[1]-a[1]);
+const conc=top.slice(0,10).reduce((s,x)=>s+x[1],0);
+o.push(`  los 10 mas repetidos concentran ... ${Math.round(conc/N*100)}% de los resultados`);
+o.push('');
+o.push('  los 8 que ganan mas veces:');
+for(const [sku,n] of top.slice(0,8)){
+  const p=P.find(x=>x.sku===sku);
+  o.push(`    ${String(Math.round(n/N*100)+'%').padStart(4)}  ${p.brand} — ${p.model.slice(0,38)}`);
+}
+
+/* ── 2. QUE DATOS NO USA NINGUNA PREGUNTA ─────────────────────────────── */
+o.push('');o.push('2 · TAGS DEL CATALOGO Y SI ALGUNA SEÑAL LOS LEE');
+o.push('─'.repeat(60));
+const tagCount={};
+for(const p of P) for(const t of p.tags) tagCount[t]=(tagCount[t]||0)+1;
+// terminos que las señales actuales buscan
+const USED=new Set(['daily','fresh','clean','soft','medium','safe','citrus','aquatic','musk','floral',
+ 'party','night','strong','intense','oud','leather','smoky','tobacco','office','woody','date','sensual',
+ 'amber','vanilla','sport','gym','heat','green','gourmand','coffee','caramel','tonka','beast',
+ 'overpowering','spicy','designer','premium','elegant','rotation','high-stock','fruity','creamy',
+ 'candy','bubblegum','splash','arabic']);
+const unused=Object.entries(tagCount).filter(([t])=>!USED.has(t)).sort((a,b)=>b[1]-a[1]);
+const used=Object.entries(tagCount).filter(([t])=>USED.has(t)).sort((a,b)=>b[1]-a[1]);
+o.push('  SIN USAR (candidatos a pregunta nueva):');
+for(const [t,n] of unused) o.push(`    ${t.padEnd(16)} ${String(n).padStart(4)}  ${Math.round(n/P.length*100)}%`);
+o.push('  en uso, por volumen:');
+o.push('    ' + used.slice(0,14).map(([t,n])=>`${t} ${n}`).join(' · '));
+
+/* ── 3. NOTAS Y ACORDES SIN USAR ──────────────────────────────────────── */
+o.push('');o.push('3 · NOTAS / ACORDES CON VOLUMEN');
+o.push('─'.repeat(60));
+const nc={};
+for(const p of P) for(const x of [...p.notes,...p.accords]) nc[x.toLowerCase()]=(nc[x.toLowerCase()]||0)+1;
+const inQ=new Set(MULTI.options.map(x=>x.value));
+const rows=Object.entries(nc).sort((a,b)=>b[1]-a[1]);
+o.push('  ya son opcion en la pregunta 9:');
+o.push('    '+rows.filter(([k])=>inQ.has(k)).map(([k,n])=>`${k} ${n}`).join(' · '));
+o.push('  NO son opcion todavia (>=10 productos):');
+o.push('    '+rows.filter(([k,n])=>!inQ.has(k)&&n>=10).map(([k,n])=>`${k} ${n}`).join(' · '));
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+flush();
+</script></body></html>

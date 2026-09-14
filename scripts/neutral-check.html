@@ -1,0 +1,52 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+const OUT=document.getElementById('out'); const o=[]; const flush=()=>OUT.textContent=o.join('\n');
+try{
+const d=await (await fetch('../data/catalog.json')).json();
+const P=d.products.filter(p=>(p.kind||'perfume')==='perfume');
+engine.loadCatalog(d.products);
+const single=QUESTIONS.filter(q=>!q.multi);
+function bank(){const out=[];const rec=(i,acc)=>{
+  if(i===single.length){out.push({...acc,signature:[]});return}
+  for(const opt of single[i].options)rec(i+1,{...acc,[single[i].key]:opt.value});};rec(0,{});return out}
+const B=bank();
+o.push(`banco: ${B.length} perfiles (antes 7776, ahora con la 3a opcion de escuela)`);
+o.push('');
+
+const grupos={arabic:[],designer:[],none:[]};
+for(const a of B) grupos[a.school].push(a);
+const pct=x=>String(Math.round(x*100))+'%';
+
+for(const [k,perfiles] of Object.entries(grupos)){
+  let n=0, sumDim=0, todas=0, sch={arabic:0,designer:0};
+  const win=new Map();
+  for(const a of perfiles){
+    const r=engine.rank(a,4); if(!r.length)continue; n++;
+    const dims=engine.fitDimensions(r[0],a);
+    const max=k==='none'?7:8;
+    sumDim+=dims; if(dims===max)todas++;
+    sch[r[0].school]=(sch[r[0].school]||0)+1;
+    win.set(r[0].sku,(win.get(r[0].sku)||0)+1);
+  }
+  const sh=[...win.values()].sort((x,y)=>y-x);
+  o.push(`── escuela = ${k}  (${n} perfiles) ──`);
+  o.push(`  dimensiones honradas ..... ${(sumDim/n).toFixed(2)} de ${k==='none'?7:8}`);
+  o.push(`  honra todas .............. ${pct(todas/n)}`);
+  o.push(`  reparto del ganador ...... arabe ${pct(sch.arabic/n)} · diseñador ${pct(sch.designer/n)}`);
+  o.push(`  ganadores distintos ...... ${win.size}  ·  share maximo ${pct(sh[0]/n)}`);
+  o.push('');
+}
+o.push('  el catalogo elegible es arabe 66% / diseñador 34%');
+o.push('');
+// nadie debe quedar penalizado por la opcion neutra
+const a0={person:'women',occasion:'daily',climate:'warm',style:'fresh',
+          sillage:'close',risk:'safe',concentration:'lasting',signature:[]};
+const conNone=engine.rank({...a0,school:'none'},1)[0];
+const sinCampo=engine.rank({...a0},1)[0];
+o.push(`  "none" y no preguntar dan el mismo #1: ${conNone.sku===sinCampo.sku?'si':'NO'}  (${conNone.brand} ${conNone.model.slice(0,26)})`);
+document.title='listo';
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+flush();
+</script></body></html>

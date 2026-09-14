@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""
+Genera data/catalog.json a partir del deck original.
+
+Poda el inventario a los productos realmente recomendables (available) y
+descarta los campos que la experiencia publica no usa (barcode, part,
+profitPct, priority, shopifyStatus, enabled). Precalcula la concentracion
+parseandola del nombre del producto, para no repetir el regex en runtime.
+
+Uso: python3 scripts/build-catalog.py
+"""
+import json, re, os, sys
+
+SRC = "reference/deck-v3.html"
+OUT = "data/catalog.json"
+
+# Orden importa: las variantes largas se prueban antes que las siglas.
+CONC_PATTERNS = [
+    ("max",     r"\b(?:extrait|elixir|parfum\s+intense)\b"),
+    ("light",   r"\b(?:eau\s+de\s+toilette|edt)\b"),
+    ("lasting", r"\b(?:eau\s+de\s+parfum|edp)\b"),
+    ("max",     r"\bparfum\b"),
+    ("light",   r"\b(?:eau\s+de\s+cologne|edc)\b"),
+    ("mist",    r"\b(?:body\s+mist|mist|splash|deodorant|oil)\b"),
+]
+
+def parse_concentration(model):
+    """EDT/EDP/Parfum salen del nombre del producto en ~90% del catalogo."""
+    m = str(model or "").lower()
+    for kind, pattern in CONC_PATTERNS:
+        if re.search(pattern, m):
+            return kind
+    return "unknown"
+
+def extract_products(path):
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if "const PRODUCTS" in line:
+                return json.loads(line[line.index("["):line.rindex("]") + 1])
+    raise SystemExit("No se encontro const PRODUCTS en " + path)
+
+def main():
+    if not os.path.exists(SRC):
+        raise SystemExit("Falta " + SRC)
+
+    raw = extract_products(SRC)
+    keep = [p for p in raw if p.get("available")]
+
+    out = []
+    for p in keep:
+        out.append({
+            "brand":     p.get("brand") or "",
+            "model":     p.get("model") or "",
+            "sku":       p.get("sku") or "",
+            "gender":    p.get("gender") or "unisex",
+            "stock":     int(p.get("stock") or 0),
+            "salePrice": round(float(p.get("salePrice") or 0), 2),
+            "listPrice": round(float(p.get("listPrice") or 0), 2),
+            "conc":      parse_concentration(p.get("model")),
+            "notes":     p.get("notes") or [],
+            "accords":   p.get("accords") or [],
+            "tags":      p.get("tags") or [],
+            "image":     p.get("exactImage") or "",
+            "sheet":     bool(p.get("hasTechSheet")),
+            "retouched": bool(p.get("hasEditedImages")),
+        })
+
+    out.sort(key=lambda p: (p["brand"].lower(), p["model"].lower()))
+
+    payload = {
+        "generated": "build-catalog.py",
+        "sourceTotal": len(raw),
+        "count": len(out),
+        "products": out,
+    }
+    with open(OUT, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+
+    size = os.path.getsize(OUT)
+    withimg = sum(1 for p in out if p["image"])
+    print(f"{OUT}: {len(out)} de {len(raw)} productos, {size/1024:.0f} KB")
+    print(f"  con imagen propia: {withimg} ({withimg*100//len(out)}%)")
+    conc = {}
+    for p in out:
+        conc[p["conc"]] = conc.get(p["conc"], 0) + 1
+    print("  concentracion:", dict(sorted(conc.items(), key=lambda x: -x[1])))
+
+if __name__ == "__main__":
+    main()

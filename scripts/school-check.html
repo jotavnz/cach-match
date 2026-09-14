@@ -1,0 +1,33 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+const OUT=document.getElementById('out'); const o=[]; const flush=()=>OUT.textContent=o.join('\n');
+try{
+const d=await (await fetch('../data/catalog.json')).json();
+engine.loadCatalog(d.products);
+const single=QUESTIONS.filter(q=>!q.multi&&q.key!=='school');
+function profile(seed){let s=seed;const r=n=>{s=(s*1103515245+12345)&0x7fffffff;return s%n;};
+  const a={};for(const q of single)a[q.key]=q.options[r(q.options.length)].value;a.signature=[];return a;}
+
+o.push('¿el top respeta la escuela pedida? (200 perfiles por escuela)');
+o.push('─'.repeat(56));
+for(const want of ['arabic','designer']){
+  let n=0, top1ok=0, algunoOk=0, todosOk=0;
+  for(let i=0;i<200;i++){
+    const a={...profile(i*7919+3), school:want};
+    const r=engine.rank(a,4);
+    if(!r.length)continue;
+    n++;
+    if(r[0].school===want)top1ok++;
+    if(r.some(p=>p.school===want))algunoOk++;
+    if(r.every(p=>p.school===want))todosOk++;
+  }
+  o.push(`  ${want}:`);
+  o.push(`    el #1 es de esa escuela ....... ${Math.round(top1ok/n*100)}%`);
+  o.push(`    al menos 1 en el top 4 ........ ${Math.round(algunoOk/n*100)}%`);
+  o.push(`    los 4 son de esa escuela ...... ${Math.round(todosOk/n*100)}%`);
+}
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+flush();
+</script></body></html>

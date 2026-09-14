@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+const o=[];
+const img=new Image(); img.src='../assets/compartir.jpg'; await img.decode();
+const W=img.width,H=img.height;
+const c=document.createElement('canvas');c.width=W;c.height=H;
+const x=c.getContext('2d');x.drawImage(img,0,0);
+const D=x.getImageData(0,0,W,H).data;
+const px=(a,b)=>{const i=(b*W+a)*4;return [D[i],D[i+1],D[i+2]];};
+
+o.push('muestras de color:');
+for(const [a,b,label] of [[540,50,'fondo arriba'],[540,1150,'panel de la tarjeta'],
+    [540,1420,'fondo entre bloques'],[300,1620,'tarjeta alt 1'],[540,1900,'fondo abajo'],
+    [60,1000,'margen izquierdo'],[540,700,'foto']]){
+  o.push(`  ${label.padEnd(22)} rgb(${px(a,b).join(',')})`);
+}
+
+// El panel es mas claro que el fondo: se detecta por diferencia, no por blanco puro.
+const isPanel=(a,b)=>{const p=px(a,b);return p[0]>240&&p[1]>238&&p[2]>228;};
+
+o.push('');o.push('bordes horizontales del panel (por fila):');
+for(const y of [1050,1150,1300,1380,1400,1620,1660,1800,1840]){
+  let l=null,r=null;
+  for(let a=0;a<W;a++) if(isPanel(a,y)){l=a;break;}
+  for(let a=W-1;a>=0;a--) if(isPanel(a,y)){r=a;break;}
+  o.push(`  y=${String(y).padStart(4)}  ${l===null?'(sin panel)':`x ${l}–${r}  ancho ${r-l+1}  margenes ${l} / ${W-1-r}`}`);
+}
+
+// extension vertical del panel principal y de las alternativas
+o.push('');o.push('extension vertical (columna x=540):');
+const runs=[];let s=null;
+for(let y=0;y<H;y++){
+  const on=isPanel(540,y);
+  if(on&&s===null)s=y; else if(!on&&s!==null){ if(y-s>10) runs.push([s,y]); s=null; }
+}
+if(s!==null)runs.push([s,H]);
+for(const [a,b] of runs) o.push(`  ${a}–${b}   alto ${b-a}`);
+
+// la tarjeta principal: donde empieza la foto (borde superior redondeado)
+o.push('');
+let top=null;
+for(let y=200;y<400;y++){
+  const p=px(540,y), q=px(540,y+2);
+  if(Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])>18){ top=y; break; }
+}
+o.push(`  borde superior de la tarjeta ~ y=${top}`);
+document.getElementById('out').textContent=o.join('\n');
+</script></body></html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>sanity</title></head>
+<body><pre id="out">corriendo…</pre>
+<script type="module">
+// Los import van en el nivel superior del modulo: no pueden ir dentro del try.
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+
+try {
+
+const log = [];
+const say = s => log.push(s);
+
+const res = await fetch('../data/catalog.json');
+const data = await res.json();
+engine.loadCatalog(data.products);
+const PRODUCTS_ALL = data.products;
+say(`catalogo: ${data.count} productos (de ${data.sourceTotal})`);
+
+// Sweep: los 5 valores de `person` (el unico filtro duro, la parte riesgosa)
+// cruzados con combinaciones aleatorias del resto.
+const personOpts = QUESTIONS[0].options.map(o => o.value);
+const MULTI = QUESTIONS.find(q => q.multi);   // ya no existe ninguna
+const rest = QUESTIONS.filter(q => !q.multi && q.key !== 'person');
+
+function randomAnswers(person, seed) {
+  const a = { person };
+  let s = seed;
+  const rnd = n => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s % n; };
+  for (const q of rest) a[q.key] = q.options[rnd(q.options.length)].value;
+  const notes = MULTI ? MULTI.options.map(o => o.value) : [];
+  if (MULTI) a[MULTI.key] = notes.filter(() => rnd(4) === 0);
+  return a;
+}
+
+const PER_PERSON = 120;
+let combos = 0, empty = 0, leaks = 0, dupBrand = 0, badScore = 0, nan = 0;
+let minTop = 100, maxTop = 0;
+const worst = [];
+
+for (const person of personOpts) {
+  const need = person;   // el filtro duro ya es identidad
+  for (let i = 0; i < PER_PERSON; i++) {
+    const a = randomAnswers(person, i * 7919 + person.length * 104729);
+    const list = engine.rank(a, 4);
+    combos++;
+
+    if (!list.length) { empty++; worst.push('VACIO ' + JSON.stringify(a)); continue; }
+
+    for (const p of list) {
+      // Fuga = cruce de genero. Un unisex ya es candidato valido.
+      const g = engine.productGender(p);
+      if (g !== need && g !== 'unisex') {
+        leaks++; worst.push(`CRUCE ${person} -> ${p.model} (${g})`);
+      }
+      if (!Number.isFinite(p.score)) { nan++; }
+      if (p.score < 61 || p.score > 98) { badScore++; }
+    }
+
+    const brands = list.map(p => p.brand);
+    if (new Set(brands).size < brands.length) {
+      dupBrand++;
+      if (worst.length < 12) worst.push('MARCA REPETIDA ' + brands.join(' / '));
+    }
+
+    minTop = Math.min(minTop, list[0].score);
+    maxTop = Math.max(maxTop, list[0].score);
+  }
+}
+
+say(`combinaciones probadas: ${combos}`);
+say('');
+say(`sin resultado ............ ${empty}   ${empty ? 'FALLA' : 'ok'}`);
+say(`cruce de genero .......... ${leaks}   ${leaks ? 'FALLA' : 'ok'}`);
+say(`marca repetida en top 4 .. ${dupBrand}   ${dupBrand ? 'revisar' : 'ok'}`);
+say(`score fuera de 61-98 ..... ${badScore}   ${badScore ? 'FALLA' : 'ok'}`);
+say(`score NaN ................ ${nan}   ${nan ? 'FALLA' : 'ok'}`);
+say(`rango del score #1 ....... ${minTop} - ${maxTop}`);
+
+// Chequeo de contradicciones: el perfil incoherente debe puntuar mas bajo
+// que el coherente, no mas alto.
+const coherent = { person:'men', occasion:'party', climate:'night', style:'gourmand',
+  sillage:'statement', school:'arabic', risk:'strong', concentration:'max', signature:[] };
+const contradictory = { ...coherent, sillage:'close', risk:'strong', concentration:'max' };
+const c1 = engine.rank(coherent, 1)[0];
+const c2 = engine.rank(contradictory, 1)[0];
+say('');
+say(`perfil coherente ......... ${c1.score}% ${c1.brand} ${c1.model.slice(0,38)}`);
+say(`perfil contradictorio .... ${c2.score}% ${c2.brand} ${c2.model.slice(0,38)}`);
+
+// Concentracion: pedir 'light' no deberia devolver 'max'.
+let concMiss = 0;
+for (const want of ['light','lasting','max']) {
+  for (const person of personOpts) {
+    const a = { person, occasion:'daily', climate:'ac', style:'elegant', sillage:'balanced',
+                school:'open', risk:'safe', concentration:want, signature:[] };
+    const got = engine.rank(a, 3);
+    const opposite = want === 'light' ? 'max' : want === 'max' ? 'light' : null;
+    if (opposite && got.some(p => p.conc === opposite)) {
+      concMiss++; worst.push(`CONC ${person} pidio ${want} y salio ${opposite}`);
+    }
+  }
+}
+say(`concentracion opuesta .... ${concMiss}   ${concMiss ? 'revisar' : 'ok'}`);
+
+// Sets en el primer puesto: el flujo ya no pregunta si es un regalo, asi que
+// nunca deberian ganar.
+let setTop = 0;
+for (const person of personOpts) {
+  for (let i = 0; i < PER_PERSON; i++) {
+    const a = randomAnswers(person, i * 7919 + person.length * 104729);
+    const t = engine.rank(a, 1)[0];
+    if (t && (t.kind === 'set')) setTop++;
+  }
+}
+say('');
+say(`set en 1er puesto ........ ${setTop}   ${setTop ? 'revisar' : 'ok'}`);
+
+// Escuela: cada opcion deberia devolver algo coherente con lo que pide.
+say('');
+for (const school of ['arabic', 'designer']) {
+  const a = { person:'men', occasion:'date', climate:'warm', style:'elegant',
+              sillage:'room', school, risk:'premium', concentration:'lasting', signature:[] };
+  const got = engine.rank(a, 3);
+  const ok = got.filter(p => p.school === school).length;
+  say(`escuela ${school.padEnd(9)} -> ${ok}/${got.length} de la escuela · ${got.map(p => p.brand).join(' · ')}`);
+}
+
+if (worst.length) { say(''); say('muestras:'); worst.slice(0, 10).forEach(w => say('  ' + w)); }
+
+document.getElementById('out').textContent = log.join('\n');
+} catch (err) {
+  document.getElementById('out').textContent = 'ERROR: ' + err.message + '\n' + err.stack;
+}
+document.title = 'listo';
+</script></body></html>

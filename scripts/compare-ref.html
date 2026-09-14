@@ -1,0 +1,93 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+</head><body><pre id="out">…</pre>
+<script type="module">
+import * as engine from '../assets/js/engine.js';
+import { buildShareCard } from '../assets/js/share-card.js';
+const OUT=document.getElementById('out');
+const o=[];
+const flush=()=>{OUT.textContent=o.join('\n')};
+window.addEventListener('error',e=>{o.push('ERROR GLOBAL: '+e.message);flush()});
+window.addEventListener('unhandledrejection',e=>{o.push('RECHAZO: '+e.reason);flush()});
+o.push('arrancando…');flush();
+try{
+const W=1080,H=1920;
+function scan(data){
+  const lum=i=>0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
+  const dark=[];
+  for(let y=0;y<H;y++){
+    let n=0;
+    for(let xx=40;xx<W-40;xx+=3){const i=(y*W+xx)*4; if(lum(i)<110)n++;}
+    dark.push(n);
+  }
+  const out=[];let s=null;
+  for(let i=0;i<dark.length;i++){
+    if(dark[i]>3&&s===null)s=i;
+    else if(dark[i]<=3&&s!==null){if(i-s>4)out.push([s,i]);s=null;}
+  }
+  if(s!==null)out.push([s,dark.length]);
+  return out;
+}
+// decode() se cuelga bajo tiempo virtual de headless: onload es fiable.
+function load(src){
+  return new Promise((res,rej)=>{
+    const img=new Image();
+    img.onload=()=>res(img);
+    img.onerror=()=>rej(new Error('no cargo '+src));
+    setTimeout(()=>rej(new Error('timeout '+src)),15000);
+    img.src=src;
+  });
+}
+async function bandsOf(src){
+  const img=await load(src);
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d');x.drawImage(img,0,0,W,H);
+  return scan(x.getImageData(0,0,W,H).data);
+}
+
+o.push('midiendo referencia…');flush();
+const ref=await bandsOf('../assets/compartir.jpg');
+o.push(`referencia: ${ref.length} bandas`);flush();
+
+const d=await (await fetch('../data/catalog.json')).json();
+engine.loadCatalog(d.products);
+const a={person:'women',occasion:'date',climate:'warm',style:'sweet',
+         sillage:'room',school:'arabic',risk:'premium',concentration:'lasting',
+         signature:['vainilla','ámbar']};
+const list=engine.rank(a,4);
+const blob=await buildShareCard({top:list[0],alts:list.slice(1,3),why:engine.reasons(list[0],a)});
+o.push('midiendo mi tarjeta…');flush();
+const mine=await bandsOf(URL.createObjectURL(blob));
+o.push(`mia: ${mine.length} bandas`);flush();o.length=0;
+
+// La referencia lleva foto (banda oscura 302-979) y la nuestra degradado
+// claro, que no produce banda. Emparejar por indice desfasaba todo, asi que
+// se empareja cada banda de la referencia con la mia mas cercana.
+const NAMES={122:'wordmark CACHÉ',151:'PERFUME',233:'titular',979:'visual (foto)',
+  1059:'estrellas',1140:'marca',1214:'nombre',1268:'párrafo l1',1306:'párrafo l2',
+  1344:'párrafo l3',1497:'"Otros que..."',1595:'alt1 marca',1681:'alt1 nombre',
+  1774:'alt2 marca',1860:'alt2 nombre'};
+
+o.push('banda                referencia      mio           desvio');
+o.push('─'.repeat(60));
+let peor = 0;
+for (const r of ref) {
+  const label = (NAMES[r[1]] || `y${r[0]}`).padEnd(20);
+  // la banda mia cuyo inicio esta mas cerca
+  let best = null, dist = 1e9;
+  for (const m of mine) {
+    const d = Math.abs(m[0] - r[0]);
+    if (d < dist) { dist = d; best = m; }
+  }
+  if (dist > 60) { o.push(`${label} ${String(r[0]+'–'+r[1]).padEnd(15)} —             sin equivalente`); continue; }
+  const dTop = best[0] - r[0];
+  peor = Math.max(peor, Math.abs(dTop));
+  const flag = Math.abs(dTop) > 10 ? '  ← revisar' : '  ok';
+  o.push(`${label} ${String(r[0]+'–'+r[1]).padEnd(15)} ${String(best[0]+'–'+best[1]).padEnd(13)} y${dTop>=0?'+':''}${dTop}${flag}`);
+}
+o.push('─'.repeat(60));
+o.push(`desvio maximo: ${peor}px`);
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+flush();
+document.title='listo';
+</script></body></html>

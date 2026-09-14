@@ -1,0 +1,47 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+const OUT=document.getElementById('out'); const o=[]; const flush=()=>OUT.textContent=o.join('\n');
+try{
+const d=await (await fetch('../data/catalog.json')).json();
+const P=d.products.filter(p=>(p.kind||'perfume')==='perfume');
+engine.loadCatalog(d.products);
+const single=QUESTIONS.filter(q=>!q.multi);
+function bank(){const out=[];const rec=(i,acc)=>{
+  if(i===single.length){out.push({...acc,signature:[]});return}
+  for(const opt of single[i].options)rec(i+1,{...acc,[single[i].key]:opt.value});};rec(0,{});return out}
+const B=bank();
+const G=p=>engine.productGender(p);
+const pool={men:P.filter(p=>G(p)==='men'),women:P.filter(p=>G(p)==='women'),unisex:P.filter(p=>G(p)==='unisex')};
+o.push(`catalogo: hombre ${pool.men.length} · mujer ${pool.women.length} · unisex ${pool.unisex.length}`);
+o.push('');
+const pct=x=>Math.round(x*1000)/10;
+
+for(const g of ['men','women','unisex']){
+  const sub=B.filter(a=>a.person===g);
+  const win=new Map(); const t4=new Set();
+  for(const a of sub){const r=engine.rank(a,4); if(!r.length)continue;
+    win.set(r[0].sku,(win.get(r[0].sku)||0)+1); r.forEach(p=>t4.add(p.sku))}
+  const elegibles = g==='unisex'? pool.unisex.length : pool[g].length+pool.unisex.length;
+  const porTipo={};
+  for(const sku of win.keys()){const p=P.find(x=>x.sku===sku); porTipo[G(p)]=(porTipo[G(p)]||0)+1}
+  o.push(`── pide ${g} ── (${sub.length} perfiles, ${elegibles} candidatos elegibles)`);
+  o.push(`  ganadores distintos ..... ${win.size}  de ${elegibles}  (${pct(win.size/elegibles)}%)`);
+  o.push(`  en top 4 ................ ${t4.size}`);
+  o.push(`  de que tipo son los ganadores: ${JSON.stringify(porTipo)}`);
+  o.push('');
+}
+// composicion de los muertos
+const t4all=new Set();
+for(const a of B){const r=engine.rank(a,4); r.forEach(p=>t4all.add(p.sku))}
+const muertos=P.filter(p=>!t4all.has(p.sku));
+const comp={};
+muertos.forEach(p=>comp[G(p)]=(comp[G(p)]||0)+1);
+o.push(`PRODUCTOS QUE NUNCA APARECEN: ${muertos.length}`);
+o.push(`  por genero: ${JSON.stringify(comp)}`);
+o.push(`  (de un catalogo hombre ${pool.men.length} · mujer ${pool.women.length} · unisex ${pool.unisex.length})`);
+document.title='listo';
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+flush();
+</script></body></html>

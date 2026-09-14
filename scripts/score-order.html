@@ -1,0 +1,28 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+const OUT=document.getElementById('out'); const o=[];
+const d=await (await fetch('../data/catalog.json')).json();
+engine.loadCatalog(d.products);
+const single=QUESTIONS.filter(q=>!q.multi);
+function bank(){const out=[];const rec=(i,acc)=>{
+  if(i===single.length){out.push({...acc,signature:[]});return}
+  for(const opt of single[i].options)rec(i+1,{...acc,[single[i].key]:opt.value});};rec(0,{});return out}
+const B=bank();
+let invertido=0,n=0,bajos=0,peor=100; const ejemplos=[];
+for(const a of B){
+  const r=engine.rank(a,4); if(r.length<2)continue; n++;
+  if(r[0].score<r[1].score){invertido++;
+    if(ejemplos.length<4)ejemplos.push(`${r[0].score}% ${r[0].brand} ${r[0].model.slice(0,24)}  <  ${r[1].score}% ${r[1].brand}`);}
+  if(r[0].score<70)bajos++;
+  peor=Math.min(peor,r[0].score);
+}
+o.push(`perfiles evaluados: ${n}`);
+o.push(`el #1 muestra MENOS % que el #2 ... ${invertido}  (${Math.round(invertido/n*100)}%)`);
+o.push(`el #1 muestra menos de 70% ........ ${bajos}  (${Math.round(bajos/n*100)}%)`);
+o.push(`porcentaje mas bajo mostrado ...... ${peor}%`);
+if(ejemplos.length){o.push('');o.push('ejemplos de inversion:');ejemplos.forEach(e=>o.push('  '+e))}
+document.getElementById('out').textContent=o.join('\n');
+document.title='listo';
+</script></body></html>

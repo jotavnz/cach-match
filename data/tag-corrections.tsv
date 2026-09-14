@@ -1,0 +1,25 @@
+# Correcciones de presencia, revisadas por Caché.
+#
+# Estos productos venian del CSV etiquetados suave Y fuerte a la vez, lo
+# que les hacia cumplir CUALQUIER respuesta de presencia y por eso
+# aparecian entre los que mas ganaban.
+#
+# El build borra las etiquetas soft/medium/strong/intense del producto y
+# deja solo la de aqui. Formato: ProductID <TAB> soft|medium|strong|intense
+
+ZX_PE-AH-M-130153	medium	# Al Haramain — Al Haramain Amber Oud Blue Edition 2.0 Oz Ed
+ZX_PE-AH-M-130146	medium	# Al Haramain — Al Haramain Amber Oud Blue Edition 3.3 Oz Ed
+ZX_PE-AR-W-502798	strong	# Ariana Grande — Ariana Grande Cloud Pink 3.4 Oz Edp Women
+ZX_PE-AU-M-044712	strong	# Armaf — Armaf Club De Nuit Intense 3.6 Oz EDT for Me
+ZX_PE-AU-M-164152	strong	# Armaf — Armaf Club de Nuit Blue Iconic 3.6 Oz EDP fo
+ZX_PE-AU-M-805022	strong	# Armaf — Armaf Mandarin Sky Elixir Limited Edition 3.
+ZX_PE-AU-M-805657	strong	# Armaf — Armaf Odyssey Mandarin Sky Elixir 2.2 Oz Edp
+ZX_PE-JN-M-046734	soft	# Jovan — Jovan Black Musk 3.0 Oz EDC for Men
+ZX_PE-PR-M-021345	medium	# Paco Rabanne — Paco Rabanne Pour Homme 3.4 Oz EDT for Men
+
+# --- Presencia verificada con fuentes (Fragrantica / Parfumo), sept 2026 ---
+ZX_PE-AH-M-130467	soft	# Fragrantica: aromatico verde, "fresco, no distintivo"
+ZX_PE-AH-U-814910	strong	# Fragrantica: proyeccion sobre la media, 5-6h
+ZX_PE-AH-U-813029	medium	# Fragrantica: buena estela pero no llena la habitacion
+ZX_PE-LT-W-593166	medium	# Fragrantica: estela moderada, no abruma
+ZX_PE-LT-U-598963	medium	# Fragrantica: proyeccion moderada

@@ -1,0 +1,72 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+const o=[];
+const img=new Image();
+img.src='../assets/compartir.jpg';
+await img.decode();
+const W=img.width,H=img.height;
+const c=document.createElement('canvas');c.width=W;c.height=H;
+const x=c.getContext('2d');x.drawImage(img,0,0);
+const D=x.getImageData(0,0,W,H).data;
+const px=(px_,py)=>{const i=(py*W+px_)*4;return [D[i],D[i+1],D[i+2]];};
+const lum=(p)=>0.299*p[0]+0.587*p[1]+0.114*p[2];
+
+o.push(`imagen: ${W}x${H}`);
+
+// fondo de referencia: esquina superior izquierda
+const bg=px(8,8);
+o.push(`fondo esquina: rgb(${bg.join(',')})`);
+
+// --- filas con tinta oscura (texto) ---
+const dark=[];
+for(let y=0;y<H;y++){
+  let n=0;
+  for(let xx=40;xx<W-40;xx+=3) if(lum(px(xx,y))<110) n++;
+  dark.push(n);
+}
+function bands(arr,thr){
+  const out=[];let s=null;
+  for(let i=0;i<arr.length;i++){
+    if(arr[i]>thr && s===null) s=i;
+    else if(arr[i]<=thr && s!==null){ if(i-s>4) out.push([s,i]); s=null; }
+  }
+  if(s!==null) out.push([s,arr.length]);
+  return out;
+}
+o.push('');o.push('bandas de TEXTO OSCURO (y inicio–fin, alto):');
+for(const [a,b] of bands(dark,3)) o.push(`  ${String(a).padStart(4)}–${String(b).padStart(4)}   h=${b-a}`);
+
+// --- zonas casi blancas (paneles de tarjeta) ---
+const white=[];
+for(let y=0;y<H;y++){
+  let n=0;
+  for(let xx=40;xx<W-40;xx+=3){const p=px(xx,y); if(p[0]>248&&p[1]>247&&p[2]>240) n++;}
+  white.push(n);
+}
+o.push('');o.push('bandas BLANCAS (paneles):');
+for(const [a,b] of bands(white,120)) o.push(`  ${String(a).padStart(4)}–${String(b).padStart(4)}   h=${b-a}`);
+
+// --- margenes laterales de la tarjeta principal (a media altura del panel) ---
+function edges(y){
+  let l=null,r=null;
+  for(let xx=0;xx<W;xx++){const p=px(xx,y); if(p[0]>248&&p[1]>247&&p[2]>240){l=xx;break;}}
+  for(let xx=W-1;xx>=0;xx--){const p=px(xx,y); if(p[0]>248&&p[1]>247&&p[2]>240){r=xx;break;}}
+  return [l,r];
+}
+o.push('');
+for(const y of [1100,1200,1600,1750]){
+  const [l,r]=edges(y);
+  o.push(`  y=${y}: blanco de x=${l} a x=${r}  (ancho ${r-l+1}, margen izq ${l}, der ${W-1-r})`);
+}
+
+// --- limite foto / panel blanco dentro de la tarjeta ---
+o.push('');
+let split=null;
+for(let y=300;y<1500;y++){
+  let n=0;
+  for(let xx=200;xx<880;xx+=4){const p=px(xx,y); if(p[0]>248&&p[1]>247&&p[2]>240) n++;}
+  if(n>150){split=y;break;}
+}
+o.push(`  la foto termina y empieza el panel blanco en y=${split}`);
+document.getElementById('out').textContent=o.join('\n');
+</script></body></html>

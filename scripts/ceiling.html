@@ -1,0 +1,79 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+const OUT=document.getElementById('out'); const o=[]; const flush=()=>OUT.textContent=o.join('\n');
+try{
+const d=await (await fetch('../data/catalog.json')).json();
+const P=d.products.filter(p=>(p.kind||'perfume')==='perfume');
+engine.loadCatalog(d.products);
+const single=QUESTIONS.filter(q=>!q.multi);
+function bank(){const out=[];const rec=(i,acc)=>{
+  if(i===single.length){out.push({...acc,signature:[]});return}
+  for(const opt of single[i].options)rec(i+1,{...acc,[single[i].key]:opt.value});};rec(0,{});return out}
+const txt=p=>[p.brand,p.model,...(p.tags||[]),...(p.notes||[]),...(p.accords||[])].join(' ').toLowerCase();
+const has=(p,ts)=>{const h=txt(p);return ts.some(t=>h.includes(t))};
+const CHECK={
+  person:(p,v)=>engine.productGender(p)===v,
+  school:(p,v)=>p.school===v,
+  occasion:{daily:p=>has(p,['daily']),office:p=>has(p,['office']),date:p=>has(p,['date']),party:p=>has(p,['party','night'])},
+  climate:{heat:p=>has(p,['heat','fresh','fresco','cítrico','citrus','acuático','limpio','clean']),
+           warm:p=>has(p,['medium','soft','elegant','elegante','floral','woody','amaderado']),
+           cool:p=>has(p,['cool','gourmand','vainilla','ámbar','ambarado','oud','cálido','madera'])},
+  style:{fresh:p=>has(p,['fresh','fresco','clean','limpio','cítrico','acuático','verde']),
+         sweet:p=>has(p,['sweet','dulce','frutal','fruity','vainilla','caramelo']),
+         elegant:p=>has(p,['elegant','elegante','woody','amaderado','madera','almizcle']),
+         gourmand:p=>has(p,['gourmand','vainilla','ámbar','ambarado','cálido','caramelo','café'])},
+  sillage:{close:p=>has(p,['soft','almizcle','limpio']),room:p=>has(p,['strong','intenso','medium']),
+           statement:p=>has(p,['intense','intenso','oud','cuero','ahumado'])},
+  concentration:(p,v)=>p.conc===v,
+  risk:{safe:p=>has(p,['safe','daily','soft']),premium:p=>has(p,['premium','designer','elegant','elegante']),
+        strong:p=>has(p,['strong','intense','intenso','oud','cuero'])},
+};
+const dims=Object.keys(CHECK);
+const honra=(k,p,v)=>{const c=CHECK[k]; return typeof c==='function'?c(p,v):(c[v]?c[v](p):true)};
+
+const B=bank();
+let hayPerfecto=0, n=0, sumCandidatos=0, sumMejorPosible=0, elegidoEsMejor=0;
+const cuellos={};
+dims.forEach(k=>cuellos[k]=0);
+for(const a of B){
+  const r=engine.rank(a,4);
+  if(!r.length)continue;
+  n++;
+  // cuantos productos del catalogo honran las 8
+  let perfectos=0, mejor=0;
+  for(const p of P){
+    if(engine.productGender(p)!==a.person)continue;
+    let c=0;
+    for(const k of dims) if(honra(k,p,a[k]))c++;
+    if(c>mejor)mejor=c;
+    if(c===dims.length)perfectos++;
+  }
+  sumCandidatos+=perfectos;
+  sumMejorPosible+=mejor;
+  if(perfectos>0)hayPerfecto++;
+  // el elegido, alcanza el maximo posible?
+  let cEleg=0;
+  for(const k of dims) if(honra(k,r[0],a[k]))cEleg++;
+  if(cEleg===mejor)elegidoEsMejor++;
+  // que dimension falla cuando existia alternativa mejor
+  if(cEleg<mejor) for(const k of dims) if(!honra(k,r[0],a[k]))cuellos[k]++;
+}
+const pct=x=>String(Math.round(x*100))+'%';
+o.push(`TECHO REAL — ¿existe el perfume que cumple todo?  (${n} perfiles)`);
+o.push('─'.repeat(62));
+o.push(`  perfiles donde EXISTE un perfume que honra las 8 ... ${pct(hayPerfecto/n)}`);
+o.push(`  candidatos perfectos por perfil (media) ............ ${(sumCandidatos/n).toFixed(1)}`);
+o.push(`  maximo de dimensiones alcanzable (media) ........... ${(sumMejorPosible/n).toFixed(2)} de 8`);
+o.push(`  el motor elige uno que alcanza ese maximo .......... ${pct(elegidoEsMejor/n)}`);
+o.push('');
+o.push('  cuando el motor NO elige el mejor disponible,');
+o.push('  ¿que dimension sacrifica?');
+const tot=Object.values(cuellos).reduce((s,x)=>s+x,0)||1;
+for(const [k,v] of Object.entries(cuellos).sort((a,b)=>b[1]-a[1]))
+  o.push(`    ${k.padEnd(15)} ${String(v).padStart(5)} veces  (${pct(v/tot)} de los sacrificios)`);
+document.title='listo';
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+flush();
+</script></body></html>

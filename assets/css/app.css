@@ -1,0 +1,929 @@
+/**
+ * Caché Match — layout y componentes.
+ * Mobile-first. Consume solo tokens de tokens.css.
+ */
+
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; padding: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  color: var(--ink);
+  background: var(--bg-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+img { display: block; max-width: 100%; }
+
+/* ---------------------------------------------------------------- fondo ---- */
+
+/* Malla de color fija detras de todo. */
+.bloom {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 70% at 108% 104%, var(--bloom-a) 0%, transparent 62%),
+    radial-gradient(70% 60% at -12% 88%, var(--bloom-b) 0%, transparent 58%),
+    radial-gradient(120% 90% at 50% -20%, rgba(255,255,255,.55) 0%, transparent 60%);
+}
+
+/* ---------------------------------------------------------------- shell ---- */
+
+.shell {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--gutter);
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+/* ---------------------------------------------------------------- topbar --- */
+
+.topbar {
+  flex: none;
+  display: grid;
+  grid-template-columns: 2.5rem 1fr 2.5rem;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4) 0;
+  min-height: 4rem;
+}
+
+@media (min-width: 768px) {
+  .topbar { grid-template-columns: 3rem 1fr 3rem; padding: var(--s-5) 0; }
+}
+
+/* Colocacion explicita: con display:none la auto-colocacion metia la barra
+   de progreso en la columna 1 (2.5rem) y salia aplastada a 20px. */
+#backBtn { grid-column: 1; }
+.track   { grid-column: 2; }
+.skip    { grid-column: 3; }
+
+.nav-btn {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  transition: background var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+.nav-btn:hover { background: rgba(255,255,255,.5); }
+.nav-btn svg { width: 1.375rem; height: 1.375rem; }
+.nav-btn[hidden] { display: none; }
+
+.skip {
+  justify-self: end;
+  font-size: var(--fs-eyebrow);
+  font-weight: 500;
+  padding: .5rem .25rem;
+  white-space: nowrap;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.skip:hover { opacity: .6; }
+.skip[hidden] { display: none; }
+
+/* Progreso: pista fina centrada, del ancho del referente. */
+.track[hidden] { display: none; }
+
+.track {
+  justify-self: center;
+  width: min(58%, 14rem);
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(23,24,26,.14);
+  overflow: hidden;
+}
+.track-fill {
+  height: 100%;
+  width: 0;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  transition: width .52s var(--ease-out);
+}
+
+/* ------------------------------------------------------------------ vista -- */
+
+.view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--s-6);
+}
+.view[hidden] { display: none; }
+
+/* =========================================================== movimiento ===
+   Todo se anima con transform / opacity / filter para que el compositor
+   haga el trabajo. La direccion importa: avanzar y volver no se sienten
+   igual, y eso es lo que da la sensacion de estar recorriendo algo.
+   ======================================================================= */
+
+/* Entrada generica, con cascada opcional via --i. */
+@keyframes rise {
+  from { opacity: 0; transform: translate3d(0, 20px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+.rise {
+  animation: rise .58s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger));
+}
+
+/* --- transicion entre preguntas --- */
+
+@keyframes headIn {
+  from { opacity: 0; transform: translate3d(0, 16px, 0); filter: blur(10px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes headInBack {
+  from { opacity: 0; transform: translate3d(0, -14px, 0); filter: blur(10px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes colOut {
+  from { opacity: 1; transform: none; filter: blur(0); }
+  to   { opacity: 0; transform: translate3d(0, -16px, 0); filter: blur(7px); }
+}
+@keyframes colOutBack {
+  from { opacity: 1; transform: none; filter: blur(0); }
+  to   { opacity: 0; transform: translate3d(0, 16px, 0); filter: blur(7px); }
+}
+@keyframes optIn {
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.95); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* La salida se anima sobre la columna entera: una sola capa compuesta. */
+.q-col[data-phase="out-fwd"]  { animation: colOut     .19s var(--ease-in) both; }
+.q-col[data-phase="out-back"] { animation: colOutBack .19s var(--ease-in) both; }
+
+.q-col[data-phase="in-fwd"]  .q-head { animation: headIn     .56s var(--ease-out) both; }
+.q-col[data-phase="in-back"] .q-head { animation: headInBack .56s var(--ease-out) both; }
+
+/* Las opciones caen en cascada, despues del encabezado. */
+.q-col[data-phase^="in"] .opt {
+  animation: optIn .5s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger) + 110ms);
+}
+.q-col[data-phase^="in"] .confirm {
+  animation: optIn .5s var(--ease-out) both;
+  animation-delay: calc(var(--n, 4) * var(--stagger) + 150ms);
+}
+
+/* --- feedback al elegir --- */
+
+/* La elegida da un golpe corto; las demas se apagan y ceden protagonismo. */
+@keyframes chosen {
+  0%   { transform: scale(1); }
+  42%  { transform: scale(1.045); }
+  100% { transform: scale(1); }
+}
+.pill.is-chosen { animation: chosen .34s var(--ease-spring); }
+
+.pill.is-dimmed {
+  opacity: .32;
+  transform: scale(.97);
+}
+
+/* --- resultado --- */
+
+/* Revelado por mascara. El padding negativo evita cortar los descendentes. */
+.mask {
+  overflow: hidden;
+  padding-bottom: .12em;
+  margin-bottom: -.12em;
+}
+.mask > span {
+  display: block;
+  animation: maskUp .74s var(--ease-out) both;
+  animation-delay: .06s;
+}
+@keyframes maskUp {
+  from { transform: translate3d(0, 105%, 0); }
+  to   { transform: none; }
+}
+
+/* La firma se asienta con un acercamiento minimo. */
+@keyframes sigSettle {
+  from { transform: scale(1.07); }
+  to   { transform: scale(1); }
+}
+/* La foto se asienta al entrar. Va sobre el LIENZO, no sobre la imagen: el
+   lienzo recorta con radio, asi que escalar la imagen dentro le comia el
+   frasco por abajo. Escalando el conjunto no se recorta nada. */
+.sig { animation: sigSettle 1.5s var(--ease-out) both; }
+
+
+/* --- deriva del fondo --- */
+
+/* Movimiento muy lento: el degradado nunca queda del todo quieto, pero
+   tampoco llama la atencion. */
+@keyframes drift {
+  0%, 100% { transform: scale(1)    translate3d(0, 0, 0); }
+  50%      { transform: scale(1.09) translate3d(-1.6%, -1.2%, 0); }
+}
+.bloom { animation: drift 30s ease-in-out infinite; will-change: transform; }
+
+/* --- accesibilidad --- */
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .bloom, .sig, .mask > span,
+  .pill.is-chosen,
+  .q-col[data-phase] .q-head,
+  .q-col[data-phase] .pill,
+  .q-col[data-phase] .confirm,
+  .q-col[data-phase] { animation: none !important; }
+  .pill.is-dimmed { opacity: .5; transform: none; }
+  .track-fill { transition: none; }
+}
+
+/* ----------------------------------------------------------------- texto --- */
+
+.eyebrow {
+  font-size: var(--fs-eyebrow);
+  font-weight: 500;
+  color: var(--ink);
+  margin-bottom: var(--s-3);
+}
+
+.qtitle {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tr-tight);
+  max-width: 17ch;
+  text-wrap: balance;
+}
+
+.helper {
+  margin-top: var(--s-3);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink-soft);
+  max-width: 28ch;
+}
+
+/* --------------------------------------------------------------- pildoras -- */
+
+/* Clave del referente: abrazan su contenido, no ocupan el ancho completo.
+   align-items:flex-start es lo que produce el escalonado natural. */
+.pills {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin-top: var(--s-5);
+}
+
+.pill {
+  position: relative;
+  padding: 1.0625rem 1.75rem;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-size: var(--fs-pill);
+  font-weight: 500;
+  letter-spacing: -.01em;
+  text-align: left;
+  transition:
+    transform var(--t-mid) var(--ease-out),
+    opacity var(--t-mid) var(--ease-out),
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .pill:hover { transform: translateY(-2px); }
+}
+.pill:active { transform: translateY(0) scale(.985); }
+
+.pill[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* La pregunta 10 es multi-seleccion: en fila, no en columna. */
+.pills.wrap {
+  flex-direction: row;
+  flex-wrap: wrap;
+  max-width: 34rem;
+}
+
+/* Confirmar la multi-seleccion. */
+.confirm {
+  margin-top: var(--s-5);
+  align-self: flex-start;
+  padding: 1.0625rem 2.25rem;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--fs-pill);
+  font-weight: 600;
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+.confirm:hover { transform: translateY(-2px); }
+.confirm[hidden] { display: none; }
+
+/* ------------------------------------------------------------------ hero --- */
+
+.hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-bottom: var(--s-7);
+}
+
+.hero h1 {
+  font-size: var(--fs-display);
+  font-weight: 800;
+  line-height: .98;
+  letter-spacing: -.04em;
+  max-width: 14ch;
+}
+
+.hero .lede {
+  margin-top: var(--s-4);
+  font-size: 1.0625rem;
+  line-height: var(--lh-body);
+  color: var(--ink-soft);
+  max-width: 32ch;
+}
+
+.wordmark {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  margin-bottom: var(--s-5);
+}
+.wordmark b {
+  font-size: var(--fs-eyebrow);
+  font-weight: 700;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+.wordmark span {
+  font-size: var(--fs-eyebrow);
+  font-weight: 400;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.meta-line {
+  margin-top: var(--s-6);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  font-size: .8125rem;
+  color: var(--ink-faint);
+}
+
+/* --------------------------------------------------------------- perfil ---- */
+
+/* Resumen de respuestas acumuladas, discreto al pie de cada pregunta. */
+.profile {
+  margin-top: auto;
+  padding-top: var(--s-5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+.profile:empty { display: none; }
+
+.chip {
+  padding: .3125rem .625rem;
+  border-radius: 12px;
+  border: 1px solid var(--hairline-mid);
+  font-size: .75rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* -------------------------------------------------------------- resultado -- */
+
+.result-head { margin-bottom: var(--s-5); }
+
+/* Tarjeta principal, ya sin tarjeta.
+   REGLA DE FORMA, una sola para toda la pantalla:
+     - lo que se pulsa (botones) va en capsula completa
+     - las superficies con imagen llevan 12px
+     - el resto no lleva radio: se agrupa con lineas de 1px y con aire
+   Antes convivian ocho radios distintos y cada bloque iba metido en su propia
+   caja con sombra. Eso es lo que hacia que la pantalla se leyera como un
+   tablero de widgets en lugar de como una pagina. */
+.match {
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.sig {
+  position: relative;
+  height: 15rem;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--sig-bg, linear-gradient(135deg, #dfe4c8, #a9ccd6));
+}
+
+.match-brand {
+  margin: var(--s-4) 0 0;
+  font-size: .6875rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.match-name {
+  margin: .375rem 0 0;
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.05;
+  letter-spacing: -.03em;
+}
+.match-score {
+  display: flex;
+  align-items: baseline;
+  gap: .625rem;
+  margin: var(--s-2) 0 0;
+  font-size: .875rem;
+  color: var(--ink-soft);
+}
+.match-score b {
+  font-size: 1.5rem;
+  font-weight: 650;
+  color: var(--ink);
+  letter-spacing: -.02em;
+}
+.match-score span {
+  padding-left: .625rem;
+  border-left: 1px solid var(--hairline-mid);
+  color: var(--ink-faint);
+}
+
+/* Las notas eran seis pildoras. En texto ocupan menos, se leen antes y no
+   piden ser pulsadas, que es lo que una pildora promete sin cumplir. */
+.notes-line {
+  margin: var(--s-3) 0 0;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--hairline);
+  font-size: .875rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  max-width: 46ch;
+}
+.notes-k {
+  display: block;
+  margin-bottom: .125rem;
+  font-size: .6875rem;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* Aviso cuando el catalogo no cubre del todo lo que se pidio. Discreto:
+   informa sin parecer un error. */
+.heads-up {
+  margin-top: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border-left: 2px solid var(--hairline-mid);
+  font-size: .875rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.heads-up b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Alternativas: mismo lenguaje, jerarquia menor. */
+/* Las filas ya se separan con su propia linea: el gap sobra. */
+.alts { margin-top: 0; }
+.alt {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  padding: .75rem 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.alt:hover { background: var(--surface); transform: translateY(-1px); }
+.alt-sig {
+  width: 3rem; height: 3rem;
+  border-radius: 12px;
+  background: var(--sig-bg, #dfe4c8);
+  background-size: contain;
+}
+/* Igual en la miniatura, con el fondo de su propia fila. */
+.alt-sig.has-photo {
+  background-color: var(--surface);
+  background-blend-mode: multiply;
+  background-clip: padding-box;
+  background-origin: content-box;
+  border: 1px solid var(--hairline);
+  padding: .3125rem;
+}
+/* Son <span> dentro de un <span>: sin display:block no se apilan. */
+.alt-name, .alt-brand { display: block; }
+.alt-name { font-size: .9375rem; font-weight: 550; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alt-brand { font-size: .75rem; color: var(--ink-faint); margin-top: .125rem; }
+.alt-score { font-size: .8125rem; font-weight: 600; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+.result-actions {
+  margin-top: var(--s-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* .confirm nace como boton solitario (margin-top + align-self). Dentro de
+   la fila de acciones esas dos propiedades lo desalineaban del ghost. */
+.result-actions .confirm {
+  margin-top: 0;
+  align-self: auto;
+}
+
+.ghost {
+  padding: 1.0625rem 1.75rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--hairline-mid);
+  font-size: var(--fs-pill);
+  font-weight: 500;
+  transition: background var(--t-fast) var(--ease);
+}
+.ghost:hover { background: rgba(255,255,255,.6); }
+
+.empty {
+  padding: var(--s-6) 0;
+  max-width: 34ch;
+}
+.empty p { margin-top: var(--s-3); color: var(--ink-soft); line-height: var(--lh-body); }
+
+/* ------------------------------------------------------------- desktop ----- */
+
+/* En pantallas grandes el contenido vive en una columna editorial a la
+   izquierda y el degradado respira a la derecha. Nada de mobile estirado. */
+@media (min-width: 900px) {
+  .view, .hero { justify-content: center; }
+  .q-col { max-width: 46rem; }
+  /* Dos columnas con peso real. Antes la izquierda solo llevaba la tarjeta y
+     la derecha acumulaba siete bloques, asi que una quedaba vacia y la otra
+     desbordada. El desglose del porque pertenece al perfume, asi que baja a
+     la columna principal y equilibra la pagina. */
+  .result-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .82fr);
+    gap: var(--s-7);
+    align-items: start;
+  }
+  .qtitle { max-width: 20ch; }
+  .sig { height: 19rem; }
+  .match-name { font-size: 2.5rem; }
+}
+
+/* --- opcion + su badge de ayuda --- */
+
+/* El badge es hermano de la pildora, no hijo: asi la pildora se queda limpia
+   y el signo no compite con la etiqueta por la atencion. */
+.opt {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  max-width: 100%;
+}
+
+.hint-badge {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-faint);
+  font: 400 .8125rem/1 var(--font);
+  cursor: help;
+  opacity: .75;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    background    var(--t-fast) var(--ease),
+    color         var(--t-fast) var(--ease),
+    opacity       var(--t-fast) var(--ease),
+    transform     var(--t-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .hint-badge:hover { opacity: 1; border-color: var(--ink); color: var(--ink); transform: scale(1.08); }
+}
+.hint-badge[aria-expanded="true"] {
+  opacity: 1;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.hint-bubble {
+  max-width: 30rem;
+  margin: .375rem 0 .125rem var(--s-4);
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--bloom-a);
+  color: var(--ink-soft);
+  font-size: .875rem;
+  line-height: 1.5;
+  animation: hintIn .28s var(--ease) both;
+}
+@keyframes hintIn {
+  from { opacity: 0; transform: translateY(-.25rem); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .hint-bubble { animation: none; } }
+
+/* --- breadcrumb de respuestas --- */
+/* Sin cajas: filas separadas por una linea de 1px, que es lo que aguanta
+   ocho elementos sin que el bloque parezca un enjambre de botones. */
+
+.crumbs-wrap { margin-top: var(--s-5); }
+.crumbs-title,
+.crumbs-foot {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: .6875rem;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.crumbs-foot {
+  display: inline;
+  margin-left: .5rem;
+  font-weight: 400;
+  letter-spacing: .04em;
+  text-transform: none;
+}
+
+/* Una sola columna. En la columna lateral del resultado, dos columnas dejan
+   menos de 9rem por celda y los valores se truncaban ("Noche y ev...",
+   "No tengo p..."), que es justo lo que el breadcrumb tiene que evitar. */
+.crumbs { margin-top: var(--s-2); }
+
+/* Rejilla de tres: icono, pregunta, respuesta. La columna de la pregunta con
+   ancho fijo para que las respuestas queden alineadas y el bloque se lea como
+   una tabla y no como una lista suelta. */
+.crumb {
+  display: grid;
+  grid-template-columns: 1rem 5.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: .625rem;
+  padding: .6875rem .125rem;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  background: none;
+  font-size: .875rem;
+  text-align: left;
+  color: var(--ink);
+  transition: color var(--t-fast) var(--ease);
+}
+.crumb .ico { color: var(--ink-faint); transition: color var(--t-fast) var(--ease); }
+@media (hover: hover) {
+  .crumb:hover { color: var(--ink); }
+  .crumb:hover .ico { color: var(--ink); }
+  .crumb:hover .crumb-v { text-decoration: underline; text-underline-offset: 3px; }
+}
+.crumb-k {
+  color: var(--ink-faint);
+  font-size: .625rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumb-v { font-weight: 450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Icono compartido por breadcrumb y desglose. */
+.ico {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+/* --- desglose del porque --- */
+
+.breakdown {
+  margin-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--s-3);
+}
+.breakdown > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+  color: var(--ink);
+  font-size: .9375rem;
+  font-weight: 500;
+}
+.breakdown > summary::-webkit-details-marker { display: none; }
+/* Un + que se convierte en −, sin flechas ni chevrones. */
+.breakdown > summary::after {
+  content: '';
+  width: .75rem;
+  height: .75rem;
+  background:
+    linear-gradient(var(--ink-soft), var(--ink-soft)) center/100% 1px no-repeat,
+    linear-gradient(var(--ink-soft), var(--ink-soft)) center/1px 100% no-repeat;
+  transition: transform .3s var(--ease-out);
+}
+.breakdown[open] > summary::after {
+  background: linear-gradient(var(--ink-soft), var(--ink-soft)) center/100% 1px no-repeat;
+  transform: rotate(180deg);
+}
+
+.bd-body { padding-top: var(--s-3); }
+.bd-intro, .bd-note {
+  margin: 0 0 var(--s-3);
+  color: var(--ink-soft);
+  font-size: .8125rem;
+  line-height: 1.55;
+}
+.bd-note { margin: var(--s-3) 0 0; }
+.bd-note b { color: var(--ink); font-weight: 600; }
+
+.bd-list { list-style: none; margin: 0; padding: 0; }
+/* Sin linea separadora: la barra ya separa las filas. Con las dos, cada fila
+   tenia dos rayas horizontales a pocos pixeles y el bloque se veia sucio. */
+/* Dos lineas por fila: la pregunta arriba y la respuesta debajo. En una sola
+   linea la respuesta se truncaba ("Arriesgado, que ..."), porque esta columna
+   del resultado es estrecha en pantalla ancha tambien. */
+.bd-row {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) 2.75rem;
+  gap: .125rem .75rem;
+  padding: .4375rem 0 .875rem;
+  font-size: .875rem;
+}
+.bd-row .ico {
+  grid-row: 1 / 3; grid-column: 1;
+  align-self: center;
+  color: var(--ink-faint);
+}
+.bd-k {
+  grid-row: 1; grid-column: 2 / -1;
+  color: var(--ink-faint);
+  font-size: .625rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bd-v { grid-row: 2; grid-column: 2; color: var(--ink); }
+.bd-n {
+  grid-row: 2; grid-column: 3;
+  color: var(--ink); text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.bd-n i { color: var(--ink-faint); font-style: normal; font-size: .6875rem; }
+
+/* De borde a borde y despegada del texto: pegada bajo la etiqueta se leia
+   como un subrayado, no como una medida. */
+.bd-bar {
+  grid-row: 3; grid-column: 1 / -1;
+  margin-top: .375rem;
+  height: 3px;
+  background: var(--hairline);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.bd-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ink);
+  transform-origin: left;
+  animation: barIn .7s var(--ease-out) both;
+}
+@keyframes barIn { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .bd-bar i { animation: none; } }
+
+/* Lo que el perfume NO cumplio: se apaga, no se tacha. */
+.bd-zero .bd-v, .bd-zero .bd-n { color: var(--ink-faint); }
+.bd-zero .ico { opacity: .4; }
+
+@media (max-width: 560px) {
+  .crumbs { grid-template-columns: 1fr; }
+  .crumb  { grid-template-columns: 1rem 4.75rem minmax(0, 1fr); }
+  .bd-row { gap: .125rem .5rem; }
+}
+
+/* --- el consejo, en lugar de la lista de vinetas --- */
+.advice {
+  margin: var(--s-3) 0 0;
+  max-width: 34em;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+/* --- cambio de una respuesta desde el resultado --- */
+
+/* Al cambiar de tarjeta -- corrigiendo una respuesta o subiendo una de las
+   alternativas -- solo se reanima el match. El resto de la pantalla ya
+   estaba ahi: relanzar la cascada entera, titulo incluido, se siente como si
+   la pagina se recargara.
+   El :not(.swap-in) importa: la tarjeta lleva las dos clases, y sin excluirla
+   este reset le ganaba por especificidad y la dejaba tambien sin animar. */
+.result-body.is-swap .rise:not(.swap-in) { animation: none; }
+.result-body.is-swap .mask > span { animation: none; }
+
+.swap-in { animation: swapIn .42s var(--ease-out) both; }
+@keyframes swapIn {
+  from { opacity: 0; transform: translateY(6px) scale(.995); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .swap-in { animation: none; } }
+
+/* --- lo que el perfil pide y no tenemos --- */
+
+/* Sin caja. Se separa del resto con una linea y aire, no con un contenedor
+   de color: encerrar cada bloque en su propia tarjeta era lo que hacia que
+   la pantalla pareciera un tablero y no una pagina. */
+.gap { margin-top: var(--s-5); padding-top: var(--s-4); border-top: 1px solid var(--hairline); }
+.gap-list { list-style: none; margin: 0; padding: 0; }
+.gap-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: .5rem 0;
+}
+.gap-row + .gap-row { border-top: 1px solid var(--hairline); }
+.gap-name, .gap-meta { display: block; }
+.gap-name {
+  font-size: .9375rem;
+  font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.gap-meta { margin-top: .0625rem; font-size: .75rem; color: var(--ink-faint); }
+.gap-score { font-size: .8125rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.gap-foot {
+  margin: var(--s-3) 0 0;
+  font-size: .75rem;
+  line-height: 1.55;
+  color: var(--ink-faint);
+  max-width: 44ch;
+}
+
+
+
+
+/* --- columnas del resultado --- */
+
+/* Los titulillos de la columna lateral. Uno por bloque, en el mismo registro
+   que el resto de la pagina: no son etiquetas decorativas, dicen que hay
+   debajo. */
+.side-title {
+  margin: 0 0 .25rem;
+  font-size: .6875rem;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* Al apilarse en movil las dos columnas se tocaban: el desglose terminaba
+   y las alternativas empezaban sin aire de por medio. */
+.col-side { margin-top: var(--s-6); }
+.col-side > * + * { margin-top: var(--s-5); }
+@media (min-width: 768px) { .col-side { margin-top: 0; } }
+.col-side .crumbs-wrap { margin-top: var(--s-5); }
+
+/* El desglose cuelga del perfume, no de la columna lateral. */
+.col-main .breakdown { margin-top: var(--s-5); }

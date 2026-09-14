@@ -1,0 +1,90 @@
+/**
+ * Caché Match — capa de tokens.
+ *
+ * app.css consume SOLO variables de este archivo, nunca valores literales.
+ * Cambiar la direccion de arte = cambiar este archivo.
+ */
+
+:root {
+  /* --- tinta ------------------------------------------------------------ */
+  --ink:        #17181a;
+  --ink-soft:   #5c5f5c;
+  --ink-faint:  #8f928c;
+
+  /* --- superficies ------------------------------------------------------ */
+  --surface:      #fffef9;   /* pildoras */
+  --surface-warm: #f7f5ec;
+  --hairline:     rgba(23, 24, 26, .10);
+  --hairline-mid: rgba(23, 24, 26, .18);
+
+  /* --- fondo ------------------------------------------------------------ */
+  --bg-base:  #e5e2d5;
+
+  /* Las dos manchas del degradado. Mismo tono en dos posiciones: da
+     profundidad sin meter un color que no este en la paleta. */
+  --bloom-a:  #c6c2af;
+  --bloom-b:  #c6c2af;
+
+  /* --- tipografia ------------------------------------------------------- */
+  --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  --fs-eyebrow: .875rem;
+  --fs-body:    1rem;
+  --fs-pill:    1.0625rem;
+  --fs-title:   1.9375rem;
+  --fs-display: 2.375rem;
+
+  --lh-tight:   1.08;
+  --lh-body:    1.45;
+  --tr-tight:   -.025em;
+
+  /* --- espacio ---------------------------------------------------------- */
+  --gutter:  1.5rem;
+  --s-1:  .375rem;
+  --s-2:  .75rem;
+  --s-3:  1rem;
+  --s-4:  1.5rem;
+  --s-5:  2rem;
+  --s-6:  3rem;
+  --s-7:  4.5rem;
+
+  /* --- forma ------------------------------------------------------------ */
+  --r-pill:  999px;
+  --r-card:  1.75rem;
+  --r-chip:  .625rem;
+
+  --lift:       0 1px 2px rgba(23,24,26,.04), 0 6px 16px rgba(23,24,26,.05);
+  --lift-hover: 0 2px 4px rgba(23,24,26,.06), 0 12px 28px rgba(23,24,26,.09);
+
+  /* --- motion ----------------------------------------------------------- */
+  --ease:      cubic-bezier(.22, .61, .36, 1);
+  --ease-out:  cubic-bezier(.16, 1, .3, 1);
+  --ease-in:   cubic-bezier(.45, 0, .9, .6);
+  --ease-spring: cubic-bezier(.34, 1.42, .64, 1);
+  --t-fast:    .18s;
+  --t-mid:     .38s;
+  --t-slow:    1.1s;
+
+  /* Ritmo de la cascada de opciones. */
+  --stagger:   52ms;
+}
+
+/* Escala tipografica mayor en pantallas grandes: el brief pide una
+   experiencia espaciosa, no un mobile estirado. */
+@media (min-width: 768px) {
+  :root {
+    --gutter:     4rem;
+    --fs-eyebrow: .9375rem;
+    --fs-pill:    1.125rem;
+    --fs-title:   3.25rem;
+    --fs-display: 4.5rem;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --gutter:   6rem;
+    --fs-title: 3.75rem;
+    --fs-display: 5.5rem;
+  }
+}

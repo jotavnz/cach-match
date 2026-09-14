@@ -1,0 +1,32 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+const OUT=document.getElementById('out'); const o=[];
+const single=QUESTIONS.filter(q=>!q.multi);
+
+// el generador que use en TODOS los analisis anteriores
+function mkViejo(seed){let s=seed;const r=n=>{s=(s*1103515245+12345)&0x7fffffff;return s%n;};
+  const a={};for(const q of single)a[q.key]=q.options[r(q.options.length)].value;return a;}
+
+const espacio=single.reduce((m,q)=>m*q.options.length,1);
+o.push(`espacio total de perfiles: ${espacio}`);
+o.push('');
+
+for(const N of [1200, 7776, 50000]){
+  const vistos=new Set();
+  for(let i=0;i<N;i++) vistos.add(JSON.stringify(mkViejo(i*7919+11)));
+  o.push(`  con ${String(N).padStart(5)} llamadas -> ${String(vistos.size).padStart(4)} perfiles distintos  (${(vistos.size/espacio*100).toFixed(1)}% del espacio)`);
+}
+o.push('');
+// que valores toma cada pregunta
+const cnt={};
+for(let i=0;i<2000;i++){const a=mkViejo(i*7919+11);
+  for(const k in a){cnt[k]=cnt[k]||{}; cnt[k][a[k]]=(cnt[k][a[k]]||0)+1;}}
+o.push('reparto real de cada respuesta en 2000 llamadas del generador viejo:');
+for(const q of single){
+  const c=cnt[q.key]||{};
+  const usados=Object.keys(c).length;
+  o.push(`  ${q.key.padEnd(15)} usa ${usados} de ${q.options.length} opciones  ${JSON.stringify(c)}`);
+}
+document.getElementById('out').textContent=o.join('\n');
+</script></body></html>

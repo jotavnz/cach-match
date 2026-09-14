@@ -1,0 +1,203 @@
+/**
+ * Caché Match — telemetria.
+ *
+ * Registra en Supabase lo que hace cada persona que prueba el test: la opcion
+ * que elige en cada pregunta, los "?" que abre, cuando retrocede y el
+ * resultado que se le muestra. Sirve para sacar la media de seleccion y para
+ * ver donde se traba la gente, que es lo que no se puede deducir mirando el
+ * codigo.
+ *
+ * Tres reglas que se respetan aqui:
+ *
+ *  1. Nunca rompe la app. Todo va en try/catch y los fallos de red se tragan
+ *     con un console.warn. Si Supabase esta caido, el test funciona igual.
+ *  2. No bloquea. Los eventos se acumulan y se mandan en lotes de 1,5 s.
+ *  3. Una SESION es una pasada por el test, no una pestaña. Las pruebas se
+ *     hacen en un solo equipo pasando el teclado, asi que "Hacer otro match"
+ *     abre sesion nueva: si no, diez personas seguidas serian una sola fila.
+ *
+ * La llave de abajo es la `anon`, publica por diseño. Con el esquema de
+ * supabase/01_schema.sql aplicado solo puede INSERTAR: no puede leer, editar
+ * ni borrar nada.
+ *
+ * Parametros de URL:
+ *   ?t=maria     etiqueta quien esta probando
+ *   ?debug=1     contador en pantalla y log en consola
+ *   ?notrack=1   apaga el registro (demos en vivo)
+ */
+
+const SUPABASE_URL = 'https://jxdisdkaduzpzqtcpgiv.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4ZGlzZGthZHV6cHpxdGNwZ2l2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkwNTI5MjEsImV4cCI6MjEwNDYyODkyMX0.h4nOl71PZfHawMwdl7Q16WerIMvxzodTjvCc9mCgSeM';
+const TRACK_VERSION = 'cache-match-v3';
+
+/* Todo el estado vive dentro de este cierre: los modulos se aplanan en un
+   solo scope al construir el standalone, y cada `const` de nivel superior es
+   un nombre que se puede chocar con el de otro archivo. */
+const TRACKER = (() => {
+  const qs = new URLSearchParams(location.search);
+  const DEBUG = qs.has('debug');
+  const ENABLED = !qs.has('notrack');
+
+  /* El nombre viene de la URL. Si el lanzador lo manda vacio se borra el
+     anterior: si no, el segundo que prueba hereda el nombre del primero. */
+  let tester = null;
+  try {
+    if (qs.has('t')) {
+      tester = (qs.get('t') || '').trim() || null;
+      if (tester) localStorage.setItem('cm_tester', tester);
+      else localStorage.removeItem('cm_tester');
+    } else {
+      tester = localStorage.getItem('cm_tester');
+    }
+  } catch { tester = (qs.get('t') || '').trim() || null; }
+
+  /* crypto.randomUUID no existe en contexto inseguro (http:// por IP de la
+     red local), que es justo como se va a abrir esto en la oficina. */
+  function uuid() {
+    if (self.crypto && crypto.randomUUID) return crypto.randomUUID();
+    const b = new Uint8Array(16);
+    if (self.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
+    else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = [].map.call(b, x => x.toString(16).padStart(2, '0'));
+    return h.slice(0, 4).join('') + '-' + h.slice(4, 6).join('') + '-'
+         + h.slice(6, 8).join('') + '-' + h.slice(8, 10).join('') + '-'
+         + h.slice(10).join('');
+  }
+
+  const HEAD = {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: 'Bearer ' + SUPABASE_ANON_KEY,
+    'Content-Type': 'application/json',
+    Prefer: 'return=minimal'
+  };
+
+  let sid = null, ready = null, runs = 0;
+  let seq = 0, lastTs = Date.now(), queue = [], timer = null;
+  let sent = 0, errs = 0, box = null;
+
+  function post(table, rows, keepalive) {
+    if (!ENABLED) return Promise.resolve();
+    return fetch(SUPABASE_URL + '/rest/v1/' + table, {
+      method: 'POST', headers: HEAD, body: JSON.stringify(rows), keepalive: !!keepalive
+    }).then(r => {
+      if (!r.ok) {
+        return r.text().then(t => {
+          errs++; badge();
+          console.warn('[track] ' + table + ' ' + r.status, t);
+        });
+      }
+      sent += Array.isArray(rows) ? rows.length : 1;
+      badge();
+      if (DEBUG) console.log('[track] ' + table + ' OK', rows);
+    }).catch(e => { errs++; badge(); console.warn('[track] red', e); });
+  }
+
+  /* La sesion va primero: events y matches tienen FK contra ella, asi que
+     todo lo demas espera a esta promesa. */
+  function newSession() {
+    if (queue.length) flush();     // los pendientes ya llevan su session_id
+    sid = uuid();
+    seq = 0;
+    lastTs = Date.now();
+    runs++;
+    ready = post('cm_sessions', {
+      id: sid,
+      tester: tester || null,
+      app_version: TRACK_VERSION,
+      user_agent: navigator.userAgent,
+      language: navigator.language,
+      device_type: matchMedia('(pointer:coarse)').matches ? 'touch' : 'desktop',
+      screen_w: screen.width,
+      screen_h: screen.height,
+      viewport_w: innerWidth,
+      viewport_h: innerHeight,
+      referrer: document.referrer || null,
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+      page: location.origin + location.pathname
+    });
+    if (DEBUG) console.log('[track] sesion #' + runs, sid);
+    badge();
+    return ready;
+  }
+
+  function ev(type, d = {}) {
+    try {
+      const now = Date.now();
+      queue.push({
+        session_id: sid,
+        seq: ++seq,
+        client_ts: new Date(now).toISOString(),
+        ms_since_prev: Math.min(now - lastTs, 2147483000),
+        event_type: type,
+        step: d.step === undefined ? null : d.step,
+        question_key: d.question_key || null,
+        option_value: d.option_value || null,
+        option_label: d.option_label || null,
+        payload: d.payload || {}
+      });
+      lastTs = now;
+      if (DEBUG) console.log('[ev] ' + type, d);
+      if (!timer) timer = setTimeout(flush, 1500);
+    } catch (e) { console.warn('[track] ev', e); }
+  }
+
+  function flush(keepalive) {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (!queue.length) return Promise.resolve();
+    const batch = queue.splice(0, queue.length);
+    return ready.then(() => post('cm_events', batch, keepalive));
+  }
+
+  function match(row) {
+    try {
+      return ready.then(() => post('cm_matches', { session_id: sid, ...row }));
+    } catch (e) { console.warn('[track] match', e); }
+  }
+
+  addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush(true);
+  });
+  addEventListener('pagehide', () => flush(true));
+
+  /* Contador en pantalla, solo con ?debug=1: para confirmar de un vistazo que
+     esta grabando sin abrir la consola cada vez que pasa alguien. */
+  function badge() {
+    if (!DEBUG || !document.body) return;
+    if (!box) {
+      box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;'
+        + 'background:#17181a;color:#fff;font:600 11px/1 system-ui;'
+        + 'padding:7px 10px;border-radius:999px;opacity:.85;pointer-events:none';
+      document.body.appendChild(box);
+    }
+    box.textContent = (errs ? '! ' : '● ') + sent + ' registros'
+      + ' · pasada ' + runs
+      + (errs ? ' · ' + errs + ' fallos' : '')
+      + (tester ? ' · ' + tester : '');
+  }
+
+  newSession();
+  if (DEBUG) addEventListener('DOMContentLoaded', badge);
+
+  return { ev, match, newSession, get sid() { return sid; }, tester, enabled: ENABLED };
+})();
+
+/** Registra un evento suelto del flujo. */
+export function trackEvent(type, data) {
+  TRACKER.ev(type, data);
+}
+
+/** Registra un resultado mostrado, con el titular y sus alternativas. */
+export function trackMatch(row) {
+  TRACKER.match(row);
+}
+
+/** Cierra la pasada actual y abre otra: entra la siguiente persona. */
+export function trackNewSession() {
+  TRACKER.newSession();
+}
+
+/** Para inspeccionar desde la consola durante las pruebas. */
+export const tracker = TRACKER;

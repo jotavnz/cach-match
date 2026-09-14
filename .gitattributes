@@ -1,0 +1,16 @@
+# Arturo trabaja en macOS y aquí se edita en Windows: sin esto, cada archivo
+# que toca uno le aparece al otro como modificado entero por los saltos de
+# línea, y los diffs dejan de servir para nada.
+* text=auto eol=lf
+
+# Estos SÍ necesitan CRLF: cmd.exe no ejecuta un .bat con saltos de línea Unix.
+*.bat  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binarios: que git no intente normalizarlos.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.pdf  binary
+*.ico  binary

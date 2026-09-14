@@ -1,0 +1,14 @@
+# Fotos de los perfumes que NO estan publicados en la tienda de Cache.
+# Se descargan una vez con scripts/fetch-manual-images.py y se sirven desde
+# assets/img/, no enlazadas: asi no dependemos de un CDN ajeno que puede
+# cortarnos el acceso cuando quiera.
+#
+# El id es el de la ficha de Fragrantica, verificado a mano uno por uno.
+# part	fragrantica_id	perfume
+ZX_PE-YL-M-003866	735	Yves Saint Laurent Kouros
+ZX_PE-DK-M-950321	503	DKNY Men (caja: "Energizing")
+ZX_PE-JN-M-046734	7532	Jovan Black Musk
+ZX_PE-RT-M-700742	30728	Reyane Tradition Insurrection II Dark
+ZX_PE-LT-W-594552	83320	Lattafa Yara Tous
+ZX_PE-GD-W-099428	104505	Grandeur Tubbees Sweet Caramel
+ZX_PE-LT-U-598918	105152	Lattafa Atheeri

@@ -1,0 +1,46 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS, LABELS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+import { cleanName } from '../assets/js/format.js';
+const OUT=document.getElementById('out'); const o=[]; const flush=()=>OUT.textContent=o.join('\n');
+try{
+const d=await (await fetch('../data/catalog.json')).json();
+engine.loadCatalog(d.products);
+const single=QUESTIONS.filter(q=>!q.multi);
+
+const CASOS=[
+ ['Mujer, oficina, calor, fresco, discreta, sin preferencia, segura, ligero',
+  {person:'women',occasion:'office',climate:'heat',style:'fresh',sillage:'close',school:'none',risk:'safe',concentration:'light',signature:[]}],
+ ['Hombre, noche, frío, cálido, que llene, árabe, sorpréndeme, que dure',
+  {person:'men',occasion:'party',climate:'cool',style:'gourmand',sillage:'room',school:'arabic',risk:'strong',concentration:'lasting',signature:[]}],
+ ['Mujer, cita, templado, dulce, que pregunten, diseñador, sofisticado, que dure',
+  {person:'women',occasion:'date',climate:'warm',style:'sweet',sillage:'statement',school:'designer',risk:'premium',concentration:'lasting',signature:['vainilla']}],
+ ['Unisex, día a día, calor, fresco, discreta, sin preferencia, segura, ligero + cítrico',
+  {person:'unisex',occasion:'daily',climate:'heat',style:'fresh',sillage:'close',school:'none',risk:'safe',concentration:'light',signature:['cítrico']}],
+ ['CONTRADICTORIO: discreta pero sorpréndeme, calor pero cálido',
+  {person:'men',occasion:'daily',climate:'heat',style:'gourmand',sillage:'close',school:'arabic',risk:'strong',concentration:'max',signature:[]}],
+];
+for(const [titulo,a] of CASOS){
+  const r=engine.rank(a,4);
+  const mf=engine.maxFit(a);
+  o.push('─'.repeat(66));
+  o.push(titulo);
+  o.push('');
+  if(!r.length){o.push('  sin resultado');continue}
+  const t=r[0];
+  const um=engine.unmet(t,a);
+  o.push(`  ► ${t.brand} — ${cleanName(t)}   ${t.score}%`);
+  o.push(`    ${t.school} · ${t.conc} · ${engine.productGender(t)} · $${t.salePrice}`);
+  o.push(`    notas: ${t.notes.join(', ')}`);
+  o.push(`    encaje: ${engine.fitDimensions(t,a)} de ${Object.keys(a).length-1} dimensiones`);
+  o.push(`    NO honra: ${um.length? um.join(', ') : 'nada, cumple todo'}`);
+  o.push(`    razones que muestra: ${engine.reasons(t,a).join(' · ')}`);
+  o.push('    alternativas:');
+  for(const p of r.slice(1)) o.push(`      ${String(p.score+'%').padStart(4)}  ${p.brand} — ${cleanName(p)}`);
+  o.push('');
+}
+document.title='listo';
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+flush();
+</script></body></html>

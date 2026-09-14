@@ -1,0 +1,46 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+const o=[];
+try{
+const d=await (await fetch('../data/catalog.json')).json();
+engine.loadCatalog(d.products);
+const MULTI=QUESTIONS.find(q=>q.multi);
+const NOTES=MULTI.options.map(x=>x.value);
+const persons=QUESTIONS[0].options.map(x=>x.value);
+const rest=QUESTIONS.filter(q=>!q.multi&&q.key!=='person');
+
+function mk(person,seed){const a={person};let s=seed;
+  const r=n=>{s=(s*1103515245+12345)&0x7fffffff;return s%n;};
+  for(const q of rest)a[q.key]=q.options[r(q.options.length)].value;
+  return {a,r};}
+
+let cambiaTop1=0,cambiaTop4=0,total=0,gananPuntos=0;
+for(const person of persons){
+  for(let i=0;i<60;i++){
+    const {a,r}=mk(person,i*7919+person.length*104729);
+    const notes=[NOTES[r(NOTES.length)],NOTES[r(NOTES.length)]];
+    const sin=engine.rank({...a,signature:[]},4);
+    const con=engine.rank({...a,signature:notes},4);
+    if(!sin.length||!con.length)continue;
+    total++;
+    if(sin[0].sku!==con[0].sku)cambiaTop1++;
+    if(sin.map(p=>p.sku).join()!==con.map(p=>p.sku).join())cambiaTop4++;
+    if(engine.noteMatches(con[0],{signature:notes}).length)gananPuntos++;
+  }
+}
+o.push(`perfiles probados: ${total}`);
+o.push(`el #1 cambia al elegir 2 notas .... ${cambiaTop1}  (${(cambiaTop1/total*100).toFixed(0)}%)`);
+o.push(`el top 4 cambia .................... ${cambiaTop4}  (${(cambiaTop4/total*100).toFixed(0)}%)`);
+o.push(`el #1 tiene alguna nota pedida ..... ${gananPuntos}  (${(gananPuntos/total*100).toFixed(0)}%)`);
+o.push('');
+o.push('cuanto pesa la señal frente al resto:');
+const {a}=mk('women',42);
+const top=engine.rank({...a,signature:[]},1)[0];
+const brecha=engine.rank({...a,signature:[]},8);
+o.push(`  brecha entre el #1 y el #5 ....... ${(brecha[0].raw-brecha[Math.min(4,brecha.length-1)].raw).toFixed(1)} puntos`);
+o.push(`  maximo que puede dar la señal .... 26 puntos (4 coincidencias x 6.5)`);
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+document.getElementById('out').textContent=o.join('\n');
+</script></body></html>

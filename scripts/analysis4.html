@@ -1,0 +1,84 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+const OUT=document.getElementById('out'); const o=[]; const flush=()=>OUT.textContent=o.join('\n');
+try{
+const d=await (await fetch('../data/catalog.json')).json();
+const P=d.products.filter(p=>p.kind==='perfume');
+engine.loadCatalog(d.products);
+const single=QUESTIONS.filter(q=>!q.multi);
+const MULTI=QUESTIONS.find(q=>q.multi);
+function mk(seed){let s=seed;const r=n=>{s=(s*1103515245+12345)&0x7fffffff;return s%n;};
+  const a={};for(const q of single)a[q.key]=q.options[r(q.options.length)].value;
+  a.signature=MULTI.options.map(x=>x.value).filter(()=>r(6)===0);return a;}
+function h(str){let x=2166136261;for(let i=0;i<str.length;i++){x^=str.charCodeAt(i);x+=(x<<1)+(x<<4)+(x<<7)+(x<<8)+(x<<24);}return Math.abs(x>>>0)}
+const key=a=>Object.keys(a).sort().map(k=>k+':'+a[k]).join('|');
+const textOf=p=>[p.brand,p.model,...(p.tags||[]),...(p.notes||[]),...(p.accords||[])].join(' ').toLowerCase();
+
+function measure(label, rankFn, N=1000){
+  const win=new Map(), t4=new Set(); let scoreSum=0, best=0, n=0;
+  for(let i=0;i<N;i++){
+    const a=mk(i*7919+11);
+    const r=rankFn(a);
+    if(!r.length)continue; n++;
+    win.set(r[0].sku,(win.get(r[0].sku)||0)+1);
+    r.forEach(p=>t4.add(p.sku));
+    const all=engine.rank(a,1);
+    if(all.length){ scoreSum+=r[0].raw!==undefined?r[0].raw:0; best+=all[0].raw; }
+  }
+  const top=[...win.values()].sort((x,y)=>y-x);
+  o.push(`  ${label}`);
+  o.push(`    distintos como #1 ... ${String(win.size).padStart(3)} (${String(Math.round(win.size/P.length*100)).padStart(2)}%)   en top4 ${String(t4.size).padStart(3)} (${Math.round(t4.size/P.length*100)}%)`);
+  o.push(`    top10 concentra ..... ${String(Math.round(top.slice(0,10).reduce((s,x)=>s+x,0)/n*100)).padStart(3)}%   el mas repetido ${Math.round(top[0]/n*100)}%`);
+  if(scoreSum&&best) o.push(`    calidad conservada .. ${Math.round(scoreSum/best*100)}% del score del mejor posible`);
+}
+
+/* ── A. magnitud del desempate ───────────────────────────────────────── */
+o.push('A · SUBIR EL DESEMPATE ALEATORIO (hoy vale 2.4 puntos)');
+o.push('─'.repeat(62));
+function rankJitter(a, amp){
+  const k=key(a);
+  const scored=P.filter(p=>engine.productGender(p)===a.person)
+    .map(p=>{const raw=engine.scoreProduct(p,a); if(raw<=-9999)return null;
+      const j=(h((p.sku||p.model)+'|'+k)%1000)/1000*amp;
+      return {...p, raw: raw-((h((p.sku||p.model)+'|'+k)%1000)/1000*2.4)+j};
+    }).filter(Boolean).sort((x,y)=>y.raw-x.raw);
+  const out=[],seen={};
+  for(const it of scored){if(out.length>=4)break; if(seen[it.brand])continue; out.push(it); seen[it.brand]=1;}
+  return out;
+}
+for(const amp of [2.4,10,20,35]) measure(`desempate ±${amp}`, a=>rankJitter(a,amp), 700);
+
+/* ── B. pregunta de exclusion ────────────────────────────────────────── */
+o.push('');o.push('B · PREGUNTA "¿QUE NO QUIERES?" (descarta candidatos)');
+o.push('─'.repeat(62));
+const VETO={dulce:['dulce','sweet','vainilla','caramelo','gourmand'],
+  oud:['oud','cuero','ahumado','tabaco'], citrico:['cítrico','citrus','limón','bergamota'],
+  floral:['floral','rosa','jazmín'], nada:[]};
+const vetos=Object.keys(VETO);
+function rankVeto(a){
+  const v=VETO[a.veto]||[];
+  const pool=P.filter(p=>{
+    if(engine.productGender(p)!==a.person)return false;
+    if(!v.length)return true;
+    const t=textOf(p); return !v.some(x=>t.includes(x));
+  });
+  const scored=pool.map(p=>{const raw=engine.scoreProduct(p,a);return raw<=-9999?null:{...p,raw}})
+    .filter(Boolean).sort((x,y)=>y.raw-x.raw);
+  const out=[],seen={};
+  for(const it of scored){if(out.length>=4)break; if(seen[it.brand])continue; out.push(it); seen[it.brand]=1;}
+  return out;
+}
+measure('con veto (5 opciones, 1 de cada 5 es "nada")',
+  a=>rankVeto({...a, veto: vetos[h(key(a))%vetos.length]}), 1000);
+o.push('');
+o.push('  cuantos descarta cada veto:');
+for(const [k,v] of Object.entries(VETO)){
+  if(!v.length){o.push(`    ${k.padEnd(9)} (no descarta)`);continue}
+  const n=P.filter(p=>v.some(x=>textOf(p).includes(x))).length;
+  o.push(`    ${k.padEnd(9)} descarta ${n} de ${P.length} (${Math.round(n/P.length*100)}%)`);
+}
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+flush();
+</script></body></html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+import { QUESTIONS } from '../assets/js/questions.js';
+import * as engine from '../assets/js/engine.js';
+const OUT=document.getElementById('out'); const o=[]; const flush=()=>OUT.textContent=o.join('\n');
+try{
+const d=await (await fetch('../data/catalog.json')).json();
+const P=d.products;
+engine.loadCatalog(P);
+o.push(`catalogo: ${d.count} productos, ${new Set(P.map(p=>p.brand)).size} marcas`);
+o.push('');
+
+const ARAB=['lattafa','armaf','afnan','al haramain','maison alhambra','rasasi','ard al zaafaran','swiss arabian','khadlaj','ajmal','french avenue','jo milano'];
+const DESIGN=['carolina herrera','versace','paco rabanne','calvin klein','jean paul gaultier','dolce','hugo boss','issey miyake','mont blanc','donna karan','givenchy','dior','chanel','prada','armani','ysl','yves saint laurent','valentino','moschino','guess','antonio banderas'];
+const has=(p,ts)=>{const h=[p.brand,p.model,...(p.tags||[]),...(p.notes||[]),...(p.accords||[])].join(' ').toLowerCase();return ts.some(t=>h.includes(t))};
+
+o.push('RESPALDO POR OPCION (productos que la señal favorece)');
+o.push('─'.repeat(58));
+const rows=[
+  ['person: mujer',   P.filter(p=>engine.productGender(p)==='women').length],
+  ['person: hombre',  P.filter(p=>engine.productGender(p)==='men').length],
+  ['person: unisex',  P.filter(p=>engine.productGender(p)==='unisex').length],
+  ['—',null],
+  ['occasion: día a día', P.filter(p=>has(p,['daily'])).length],
+  ['occasion: trabajo',   P.filter(p=>has(p,['office'])).length],
+  ['occasion: cita',      P.filter(p=>has(p,['date'])).length],
+  ['occasion: noche',     P.filter(p=>has(p,['party','night'])).length],
+  ['—',null],
+  ['climate: calor',    P.filter(p=>has(p,['heat','fresh','fresco','citrus','cítrico'])).length],
+  ['climate: templado', P.filter(p=>has(p,['medium','soft','elegant'])).length],
+  ['climate: frío',     P.filter(p=>has(p,['gourmand','vainilla','ámbar','oud','cool'])).length],
+  ['—',null],
+  ['style: fresco',   P.filter(p=>has(p,['fresh','fresco','clean','limpio','citrus','cítrico','acuático'])).length],
+  ['style: dulce',    P.filter(p=>has(p,['sweet','dulce','frutal','vainilla'])).length],
+  ['style: elegante', P.filter(p=>has(p,['elegant','elegante','woody','amaderado','madera'])).length],
+  ['style: cálido',   P.filter(p=>has(p,['gourmand','vainilla','ámbar','ambarado','cálido','caramelo'])).length],
+  ['—',null],
+  ['sillage: solo para mí', P.filter(p=>has(p,['soft','almizcle','limpio'])).length],
+  ['sillage: llene el lugar', P.filter(p=>has(p,['strong','intenso'])).length],
+  ['sillage: que pregunten', P.filter(p=>has(p,['intense','intenso','oud','cuero'])).length],
+  ['—',null],
+  ['school: ÁRABE',     P.filter(p=>p.school==='arabic').length],
+  ['school: DISEÑADOR', P.filter(p=>p.school==='designer').length],
+  ['—',null],
+  ['risk: segura',      P.filter(p=>has(p,['safe','daily','soft'])).length],
+  ['risk: sofisticado', P.filter(p=>has(p,['premium','designer','elegant'])).length],
+  ['risk: sorpréndeme', P.filter(p=>has(p,['strong','intense','oud','cuero'])).length],
+  ['—',null],
+  ['conc: ligero',  P.filter(p=>p.conc==='light').length],
+  ['conc: que dure',P.filter(p=>p.conc==='lasting').length],
+  ['conc: MÁXIMA',  P.filter(p=>p.conc==='max').length],
+];
+for(const [label,n] of rows){
+  if(n===null){o.push('');continue}
+  const pct=Math.round(n/d.count*100);
+  const flag=n===0?'  ← MUERTA':n<12?'  ← muy poca':'';
+  o.push(`  ${label.padEnd(26)} ${String(n).padStart(4)}  ${String(pct).padStart(3)}%${flag}`);
+}
+o.push('');o.push('NOTAS (pregunta 9)');o.push('─'.repeat(58));
+const MULTI=QUESTIONS.find(q=>q.multi);
+for(const opt of MULTI.options){
+  const n=P.filter(p=>engine.noteMatches(p,{signature:[opt.value]}).length).length;
+  const flag=n===0?'  ← MUERTA':n<10?'  ← muy poca':'';
+  o.push(`  ${opt.label.padEnd(26)} ${String(n).padStart(4)}  ${String(Math.round(n/d.count*100)).padStart(3)}%${flag}`);
+}
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+flush();
+</script></body></html>

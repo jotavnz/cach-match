@@ -1,0 +1,49 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+const o=[];
+const f=document.createElement('iframe');f.width=390;f.height=844;f.src='../index.html';
+document.body.appendChild(f);
+await new Promise(r=>{f.onload=()=>setTimeout(r,900)});
+const d=f.contentDocument,w=f.contentWindow;
+const cs=n=>w.getComputedStyle(n);
+
+o.push(`deriva del fondo ........ ${cs(d.querySelector('.bloom')).animationName} / ${cs(d.querySelector('.bloom')).animationDuration}`);
+d.querySelector('#startBtn').click();
+await new Promise(r=>setTimeout(r,60));
+const col=d.getElementById('qCol');
+o.push(`fase al entrar .......... "${col.dataset.phase}"`);
+o.push(`encabezado .............. ${cs(d.querySelector('.q-head')).animationName}`);
+const pills=[...d.querySelectorAll('#pills .pill')];
+o.push(`opciones ................ ${pills.length}, animacion ${cs(pills[0]).animationName}`);
+o.push(`retardos en cascada ..... ${pills.map(p=>cs(p).animationDelay).join(', ')}`);
+o.push(`--n para el boton ....... ${col.style.getPropertyValue('--n')}`);
+
+// avanzar: debe pasar por la fase de salida
+await new Promise(r=>setTimeout(r,700));
+pills[0].click();
+await new Promise(r=>setTimeout(r,80));
+o.push('');
+o.push(`elegida: is-chosen ...... ${pills[0].classList.contains('is-chosen')}`);
+o.push(`resto: is-dimmed ........ ${pills.slice(1).every(p=>p.classList.contains('is-dimmed'))}`);
+await new Promise(r=>setTimeout(r,340));
+o.push(`fase de salida .......... "${col.dataset.phase}"`);
+await new Promise(r=>setTimeout(r,300));
+o.push(`fase de entrada ......... "${col.dataset.phase}"`);
+
+// volver: direccion inversa
+d.getElementById('backBtn').click();
+await new Promise(r=>setTimeout(r,80));
+o.push(`fase al volver .......... "${col.dataset.phase}"`);
+
+// resultado: mascara + firma
+const f2=document.createElement('iframe');f2.width=390;f2.height=844;
+f2.src='../index.html#/m/022112111.28';document.body.appendChild(f2);
+await new Promise(r=>{f2.onload=()=>setTimeout(r,700)});
+const d2=f2.contentDocument,w2=f2.contentWindow;
+o.push('');
+o.push(`titular con mascara ..... ${w2.getComputedStyle(d2.querySelector('.mask > span')).animationName}`);
+o.push(`firma se asienta ........ ${w2.getComputedStyle(d2.querySelector('.sig')).animationName}`);
+o.push(`alternativas en cascada . ${[...d2.querySelectorAll('.alt')].map(n=>w2.getComputedStyle(n).animationDelay).join(', ')}`);
+
+document.getElementById('out').textContent=o.join('\n');
+</script></body></html>

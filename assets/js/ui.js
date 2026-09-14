@@ -1,0 +1,1097 @@
+/**
+ * Caché Match — capa de presentacion.
+ * Estado del flujo, render, transiciones y URLs compartibles.
+ */
+
+import { QUESTIONS, LABELS, DIMENSION_LABELS } from './questions.js';
+import * as engine from './engine.js';
+import { cleanName, money, initials, sigPair } from './format.js';
+import { buildShareCard } from './share-card.js';
+import { trackEvent, trackMatch, trackNewSession } from './track.js';
+
+/* ------------------------------------------------------------- paleta ---- */
+
+function sigGradient(p) {
+  const [a, b] = sigPair(p);
+  return `linear-gradient(135deg, ${a}, ${b})`;
+}
+
+/* -------------------------------------------------------------- estado ---- */
+
+const NUMBER_WORDS = {
+  5: 'cinco', 6: 'seis', 7: 'siete', 8: 'ocho', 9: 'nueve',
+  10: 'diez', 11: 'once', 12: 'doce'
+};
+
+const state = {
+  step: 0,          // 0 = portada, 1..N = preguntas, N+1 = resultado
+  answers: {},
+  shown: [],        // el top tal como esta en pantalla ahora mismo
+  editing: false    // se entro desde el resultado a corregir UNA respuesta
+};
+
+const el = {};
+
+/* Telemetria: cuando arranco el test (para medir cuanto tarda en contestarlo)
+   y cuantos resultados lleva vistos esta pasada. */
+let quizT0 = null;
+let intento = 0;
+
+function cache() {
+  ['bloom', 'topbar', 'backBtn', 'skipBtn', 'trackFill',
+   'track', 'heroView', 'quizView', 'resultView',
+   'qCol', 'eyebrow', 'qtitle', 'helper', 'pills', 'confirmBtn', 'profile',
+   'resultBody', 'startBtn'].forEach(id => { el[id] = document.getElementById(id); });
+}
+
+/* ------------------------------------------------------------- utilidad --- */
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+
+/* ------------------------------------------------------------ movimiento --- */
+
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const OUT_MS = 190;   // debe coincidir con colOut en app.css
+
+/**
+ * Candado de transicion.
+ *
+ * Sin el, un clic durante la animacion encolaba otro avance y las
+ * transiciones se solapaban: la fase se quedaba en 'out-...' para siempre y
+ * esa animacion acaba en opacity 0 con fill-mode both, asi que la columna
+ * entera se volvia invisible. Tambien hacia que se saltaran preguntas.
+ * Reportado en pruebas con personas: "despues de varios se quedan pegado
+ * 2-3 opciones".
+ */
+let busy = false;
+
+/** ¿Se puede aceptar una interaccion ahora mismo? */
+function ready() {
+  return !busy;
+}
+
+/**
+ * Cambia de pantalla con direccion: hacia adelante el contenido sale por
+ * arriba y el nuevo entra desde abajo; al volver, al contrario.
+ */
+function transition(dir, render) {
+  if (REDUCED) { render(); return; }
+  busy = true;
+  el.qCol.dataset.phase = 'out-' + dir;
+  setTimeout(() => {
+    try {
+      render();
+      el.qCol.dataset.phase = 'in-' + dir;
+    } finally {
+      busy = false;   // se libera aunque el render falle
+    }
+  }, OUT_MS);
+}
+
+/** Igual que transition() pero sin salida: se usa al entrar desde la portada. */
+function enter(dir, render) {
+  render();
+  if (REDUCED) return;
+  el.qCol.dataset.phase = '';
+  void el.qCol.offsetWidth;
+  el.qCol.dataset.phase = 'in-' + dir;
+  busy = false;
+}
+
+/**
+ * Cuenta el porcentaje de afinidad en lugar de aparecer de golpe.
+ *
+ * El tiempo se mide con Date.now() y no con el timestamp de
+ * requestAnimationFrame: ese timestamp es el del inicio del frame, puede ser
+ * anterior al momento de arranque (daba porcentajes negativos) y no avanza
+ * bajo tiempo virtual, lo que dejaba el contador clavado en 0.
+ */
+function countUp(node, to) {
+  if (REDUCED) { node.textContent = to + '%'; return; }
+  const DUR = 900;
+  const origin = Date.now();
+  const step = () => {
+    if (!node.isConnected) return;                 // la tarjeta ya se fue
+    const t = Math.max(0, Math.min(1, (Date.now() - origin) / DUR));
+    const eased = 1 - Math.pow(1 - t, 3);
+    node.textContent = Math.round(to * eased) + '%';
+    if (t < 1) requestAnimationFrame(step);
+  };
+  step();
+
+  // Red de seguridad: si los frames no llegan (pestaña en segundo plano,
+  // rAF hambreado), el numero principal de la pantalla igual queda correcto.
+  setTimeout(() => {
+    if (node.isConnected) node.textContent = to + '%';
+  }, DUR + 60);
+}
+
+function show(view) {
+  el.heroView.hidden = view !== 'hero';
+  el.quizView.hidden = view !== 'quiz';
+  el.resultView.hidden = view !== 'result';
+}
+
+/** Reinicia una animacion CSS forzando un reflow. */
+function replay(node, cls) {
+  node.classList.remove(cls);
+  void node.offsetWidth;
+  node.classList.add(cls);
+}
+
+/* -------------------------------------------------------------- perfil ---- */
+
+function profileChips() {
+  const out = [];
+  for (const q of QUESTIONS) {
+    const v = state.answers[q.key];
+    if (!v) continue;
+    if (Array.isArray(v)) {
+      if (v.length) out.push(v.length === 1 ? v[0] : v.length + ' notas');
+    } else {
+      out.push(LABELS[v] || v);
+    }
+  }
+  return out;
+}
+
+function renderProfile() {
+  // Dedupe: `school` y `risk` comparten la etiqueta "viral" y salia repetida.
+  const seen = new Set();
+  const chips = profileChips().filter(c => !seen.has(c) && seen.add(c));
+  el.profile.innerHTML = chips
+    .map(c => `<span class="chip">${esc(c)}</span>`).join('');
+}
+
+/* ------------------------------------------------------------ preguntas --- */
+
+/**
+ * Abre la explicacion de una opcion. Solo una a la vez: dos globos abiertos
+ * en una columna de pildoras empujan el layout y tapan lo de abajo.
+ */
+function toggleHint(badge) {
+  const opt = badge.closest('.opt');
+  const yaAbierto = badge.getAttribute('aria-expanded') === 'true';
+  el.pills.querySelectorAll('.hint-bubble').forEach(n => n.remove());
+  el.pills.querySelectorAll('.hint-badge[aria-expanded="true"]')
+    .forEach(n => n.setAttribute('aria-expanded', 'false'));
+  if (yaAbierto) return;
+  const pill = opt.querySelector('.pill');
+  trackEvent('hint_open', {
+    step: state.step,
+    question_key: pill?.dataset.key || null,
+    option_value: pill?.dataset.value || null,
+    option_label: pill?.textContent.trim() || null
+  });
+  const bubble = document.createElement('p');
+  bubble.className = 'hint-bubble';
+  bubble.setAttribute('role', 'note');
+  bubble.textContent = badge.dataset.hint;
+  opt.insertAdjacentElement('afterend', bubble);
+  badge.setAttribute('aria-expanded', 'true');
+}
+
+function renderQuestion() {
+  const q = QUESTIONS[state.step - 1];
+  show('quiz');
+
+  trackEvent('question_view', {
+    step: state.step,
+    question_key: q.key,
+    payload: {
+      titulo: q.title,
+      opciones: q.options.map(o => o.value),
+      multi: !!q.multi,
+      editando: !!state.editing,
+      ya_respondida: state.answers[q.key] ?? null
+    }
+  });
+
+  // Si por lo que sea la fase quedo en salida, la columna estaria invisible.
+  if (String(el.qCol.dataset.phase || '').startsWith('out-')) {
+    el.qCol.dataset.phase = '';
+  }
+
+  el.track.hidden = false;
+  el.trackFill.style.width = (state.step / QUESTIONS.length * 100).toFixed(1) + '%';
+  el.backBtn.hidden = false;
+  el.skipBtn.hidden = !q.skippable;
+
+  el.eyebrow.textContent = q.eyebrow;
+  el.qtitle.textContent = q.title;
+  el.helper.textContent = q.helper;
+
+  const current = state.answers[q.key];
+  el.pills.className = 'pills' + (q.multi ? ' wrap' : '');
+  // --i alimenta el retardo de la cascada; --n coloca el boton al final.
+  el.pills.innerHTML = q.options.map((o, i) => {
+    const on = q.multi
+      ? Array.isArray(current) && current.includes(o.value)
+      : current === o.value;
+    // El badge vive FUERA de la pildora, como hermano: la pildora se queda
+    // limpia y el signo no compite con la etiqueta por la atencion.
+    const hint = o.hint ? `<button class="hint-badge" type="button"
+              data-act="hint" data-hint="${esc(o.hint)}"
+              aria-expanded="false"
+              aria-label="Qué significa ${esc(o.label)}">?</button>` : '';
+    return `<div class="opt" style="--i:${i}">
+              <button class="pill" aria-pressed="${on}"
+                data-key="${esc(q.key)}" data-value="${esc(o.value)}"
+                data-multi="${q.multi ? '1' : '0'}">${esc(o.label)}</button>
+              ${hint}
+            </div>`;
+  }).join('');
+  el.qCol.style.setProperty('--n', q.options.length);
+
+  el.confirmBtn.hidden = !q.multi;
+  if (q.multi) updateConfirmLabel();
+
+  renderProfile();
+  syncUrl();
+}
+
+function updateConfirmLabel() {
+  const q = QUESTIONS[state.step - 1];
+  const picked = state.answers[q.key];
+  const n = Array.isArray(picked) ? picked.length : 0;
+  el.confirmBtn.textContent = n ? `Ver mi match (${n})` : 'Ver mi match';
+}
+
+function pick(key, value, multi) {
+  if (!ready()) return;          // clic durante la animacion: se ignora
+
+  /* La posicion del boton y la respuesta anterior se leen ANTES de tocar el
+     estado: con ellas se sabe si la gente elige lo primero que ve y cuantas
+     veces cambia de idea, que es la mitad de lo que se quiere medir. */
+  const preguntaActual = QUESTIONS[state.step - 1];
+  const opcion = preguntaActual?.options.find(o => o.value === value);
+  const anterior = state.answers[key];
+
+  if (multi) {
+    const cur = Array.isArray(state.answers[key]) ? state.answers[key] : [];
+    const on = !cur.includes(value);
+    state.answers[key] = on ? [...cur, value] : cur.filter(v => v !== value);
+
+    // Se actualiza solo la pildora tocada. Volver a renderizar la pregunta
+    // relanzaba la cascada completa en cada toque y se veia nervioso.
+    const btn = el.pills.querySelector(`.pill[data-value="${CSS.escape(value)}"]`);
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(on));
+      if (on) replay(btn, 'is-chosen');
+    }
+    trackEvent('answer', {
+      step: state.step,
+      question_key: key,
+      option_value: value,
+      option_label: opcion?.label || null,
+      payload: {
+        multi: true,
+        encendida: on,
+        seleccion: state.answers[key],
+        position: preguntaActual ? preguntaActual.options.findIndex(o => o.value === value) + 1 : null,
+        total_opciones: preguntaActual?.options.length ?? null
+      }
+    });
+    updateConfirmLabel();
+    renderProfile();
+    syncUrl();
+    return;
+  }
+
+  state.answers[key] = value;
+
+  trackEvent('answer', {
+    step: state.step,
+    question_key: key,
+    option_value: value,
+    option_label: opcion?.label || null,
+    payload: {
+      multi: false,
+      changed: anterior !== undefined && anterior !== value,
+      prev: anterior ?? null,
+      editando: !!state.editing,
+      position: preguntaActual ? preguntaActual.options.findIndex(o => o.value === value) + 1 : null,
+      total_opciones: preguntaActual?.options.length ?? null,
+      opciones: preguntaActual?.options.map(o => o.value) ?? null
+    }
+  });
+
+  // La elegida da un golpe corto y las demas se apagan: el usuario ve su
+  // decision registrada antes de que la pantalla cambie.
+  el.pills.querySelectorAll('.pill').forEach(b => {
+    const on = b.dataset.value === value;
+    b.setAttribute('aria-pressed', String(on));
+    b.classList.toggle('is-dimmed', !on);
+    if (on) replay(b, 'is-chosen');
+  });
+
+  busy = true;                   // ya no se aceptan mas clics hasta avanzar
+  setTimeout(() => { busy = false; advance(); }, REDUCED ? 0 : 300);
+}
+
+function advance() {
+  if (!ready()) return;
+
+  if (state.editing) {
+    // Corregir una respuesta no es empezar de cero: se vuelve al resultado
+    // sin la transicion de pagina, y solo la tarjeta acusa el cambio.
+    state.editing = false;
+    state.step = 11;
+    el.qCol.dataset.phase = '';
+    renderResult(null, { swap: true, track: 'edit' });
+    return;
+  }
+
+  if (state.step < QUESTIONS.length) {
+    state.step++;
+    transition('fwd', renderQuestion);
+  } else {
+    transition('fwd', renderResult);
+  }
+}
+
+function back() {
+  if (!ready()) return;
+  trackEvent('back', {
+    step: state.step,
+    question_key: QUESTIONS[state.step - 1]?.key || null,
+    payload: { editando: !!state.editing }
+  });
+  state.editing = false;
+
+  if (state.step === 11) {
+    state.step = QUESTIONS.length;
+    transition('back', renderQuestion);
+    return;
+  }
+  state.step--;
+  if (state.step === 0) transition('back', renderHero);
+  else transition('back', renderQuestion);
+}
+
+function skip() {
+  if (!ready()) return;
+
+  const q = QUESTIONS[state.step - 1];
+  trackEvent('skip', { step: state.step, question_key: q.key });
+  if (q.multi) state.answers[q.key] = [];
+  advance();
+}
+
+/* ------------------------------------------------------------- portada ---- */
+
+function renderHero() {
+  show('hero');
+  el.backBtn.hidden = true;
+  el.skipBtn.hidden = true;
+  el.track.hidden = true;              // al 0% se lee como glitch
+  el.trackFill.style.width = '0%';
+  syncUrl();
+}
+
+function start() {
+  trackEvent('quiz_start');
+  quizT0 = Date.now();
+  state.editing = false;
+  state.step = 1;
+  enter('fwd', renderQuestion);
+}
+
+function reset() {
+  /* Aqui empieza otra persona: se cierra la pasada y se abre otra, para que
+     los que van pasando por el mismo equipo no se mezclen en una sola fila. */
+  trackEvent('reset', { payload: { respuestas: { ...state.answers } } });
+  trackNewSession();
+  quizT0 = null;
+  intento = 0;
+  state.answers = {};
+  state.step = 0;
+  renderHero();
+}
+
+/* ----------------------------------------------------------- resultado ---- */
+
+/**
+ * Las razones del match, dichas como las diria alguien detras del mostrador.
+ *
+ * `engine.reasons` devuelve frases sueltas y correctas, pero una lista de
+ * vinetas se lee como una ficha tecnica. Aqui se encadenan en un parrafo y se
+ * abre con el veredicto: primero si te sirve, despues por que.
+ */
+const APERTURAS = {
+  alto: [
+    'De todo lo que tenemos, este es el que más se acerca a lo que buscas.',
+    'Con lo que nos contaste, para nosotros no hay duda: es este.',
+    'Si tuviéramos que apostar por uno para ti, sería este.',
+    'Este cumple casi punto por punto lo que nos pediste.',
+    'Lo tuyo estaba claro, y este lo clava.'
+  ],
+  medio: [
+    'Este es el que mejor te encaja ahora mismo.',
+    'De lo que tenemos en tienda, este es el que más va contigo.',
+    'Te vemos con este, aunque no cumpla todo al pie de la letra.',
+    'Este es el que te daríamos si vinieras a preguntarnos.',
+    'Va bastante contigo. No es perfecto, pero se le acerca.'
+  ],
+  bajo: [
+    'No es un calce redondo, pero es lo más cerca que tenemos de lo que nos pediste.',
+    'Pediste algo bastante concreto y no lo tenemos exacto. Esto es lo más parecido.',
+    'Este se acerca, aunque no en todo. Abajo te decimos en qué se queda corto.',
+    'Con lo que buscas, andamos algo justos. De lo que hay, este es el que más se aproxima.'
+  ]
+};
+
+/** Entero estable a partir de un texto, para elegir sin azar. */
+function hash(t) {
+  let h = 2166136261;
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+
+function advice(top) {
+  const rs = engine.reasons(top, state.answers);
+  const banda = top.score >= 92 ? 'alto' : top.score >= 82 ? 'medio' : 'bajo';
+  const pool = APERTURAS[banda];
+  // La eleccion depende del perfume y de las respuestas, no del azar: al
+  // volver a la misma URL o al recargar, el texto es el mismo. Un consejo que
+  // cambia solo al repintar la pantalla se nota falso.
+  const semilla = top.sku + '|' + Object.entries(state.answers).sort().join(',');
+  const apertura = pool[hash(semilla) % pool.length];
+  if (!rs.length) return apertura;
+
+  // Tres como maximo: con cuatro el parrafo deja de sonar a consejo y empieza
+  // a sonar a ficha. Las clausulas vienen del motor sin conjunciones dentro,
+  // asi que se pueden unir sin que choquen las "y".
+  const usadas = rs.slice(0, 3);
+  const ult = usadas.pop();
+  const frase = usadas.length ? usadas.join(', ') + ' y ' + ult : ult;
+  return apertura + ' ' + frase.charAt(0).toUpperCase() + frase.slice(1) + '.';
+}
+
+/**
+ * Lo que el perfil pide y no tenemos.
+ *
+ * Se puntuan los perfumes de Fragrantica con el MISMO criterio que los
+ * propios y se enseñan los tres mejores que no estan en inventario. No es
+ * una lista de deseos decorativa: es lo que habria que pedir, y la medida de
+ * contra que compite lo que si tenemos.
+ */
+function faltantes() {
+  if (!FRA || !FRA.length) return '';
+  const candidatos = FRA.filter(p => !p.enCache);
+  const top = engine.rankList(candidatos, state.answers, 3);
+  if (!top.length) return '';
+  return `<section class="gap">
+    <p class="side-title">Lo que pide tu perfil y no tenemos</p>
+    <ul class="gap-list">${top.map(p => `
+      <li class="gap-row">
+        <span class="gap-txt">
+          <span class="gap-name">${esc(p.model)}</span>
+          <span class="gap-meta">${esc(p.brand)}${p.rating ? `, ${p.rating} de nota` : ''}</span>
+        </span>
+        <span class="gap-score">${p.score}%</span>
+      </li>`).join('')}</ul>
+    <p class="gap-foot">Con tu mismo perfil, estos tres encajan y no los tenemos. Sirven para
+      pedirlos, y para saber contra qué compite lo que sí hay.</p>
+  </section>`;
+}
+
+/**
+ * Lo que contestaste, en orden y editable. Cada chip vuelve a su pregunta:
+ * es la forma mas corta de cambiar una respuesta sin rehacer el flujo.
+ */
+function breadcrumb() {
+  const items = QUESTIONS.map((q, i) => {
+    const v = state.answers[q.key];
+    if (v === undefined || v === null || (Array.isArray(v) && !v.length)) return '';
+    const opt = q.options.find(o => o.value === v);
+    const texto = opt ? opt.label : (LABELS[v] || v);
+    // La pregunta va SIEMPRE, no solo cuando el valor es ambiguo: "No lo sé"
+    // y "No tengo preferencia" no dicen a que contestaban, y el icono solo no
+    // alcanza a decirlo.
+    return `<button class="crumb" data-act="goto" data-step="${i + 1}"
+              title="Cambiar: ${esc(q.title)}">
+              ${icon(q.key)}
+              <span class="crumb-k">${esc(DIMENSION_LABELS[q.key] || q.key)}</span>
+              <span class="crumb-v">${esc(texto)}</span></button>`;
+  }).filter(Boolean).join('');
+  return `<section class="crumbs-wrap">
+    <p class="crumbs-title">Lo que nos dijiste<span class="crumbs-foot">toca para cambiar</span></p>
+    <div class="crumbs">${items}</div>
+  </section>`;
+}
+
+/* ------------------------------------------- catalogo de referencia ------ */
+
+/**
+ * Los 7.541 perfumes de Fragrantica con 250+ votos. Sirven para dos cosas:
+ * enseñar lo que el perfil pide y no tenemos, y dar la medida de contra que
+ * compite lo que si tenemos.
+ *
+ * Se carga DESPUES del primer render y en segundo plano: son 900 KB y la
+ * portada no puede esperarlos. Mientras no esten, las dos piezas que los
+ * usan simplemente no se dibujan.
+ */
+let FRA = null;
+let fraCargando = false;
+
+function descomprimir(d) {
+  // El archivo guarda indices contra un vocabulario en vez de repetir los
+  // mismos textos 7.500 veces (de 5,5 MB a 900 KB). Aqui se rehidrata.
+  const v = d.vocab;
+  const campo = Object.fromEntries(d.campos.map((c, i) => [c, i]));
+  return d.rows.map(r => ({
+    brand:   r[campo.brand],
+    model:   r[campo.model],
+    gender:  v.gender[r[campo.gender]],
+    accords: r[campo.accords].map(i => v.accords[i]),
+    tags:    r[campo.tags].map(i => v.tags[i]),
+    notes:   r[campo.notes].map(i => v.notes[i]),
+    lasts:   v.lasts[r[campo.lasts]],
+    rating:  r[campo.rating],
+    votos:   r[campo.votos],
+    year:    r[campo.year],
+    fid:     r[campo.fid],
+    enCache: !!r[campo.enCache],
+    sku:     'FRA-' + r[campo.fid],
+    school:  'designer',
+    conc:    'lasting',
+    kind:    'perfume',
+    // El motor descarta lo que no tiene existencia. Aqui el stock no
+    // significa nada -- son perfumes que por definicion no tenemos -- asi
+    // que entran todos y se filtran solo por genero y perfil.
+    stock:   1,
+    externo: true
+  }));
+}
+
+async function cargarFragrantica() {
+  if (FRA || fraCargando) return FRA;
+  fraCargando = true;
+  try {
+    const d = typeof FRAGRANTICA_INLINE !== 'undefined'
+      ? FRAGRANTICA_INLINE
+      : await (await fetch('data/fragrantica.json')).json();
+    FRA = descomprimir(d);
+  } catch (e) {
+    FRA = [];                    // sin catalogo de referencia se sigue igual
+  } finally {
+    fraCargando = false;
+  }
+  return FRA;
+}
+
+/**
+ * Un icono por pregunta, de Lucide (ISC), incrustados en vez de cargados
+ * desde un CDN: `cache-match.html` tiene que seguir abriendose con doble
+ * clic y sin conexion, y un <script> remoto lo dejaria sin iconos.
+ *
+ * Retícula de 24, trazo 1.75 y extremos redondeados en todos: si un icono
+ * cambia de grosor respecto a los demas, el conjunto se ve descuidado.
+ */
+const ICONS = {
+  person:   '<circle cx="12" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>',
+  occasion: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  climate:  '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  style:    '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C10 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  sillage:  '<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>',
+  school:   '<path d="M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41L13.7 2.71a2.41 2.41 0 0 0-3.41 0z"/>',
+  risk:     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  concentration: '<path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.41L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.41L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/>'
+};
+const icon = key => `<svg class="ico" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+  stroke-linejoin="round" aria-hidden="true">${ICONS[key] || ''}</svg>`;
+
+/**
+ * Convierte proporciones en enteros que suman exactamente 100.
+ * Reparte los puntos sobrantes a las partes con mayor resto decimal.
+ */
+function repartirCien(shares) {
+  const exactos = shares.map(s => s * 100);
+  const base = exactos.map(Math.floor);
+  let resto = 100 - base.reduce((a, b) => a + b, 0);
+  const orden = exactos
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac);
+  for (let k = 0; k < orden.length && resto > 0; k++, resto--) base[orden[k].i]++;
+  return base;
+}
+
+/**
+ * Por que gano este perfume.
+ *
+ * Los porcentajes salen de engine.contributions, que es la misma suma que
+ * ordena el resultado: lo que se le enseña al cliente es la cuenta de verdad,
+ * no un resumen escrito aparte. Cuando una respuesta sale en 0% es que el
+ * perfume NO la cumplio, y se dice -- es la unica forma de que entienda por
+ * que a veces sale algo que no termina de cerrarle.
+ *
+ * El texto va en su idioma: nada de "motor", "catalogo" ni "dimension".
+ */
+function breakdown(top) {
+  const filas = engine.contributions(top, state.answers);
+  const activas = filas.filter(f => !f.neutral);
+  const sinCumplir = activas.filter(f => f.credit === 0);
+  // Redondeo por resto mayor: si cada fila se redondea por su cuenta, ocho
+  // respuestas de 12.5% suman 104% y el cliente que sume no llega a 100.
+  const pcts = repartirCien(activas.map(f => f.share));
+  const cuerpo = activas.map((f, idx) => {
+    const q = QUESTIONS.find(x => x.key === f.key);
+    const opt = q && q.options.find(o => o.value === f.value);
+    const pct = pcts[idx];
+    return `<li class="bd-row${f.credit === 0 ? ' bd-zero' : ''}">
+      ${icon(f.key)}
+      <span class="bd-k">${esc(DIMENSION_LABELS[f.key] || f.key)}</span>
+      <span class="bd-v">${esc(opt ? opt.label : (LABELS[f.value] || f.value))}</span>
+      <span class="bd-n">${pct}<i>%</i></span>
+      <span class="bd-bar"><i style="width:${pct}%"></i></span>
+    </li>`;
+  }).join('');
+  const neutras = filas.filter(f => f.neutral)
+    .map(f => DIMENSION_LABELS[f.key] || f.key);
+  return `<details class="breakdown">
+    <summary>¿Por qué este y no otro?</summary>
+    <div class="bd-body">
+      <p class="bd-intro">Esto es lo que pesó cada cosa que nos dijiste.</p>
+      <ul class="bd-list">${cuerpo}</ul>
+      ${sinCumplir.length ? `<p class="bd-note"><b>Ojo:</b> en ${
+        sinCumplir.map(f => (DIMENSION_LABELS[f.key] || f.key).toLowerCase()).join(' y ')
+      } no da del todo en el clavo. Nos convenció por todo lo demás. Si eso es
+        importante para ti, cámbialo aquí arriba y buscamos otra vez.</p>` : ''}
+      ${neutras.length ? `<p class="bd-note">Aquí no te pusimos límites: ${neutras.join(', ').toLowerCase()}.</p>` : ''}
+    </div>
+  </details>`;
+}
+
+function renderResult(orden, opts = {}) {
+  state.step = 11;
+  show('result');
+  el.track.hidden = false;
+  el.trackFill.style.width = '100%';
+  el.backBtn.hidden = false;
+  el.skipBtn.hidden = true;
+
+  const list = orden && orden.length ? orden : engine.rank(state.answers, 4);
+  state.shown = list;
+  const evaluated = engine.candidateCount(state.answers);
+
+  if (!list.length) {
+    if (opts.track !== false) {
+      trackEvent('sin_resultados', { payload: { respuestas: { ...state.answers } } });
+    }
+    el.resultBody.innerHTML = `
+      <div class="empty rise">
+        <h2 class="qtitle">No encontramos nada con ese perfil.</h2>
+        <p>El filtro de género dejó muy pocos candidatos. Cambia esa respuesta y volvemos a calcular.</p>
+        <div class="result-actions">
+          <button class="confirm" data-act="reset">Empezar de nuevo</button>
+        </div>
+      </div>`;
+    syncUrl();
+    return;
+  }
+
+  const top = list[0];
+  const rest = list.slice(1);
+  const why = engine.reasons(top, state.answers);
+
+  /* El resultado tal como se le muestra al cliente. `opts.track` dice por que
+     se esta pintando; en false no se registra, que es el caso del repintado
+     de cuando llega Fragrantica tarde: es la misma pantalla, no otro intento. */
+  if (opts.track !== false) {
+    intento++;
+    trackMatch({
+      attempt_no: intento,
+      trigger: opts.track || 'initial',
+      universe: 'cache',
+      answers: { ...state.answers },
+      answered_count: Object.keys(state.answers).length,
+      skipped_keys: QUESTIONS.filter(q => state.answers[q.key] === undefined).map(q => q.key),
+      top_sku: top.sku ?? null,
+      top_brand: top.brand ?? null,
+      top_model: top.model ?? null,
+      top_name: cleanName(top),
+      top_src: 'cache',
+      top_score: top.score ?? null,
+      top_fit: top.fit ?? null,
+      top_raw: top.raw ?? null,
+      top_price: top.salePrice ?? null,
+      top_rating: top.rating ?? null,
+      alternatives: rest.map(p => ({
+        sku: p.sku, name: cleanName(p), brand: p.brand, score: p.score, price: p.salePrice
+      })),
+      candidates_cache: evaluated,
+      quiz_ms: quizT0 ? Date.now() - quizT0 : null
+    });
+  }
+
+  el.resultBody.innerHTML = `
+    <div class="result-head rise" style="--i:0">
+      <p class="eyebrow">Tu match</p>
+      <h2 class="qtitle mask"><span>Esto es lo que buscábamos.</span></h2>
+    </div>
+
+    <div class="result-grid">
+      <div class="col-main rise" style="--i:1">
+        <article class="match">
+          <div class="sig${top.image ? ' has-photo' : ''}" style="--sig-bg:${sigGradient(top)}">
+            ${top.image
+              ? `<img src="${esc(top.image)}" alt="${esc(top.model)}" loading="lazy"
+                   onerror="this.remove()">`
+              : `<span class="sig-plate">
+                   <span class="sig-mark">${esc(initials(top))}</span>
+                   <span class="sig-name">${esc(top.brand)}</span>
+                 </span>`}
+          </div>
+          <p class="match-brand">${esc(top.brand)}</p>
+          <h3 class="match-name">${esc(cleanName(top))}</h3>
+          <p class="match-score"><b id="scoreNum">0%</b> de afinidad<span>${money(top.salePrice)}</span></p>
+          <p class="advice">${esc(advice(top))}</p>
+          ${top.notes?.length ? `<p class="notes-line">
+            <span class="notes-k">Huele a</span>${esc(top.notes.slice(0, 6).join(', '))}</p>` : ''}
+        </article>
+
+        ${breakdown(top)}
+      </div>
+
+      <div class="col-side rise" style="--i:2">
+        ${rest.length ? `<section class="alts">
+          <p class="side-title">También te pegan</p>
+          ${rest.map(p => `
+          <button class="alt" data-act="promote" data-sku="${esc(p.sku)}">
+            <span class="alt-sig${p.image ? ' has-photo' : ''}"
+              style="background:${p.image ? `#fff url('${esc(p.image)}') center/contain no-repeat` : sigGradient(p)}"></span>
+            <span class="alt-txt">
+              <span class="alt-name">${esc(cleanName(p))}</span>
+              <span class="alt-brand">${esc(p.brand)} · ${money(p.salePrice)}</span>
+            </span>
+            <span class="alt-score">${p.score}%</span>
+          </button>`).join('')}
+        </section>` : ''}
+
+        ${headsUp(list, state.answers)}
+        ${faltantes()}
+        ${breadcrumb()}
+
+        <div class="result-actions">
+          <button class="confirm" data-act="reset">Hacer otro match</button>
+          <button class="ghost" data-act="share">Compartir</button>
+        </div>
+
+        <p class="meta-line">${evaluated.toLocaleString('es-MX')} perfumes evaluados,
+          ${QUESTIONS.length} preguntas</p>
+      </div>
+    </div>`;
+
+  // El catalogo de referencia llega tarde a proposito. Cuando esta, se
+  // repinta el resultado en modo swap para que aparezcan sus dos bloques sin
+  // que la pantalla entera vuelva a animarse.
+  if (!FRA && !fraCargando) {
+    cargarFragrantica().then(() => {
+      // track:false — es la MISMA pantalla completandose, no otro intento.
+      if (state.step === 11 && FRA && FRA.length) {
+        renderResult(state.shown, { swap: true, track: false });
+      }
+    });
+  }
+
+  // En un cambio de respuesta se reanima la tarjeta y nada mas: el resto de
+  // la pantalla ya estaba ahi y volver a montarla entera se siente como una
+  // recarga.
+  el.resultBody.classList.toggle('is-swap', !!opts.swap);
+  if (opts.swap) replay(el.resultBody.querySelector('.match'), 'swap-in');
+
+  const scoreNode = document.getElementById('scoreNum');
+  if (scoreNode) countUp(scoreNode, top.score);
+
+  renderProfile();
+  syncUrl();
+}
+
+/** Sube una alternativa al puesto principal fijandola como preferida. */
+/**
+ * Sube una alternativa al primer puesto.
+ *
+ * Antes solo reescribia la tarjeta principal y dejaba la lista de
+ * alternativas intacta: el perfume que estaba arriba desaparecia de la
+ * pantalla y no habia forma de volver a el, mientras el que acababas de
+ * subir seguia listado abajo. Ahora se repinta el resultado entero con el
+ * orden nuevo, asi que el anterior baja a las alternativas.
+ */
+function promote(sku) {
+  const list = state.shown.length ? state.shown : engine.rank(state.answers, 4);
+  const i = list.findIndex(p => p.sku === sku);
+  if (i < 1) return;
+  trackEvent('promote', {
+    option_value: sku,
+    payload: {
+      desde_posicion: i + 1,
+      dejaba_arriba: list[0]?.sku ?? null,
+      nombre: cleanName(list[i])
+    }
+  });
+  const reordered = [list[i], ...list.filter((_, j) => j !== i)];
+  // `swap`: subir una alternativa cambia la tarjeta, no la pantalla. Sin esto
+  // se relanzaba la cascada entera -- titulo incluido -- y parecia que la
+  // pagina se recargaba cada vez que tocabas una de las otras opciones.
+  renderResult(reordered, { swap: true, track: 'promote' });
+}
+
+/**
+ * Aviso honesto cuando el catalogo no cubre lo pedido.
+ *
+ * Se muestra solo si de verdad pasa: si pediste diseñador y parte del top
+ * son arabes. El catalogo tiene 28 de diseñador contra 118 arabes, asi que
+ * completar el top con arabes que cumplen el resto del perfil es lo
+ * correcto, pero hay que decirlo.
+ */
+function headsUp(list, a) {
+  if (!a.school || a.school === 'none') return '';
+  const ajenos = list.filter(p => p.school && p.school !== a.school).length;
+  if (!ajenos) return '';
+
+  const pedido = a.school === 'designer' ? 'de diseñador' : 'árabes';
+  const otros = a.school === 'designer' ? 'árabes' : 'de diseñador';
+  const cuantos = ajenos === 1 ? 'uno' : ajenos === list.length ? 'todos' : `${ajenos}`;
+
+  return `<p class="heads-up">Nuestra selección ${pedido} es más reducida, así que
+    ${cuantos === 'uno' ? 'completamos con uno' : `completamos con ${cuantos}`}
+    ${otros} que cumplen todo lo demás que nos pediste. <b>Siguen encajando
+    con tu perfil</b>, solo vienen de la otra escuela.</p>`;
+}
+
+/* -------------------------------------------------------------- share ---- */
+
+/**
+ * Codifica las respuestas en la URL para que un resultado sea compartible
+ * y reconstruible: es lo que hace que el SEO y la retencion funcionen.
+ *
+ * Formato: `digitos.mascara.texto`
+ *   - un digito por pregunta de opcion unica, en orden
+ *   - mascara en base36 con las notas elegidas
+ *
+ * Se deriva de QUESTIONS en vez de fijar el numero de preguntas, para que
+ * agregar o quitar una no rompa los enlaces.
+ */
+function encode() {
+  let code = '';
+  let mask = 0;
+
+  for (const q of QUESTIONS) {
+    if (q.multi) {
+      const picked = Array.isArray(state.answers[q.key]) ? state.answers[q.key] : [];
+      q.options.forEach((o, i) => { if (picked.includes(o.value)) mask |= (1 << i); });
+      continue;
+    }
+    const idx = q.options.findIndex(o => o.value === state.answers[q.key]);
+    code += idx < 0 ? '-' : String(idx);
+  }
+
+  return code + '.' + mask.toString(36);
+}
+
+/**
+ * Reconstruye las respuestas desde el codigo.
+ * `requirePerson` distingue un enlace de resultado (necesita el filtro duro)
+ * de retomar el flujo a medias, donde todavia puede faltar.
+ */
+function decodeInto(code, requirePerson) {
+  const [digits, maskStr] = String(code).split('.');
+  if (!digits) return false;
+
+  const single = QUESTIONS.filter(q => !q.multi);
+  if (requirePerson && digits.length < single.length) return false;
+
+  const a = {};
+  single.forEach((q, i) => {
+    const ch = digits[i];
+    if (!ch || ch === '-') return;
+    const opt = q.options[Number(ch)];
+    if (opt) a[q.key] = opt.value;
+  });
+
+  const mask = parseInt(maskStr || '0', 36) || 0;
+  const multi = QUESTIONS.find(q => q.multi);
+  if (multi) {
+    const picked = multi.options.filter((o, i) => mask & (1 << i)).map(o => o.value);
+    if (picked.length || requirePerson) a[multi.key] = picked;
+  }
+
+  if (requirePerson && !a.person) return false;   // sin genero no hay resultado
+  state.answers = a;
+  return true;
+}
+
+const decode = code => decodeInto(code, true);
+const decodePartial = code => decodeInto(code, false);
+
+function syncUrl() {
+  const hash = state.step === 11 ? '#/m/' + encode()
+             : state.step === 0  ? ''
+             : '#/q/' + state.step + '/' + encode();
+  if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname);
+}
+
+/**
+ * Compartir genera la pieza 1080x1920 y la entrega como imagen.
+ *
+ * En movil se usa Web Share con archivo, que es lo que abre Instagram,
+ * WhatsApp o Fotos. En escritorio no hay soporte para compartir archivos,
+ * asi que se descarga el PNG y se copia el enlace al portapapeles.
+ */
+async function share() {
+  const btn = () => el.resultBody.querySelector('[data-act="share"]');
+  const say = (txt, ms = 2200) => {
+    const b = btn();
+    if (!b) return;
+    b.textContent = txt;
+    if (ms) setTimeout(() => { const n = btn(); if (n) n.textContent = 'Compartir'; }, ms);
+  };
+
+  const list = state.shown.length ? state.shown : engine.rank(state.answers, 4);
+  const top = list[0];
+  if (!top) return;
+
+  const url = location.origin + location.pathname + '#/m/' + encode();
+  trackEvent('share', {
+    option_value: top.sku,
+    payload: { nombre: cleanName(top), marca: top.brand, url }
+  });
+  say('Creando…', 0);
+
+  let blob;
+  try {
+    blob = await buildShareCard({
+      top,
+      alts: list.slice(1, 3),
+      why: engine.reasons(top, state.answers)
+    });
+  } catch (err) {
+    // Suele ser un canvas contaminado: alguna foto no permitio CORS.
+    console.error('No se pudo generar la tarjeta:', err);
+    if (navigator.clipboard) {
+      try { await navigator.clipboard.writeText(url); say('Enlace copiado'); return; } catch {}
+    }
+    say('No se pudo crear');
+    return;
+  }
+
+  const file = new File([blob], 'cache-match.png', { type: 'image/png' });
+  const text = `Mi match es ${cleanName(top)} de ${top.brand}. Encuentra el tuyo:`;
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], text: text + ' ' + url });
+      say('Compartir', 0);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') { say('Compartir', 0); return; }
+    }
+  }
+
+  // Escritorio: descargar la imagen y dejar el enlace en el portapapeles.
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = 'cache-match.png';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(href), 4000);
+  if (navigator.clipboard) { navigator.clipboard.writeText(url).catch(() => {}); }
+  say('Imagen descargada');
+}
+
+/* --------------------------------------------------------------- eventos -- */
+
+function bind() {
+  el.startBtn.addEventListener('click', start);
+  el.backBtn.addEventListener('click', back);
+  el.skipBtn.addEventListener('click', skip);
+  el.confirmBtn.addEventListener('click', advance);
+
+  el.pills.addEventListener('click', e => {
+    const badge = e.target.closest('[data-act="hint"]');
+    if (badge) {
+      e.stopPropagation();
+      toggleHint(badge);
+      return;
+    }
+    const b = e.target.closest('.pill');
+    if (b) pick(b.dataset.key, b.dataset.value, b.dataset.multi === '1');
+  });
+
+  el.resultBody.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'reset') reset();
+    if (b.dataset.act === 'share') share();
+    if (b.dataset.act === 'promote') promote(b.dataset.sku);
+    if (b.dataset.act === 'goto') {
+      // Editar una respuesta no es rehacer el test: se vuelve a esa pregunta
+      // y, en cuanto conteste, se regresa directo al resultado.
+      state.editing = true;
+      state.step = Number(b.dataset.step);
+      const kEdit = QUESTIONS[state.step - 1]?.key;
+      const vEdit = kEdit ? state.answers[kEdit] : null;
+      trackEvent('edit_answer', {
+        step: state.step,
+        question_key: kEdit || null,
+        // option_value es text: una multi-seleccion se aplana.
+        option_value: Array.isArray(vEdit) ? vEdit.join(',') : (vEdit ?? null)
+      });
+      transition('back', renderQuestion);
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && state.step > 0) back();
+  });
+}
+
+/* ----------------------------------------------------------------- boot --- */
+
+async function boot() {
+  cache();
+  bind();
+
+  const res = await fetch('data/catalog.json');
+  const data = await res.json();
+  engine.loadCatalog(data.products);
+
+  document.querySelectorAll('[data-catalog-count]')
+    .forEach(n => { n.textContent = data.count.toLocaleString('es-MX'); });
+
+  // El copy del hero se rellena desde QUESTIONS para que no se desincronice
+  // del flujo real si se agrega o quita una pregunta.
+  const word = NUMBER_WORDS[QUESTIONS.length] || String(QUESTIONS.length);
+  document.querySelectorAll('[data-question-word]').forEach(n => {
+    n.textContent = n.hasAttribute('data-cap')
+      ? word[0].toUpperCase() + word.slice(1)
+      : word;
+  });
+
+  // Un enlace compartido reconstruye el resultado sin pasar por el flujo.
+  const m = location.hash.match(/^#\/m\/(.+)$/);
+  if (m && decode(m[1])) {
+    trackEvent('abrir_enlace_compartido');
+    renderResult(null, { track: 'shared_link' });
+    return;
+  }
+
+  // Recargar a mitad del flujo retoma donde iba, con lo ya contestado.
+  const q = location.hash.match(/^#\/q\/(\d+)(?:\/(.+))?$/);
+  if (q) {
+    const step = Math.max(1, Math.min(QUESTIONS.length, Number(q[1])));
+    if (q[2]) decodePartial(q[2]);
+    state.step = step;
+    renderQuestion();
+    return;
+  }
+
+  trackEvent('hero_view', { payload: { catalogo: data.count } });
+  renderHero();
+}
+
+boot();

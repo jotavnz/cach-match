@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">…</pre>
+<script type="module">
+const o=[];
+async function probe(label, src){
+  const f=document.createElement('iframe');
+  f.width=390;f.height=844;f.style.border=0;f.src=src;
+  document.body.appendChild(f);
+  await new Promise(r=>{f.onload=()=>setTimeout(r,1800)});
+  const d=f.contentDocument,w=f.contentWindow;
+  o.push(`── ${label} ──`);
+  const btn=d.querySelector('[data-act="share"]');
+  o.push(`  boton compartir ...... ${btn?'presente':'FALTA'}`);
+  if(!btn)return;
+  // interceptar la descarga para no abrir nada
+  let downloaded=null;
+  const origClick=w.HTMLAnchorElement.prototype.click;
+  w.HTMLAnchorElement.prototype.click=function(){ if(this.download) downloaded=this.download; else origClick.call(this); };
+  btn.click();
+  o.push(`  texto inmediato ...... "${btn.textContent}"`);
+  for(let i=0;i<40 && !downloaded && !/descargada|copiado|crear/i.test(btn.textContent);i++){
+    await new Promise(r=>setTimeout(r,300));
+  }
+  o.push(`  resultado ............ "${btn.textContent}"`);
+  o.push(`  archivo generado ..... ${downloaded||'(ninguno)'}`);
+}
+try{
+  await probe('modular (index.html)','../index.html#/m/00000000.0');
+  await probe('archivo unico','../cache-match.html#/m/00000000.0');
+}catch(e){o.push('ERROR: '+e.message+'\n'+e.stack)}
+document.getElementById('out').textContent=o.join('\n');
+</script></body></html>
