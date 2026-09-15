@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+#
+# Despliega a produccion en Vercel sin CLI ni Node.
+#
+# El proyecto de Vercel NO esta conectado a GitHub (esa integracion pide plan
+# de pago para este caso), asi que un push no despliega nada: hay que subir
+# los archivos a mano. Esto lo hace en un comando.
+#
+# Son dos pasos porque asi funciona la API: primero cada archivo se sube a
+# /v2/files identificado por su SHA1, y despues se crea el despliegue
+# refiriendose a esos SHA. Se puede mandar todo inline en el JSON, pero eso
+# revienta el limite de tamano en cuanto el catalogo crezca.
+#
+# Uso:
+#   1. Crear un token en https://vercel.com/account/tokens
+#   2. Guardarlo:  echo 'vcp_xxx' > .vercel-token     (esta en .gitignore)
+#      o exportarlo:  export VERCEL_TOKEN='vcp_xxx'
+#   3. bash scripts/deploy-vercel.sh
+#
+# Solo sube lo que el navegador usa en runtime. Los 31 MB de CSV, los bancos
+# de prueba de scripts/ y el SQL no tienen por que ser publicos.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PROJECT="prj_wgWjEtwFEsydHuaqU7GfKwzWbxZ9"     # cach-match
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+cd "$ROOT"
+
+TOKEN="${VERCEL_TOKEN:-}"
+if [ -z "$TOKEN" ] && [ -f .vercel-token ]; then TOKEN="$(tr -d '\r\n' < .vercel-token)"; fi
+if [ -z "$TOKEN" ]; then
+  echo "Falta el token. Crealo en https://vercel.com/account/tokens y:"
+  echo "  echo 'vcp_xxx' > .vercel-token"
+  exit 1
+fi
+
+FILES=$(find index.html vercel.json assets/css assets/js assets/img \
+             assets/compartir.jpg data/catalog.json data/fragrantica.json \
+             -type f | sort)
+
+echo "== subiendo =="
+JSON=""
+for f in $FILES; do
+  sha=$(sha1sum "$f" | cut -d' ' -f1)
+  size=$(stat -c%s "$f")
+  code=$(curl -s -o "$TMP/up" -w "%{http_code}" -X POST \
+    "https://api.vercel.com/v2/files" \
+    -H "Authorization: Bearer $TOKEN" \
+    -H "Content-Type: application/octet-stream" \
+    -H "x-vercel-digest: $sha" \
+    --data-binary "@$f")
+  printf "  %-42s %8s B  %s\n" "$f" "$size" "$code"
+  case "$code" in 200|201) ;; *) echo "  FALLO: $(cat "$TMP/up")"; exit 1;; esac
+  JSON="$JSON{\"file\":\"$f\",\"sha\":\"$sha\",\"size\":$size},"
+done
+
+cat > "$TMP/dep.json" <<EOF
+{
+  "name": "cach-match",
+  "project": "$PROJECT",
+  "target": "production",
+  "projectSettings": { "framework": null },
+  "files": [${JSON%,}]
+}
+EOF
+
+echo ""
+echo "== desplegando =="
+curl -s -X POST "https://api.vercel.com/v13/deployments?forceNew=1" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  --data-binary "@$TMP/dep.json" > "$TMP/dep.out"
+
+if grep -q '"error"' "$TMP/dep.out"; then
+  echo "FALLO:"; grep -o '"error":{[^}]*}' "$TMP/dep.out"; exit 1
+fi
+
+DPL=$(grep -o '"id":"dpl_[^"]*"' "$TMP/dep.out" | head -1 | cut -d'"' -f4)
+echo "  despliegue: $DPL"
+
+# Esperar a que quede listo: si no, se anuncia como hecho algo que todavia
+# puede fallar.
+for i in $(seq 1 30); do
+  st=$(curl -s "https://api.vercel.com/v13/deployments/$DPL" \
+        -H "Authorization: Bearer $TOKEN" |
+       grep -o '"readyState":"[^"]*"' | head -1 | cut -d'"' -f4)
+  case "$st" in
+    READY)  echo "  estado: READY"; echo ""; echo "  https://cach-match.vercel.app/"; exit 0;;
+    ERROR|CANCELED) echo "  estado: $st"; exit 1;;
+  esac
+  sleep 4
+done
+echo "  sigue en $st tras 2 min: revisar en vercel.com"

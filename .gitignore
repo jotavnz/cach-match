@@ -17,3 +17,7 @@ cache-match.html
 # Windows
 Thumbs.db
 desktop.ini
+
+# Token de Vercel para scripts/deploy-vercel.sh — nunca al repositorio
+.vercel-token
+.vercel/
