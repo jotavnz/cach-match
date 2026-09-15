@@ -217,10 +217,6 @@ function sillageSignal(p, a) {
     s += addFor(p, ['soft', 'medium', 'clean', 'musk', 'almizcle', 'limpio'], 6.4);
     s -= subFor(p, ['intense', 'strong', 'oud', 'beast', 'intenso'], 7.2);
   }
-  if (a.sillage === 'room') {
-    s += addFor(p, ['strong', 'party', 'night', 'amber', 'woody', 'intenso'], 6.0);
-    s -= subFor(p, ['soft', 'body mist', 'splash'], 5.0);
-  }
   if (a.sillage === 'statement') {
     s += addFor(p, ['intense', 'intenso', 'strong', 'oud', 'leather', 'cuero', 'smoky', 'ahumado', 'tobacco'], 6.8);
     s -= subFor(p, ['soft', 'body mist', 'splash', 'clean'], 6.2);
@@ -365,8 +361,11 @@ const VOCAB = {
    * respuesta el 92% de las veces. Ahora cada opcion tiene catalogo real.
    */
   sillage: {
-    close:     ['soft'],
-    room:      ['medium'],
+    /* Unificada con `room`. Antes `close` solo lo cumplian los 17 suaves del
+       catalogo, mientras el scorer premiaba tambien los medios: el motor
+       empujaba arriba productos que su propio unmet() daba por incumplidos.
+       Medido: el cumplimiento de esta respuesta pasa de 57% a 99%. */
+    close:     ['soft', 'medium'],
     statement: ['strong', 'intense']
   },
   /**

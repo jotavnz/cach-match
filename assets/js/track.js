@@ -122,6 +122,19 @@ const TRACKER = (() => {
     return ready;
   }
 
+  /* El nombre ya no viene solo de la URL: la primera pregunta lo pide. Se
+     fija ANTES de abrir la sesion, porque el nombre viaja en la fila de
+     cm_sessions y esa fila se escribe una sola vez, al crearla. */
+  function setTester(n) {
+    tester = String(n || '').trim() || null;
+    try {
+      if (tester) localStorage.setItem('cm_tester', tester);
+      else localStorage.removeItem('cm_tester');
+    } catch { /* modo privado: se queda solo en memoria */ }
+    badge();
+    return tester;
+  }
+
   function ev(type, d = {}) {
     try {
       const now = Date.now();
@@ -181,7 +194,8 @@ const TRACKER = (() => {
   newSession();
   if (DEBUG) addEventListener('DOMContentLoaded', badge);
 
-  return { ev, match, newSession, get sid() { return sid; }, tester, enabled: ENABLED };
+  return { ev, match, newSession, setTester, get sid() { return sid; },
+           get tester() { return tester; }, enabled: ENABLED };
 })();
 
 /** Registra un evento suelto del flujo. */
@@ -197,6 +211,19 @@ export function trackMatch(row) {
 /** Cierra la pasada actual y abre otra: entra la siguiente persona. */
 export function trackNewSession() {
   TRACKER.newSession();
+}
+
+/**
+ * Fija quien esta probando. Hay que llamarlo ANTES de trackNewSession(): el
+ * nombre viaja en la fila de la sesion, y esa fila se escribe al crearla.
+ */
+export function trackSetTester(nombre) {
+  return TRACKER.setTester(nombre);
+}
+
+/** Quien esta probando ahora, o null. */
+export function trackTester() {
+  return TRACKER.tester;
 }
 
 /** Para inspeccionar desde la consola durante las pruebas. */

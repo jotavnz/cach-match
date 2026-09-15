@@ -436,7 +436,11 @@ img { display: block; max-width: 100%; }
 
 .sig {
   position: relative;
-  height: 15rem;
+  /* Apaisada y con techo en vh: el match tiene que entrar en pantalla
+     entero. Una foto que obliga a bajar deja de ser un veredicto y pasa a
+     ser el principio de un scroll. */
+  aspect-ratio: 4 / 3;
+  max-height: 34vh;
   display: grid;
   place-items: center;
   border-radius: 12px;
@@ -461,23 +465,34 @@ img { display: block; max-width: 100%; }
 }
 .match-score {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: .625rem;
+  gap: .5rem .625rem;
   margin: var(--s-2) 0 0;
   font-size: .875rem;
   color: var(--ink-soft);
 }
 .match-score b {
-  font-size: 1.5rem;
+  font-size: 3.25rem;
   font-weight: 650;
+  line-height: .9;
   color: var(--ink);
-  letter-spacing: -.02em;
+  letter-spacing: -.04em;
 }
-.match-score span {
+.score-k { color: var(--ink-soft); }
+.score-price {
   padding-left: .625rem;
   border-left: 1px solid var(--hairline-mid);
   color: var(--ink-faint);
 }
+
+/* El match ocupa la banda superior entera y el resto de la pantalla baja a
+   un segundo plano declarado. Antes el protagonismo se repartia entre ocho
+   bloques del mismo peso y no ganaba ninguno: se leia como un panel de
+   control, no como un veredicto. Densidad abajo, jerarquia arriba. */
+.match-id { min-width: 0; }
+.advice { max-width: 42ch; }
+.result-grid { margin-top: var(--s-7); }
 
 /* Las notas eran seis pildoras. En texto ocupan menos, se leen antes y no
    piden ser pulsadas, que es lo que una pildora promete sin cumplir. */
@@ -603,8 +618,26 @@ img { display: block; max-width: 100%; }
     align-items: start;
   }
   .qtitle { max-width: 20ch; }
-  .sig { height: 19rem; }
-  .match-name { font-size: 2.5rem; }
+
+  /* Visual y ficha a la par. Antes el visual iba en media columna con seis
+     bloques compitiendo al lado. */
+  /* La columna de la foto mide lo que mide la foto, no la mitad de la
+     pantalla. Con `1fr` la caja se estiraba y la ficha quedaba empujada al
+     borde derecho con un vacio enorme en medio. */
+  .match {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s-6);
+    align-items: center;
+  }
+  .sig {
+    height: min(46vh, 25rem);
+    width: auto;
+    aspect-ratio: 1 / 1;
+    max-height: none;
+  }
+  .match-name { font-size: 3.25rem; }
+  .match-score b { font-size: 4.5rem; }
 }
 
 /* --- opcion + su badge de ayuda --- */
@@ -927,3 +960,1427 @@ img { display: block; max-width: 100%; }
 
 /* El desglose cuelga del perfume, no de la columna lateral. */
 .col-main .breakdown { margin-top: var(--s-5); }
+
+/* ------------------------------------------------ foto de producto y picks -- */
+
+/* Los tiros del catalogo vienen sobre fondo claro, con el frasco centrado.
+   Se encajan enteros con aire alrededor en lugar de recortarse: un frasco
+   cortado por la mitad no vende. El `contain` tambien evita que 110 fotos
+   de proporciones distintas se deformen. */
+.sig.has-photo { background: var(--surface-warm); }
+.sig img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: var(--s-3);
+}
+.sig-plate { display: grid; place-items: center; gap: .25rem; text-align: center; }
+.sig-mark {
+  font-size: 2.5rem;
+  font-weight: 650;
+  letter-spacing: -.03em;
+  color: var(--ink);
+}
+.sig-name {
+  font-size: .6875rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* Las alternativas dejan de ser tres filas de lista y pasan a ser tres
+   piezas con foto. La lista las enterraba: con la misma tipografia y una
+   miniatura de 3rem, nadie las miraba. */
+.picks { margin-top: var(--s-7); }
+.picks-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-5);
+  margin-top: var(--s-4);
+}
+@media (min-width: 720px) {
+  .picks-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
+}
+
+.pick { min-width: 0; }
+
+/* Cerrada es un retrato. Al abrirse se recorta a apaisado y deja sitio a la
+   ficha: la foto no desaparece, cede espacio. */
+.pick-shot {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  aspect-ratio: 4 / 5;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--sig-bg, var(--surface-warm));
+  cursor: pointer;
+  transition: aspect-ratio var(--t-mid) var(--ease),
+              box-shadow var(--t-fast) var(--ease);
+}
+.pick-shot.has-photo { background: var(--surface-warm); }
+.pick-shot:hover { box-shadow: var(--lift-hover); }
+.pick-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: var(--s-3);
+}
+.pick.is-open .pick-shot { aspect-ratio: 16 / 10; }
+
+.pick-brand {
+  margin: var(--s-3) 0 0;
+  font-size: .625rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.pick-name {
+  margin: .25rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+}
+.pick-meta {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  margin: .375rem 0 0;
+  font-size: .8125rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.pick-meta span {
+  padding-left: .5rem;
+  border-left: 1px solid var(--hairline-mid);
+  color: var(--ink-faint);
+}
+
+/* 0fr a 1fr anima el alto sin que haya que medirlo en JS ni fijar un maximo
+   inventado que corte el texto largo. */
+.pick-info {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--t-mid) var(--ease);
+}
+.pick.is-open .pick-info { grid-template-rows: 1fr; }
+.pick-info > * { overflow: hidden; }
+.pick-info-in > * { margin-top: var(--s-3); }
+.pick-advice {
+  font-size: .875rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+.ghost-sm {
+  padding: .625rem 1.125rem;
+  font-size: .8125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pick-shot, .pick-info { transition: none; }
+}
+
+/* ------------------------------------------- resultado: panel partido ------ */
+
+/* Referencia: la foto ocupa media composicion a sangre, con la ficha al lado
+   sobre superficie limpia. La foto deja de ser una tarjeta con aire
+   alrededor y pasa a ser la mitad del bloque.
+   El nombre va en Cormorant Garamond, que ya venia cargada en index.html y
+   no la usaba ninguna regla: la marca pagaba una serif que no renderizaba. */
+.match {
+  margin: var(--s-4) calc(var(--gutter) * -1) 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+
+.sig {
+  aspect-ratio: 4 / 3;
+  height: auto;
+  max-height: none;
+  width: auto;
+  border-radius: 0;
+  background: var(--surface-warm);
+}
+.sig.has-photo { background: var(--surface-warm); }
+.sig img { padding: var(--s-5); }
+
+.match-id { padding: var(--s-5) var(--gutter) var(--s-6); }
+
+.match-brand { margin-top: 0; }
+
+.match-name {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -.01em;
+}
+
+/* El numero deja de pelear con el nombre: baja de cuerpo y se apoya en la
+   linea de datos, que es donde vive el precio. */
+.match-score b { font-size: 2.25rem; }
+
+@media (min-width: 900px) {
+  .match {
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    align-items: stretch;
+    border-radius: var(--r-card);
+    margin-inline: 0;
+  }
+  .sig {
+    aspect-ratio: auto;
+    height: 100%;
+    min-height: min(56vh, 30rem);
+  }
+  .match-id {
+    align-self: center;
+    padding: var(--s-6);
+  }
+  .match-name { font-size: 3.5rem; }
+  .match-score b { font-size: 3rem; }
+}
+
+/* --------------------------------------------- fundido de las fotos -------- */
+
+/* Las fotos del catalogo vienen con su fondo blanco de estudio. Sobre una
+   superficie calida ese blanco se ve como un recuadro pegado encima.
+   `multiply` lo resuelve sin retocar 110 imagenes: blanco por cualquier
+   color da ese mismo color, asi que el fondo de la foto se vuelve
+   exactamente el del panel y el borde desaparece. Solo el frasco queda.
+   Es la misma tecnica que ya usaban las miniaturas (.alt-sig.has-photo).
+   `isolation` es obligatorio: sin el, el blend atraviesa el panel y se
+   mezcla con el degradado del fondo de la pagina. */
+.sig,
+.pick-shot { isolation: isolate; }
+
+.sig img,
+.pick-shot img { mix-blend-mode: multiply; }
+
+/* =============================================== resultado final ============ */
+
+/* Paleta propia de esta pantalla: lienzo claro, paneles gris suave y un
+   acento para el nombre. El resto del test sigue en la paleta arena. */
+/* Los paneles van en la superficie clara de la casa sobre el fondo arena:
+   la misma relacion del mockup (panel mas claro que el lienzo) pero con los
+   tokens que ya usaba el test. El blanco y el gris que habia metido antes no
+   eran de la paleta. */
+#resultView {
+  --panel:  var(--surface);
+  --accent: #c8102e;
+}
+
+.final { display: grid; gap: var(--s-4); }
+
+.final-shot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border-radius: 2rem;
+  overflow: hidden;
+  background: var(--sig-bg, var(--panel));
+  /* El blend se queda dentro del panel: sin esto el frasco se mezcla con la
+     pagina entera. */
+  isolation: isolate;
+}
+.final-shot.has-photo { background: var(--panel); }
+.final-shot img {
+  width: 100%; height: 100%;
+  object-fit: contain;
+  padding: var(--s-4);
+  mix-blend-mode: multiply;
+}
+
+/* --- la tarjeta que gira --- */
+
+.flip { perspective: 1400px; min-height: 21rem; }
+.flip-in {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform .72s var(--ease-out);
+}
+.flip.is-flipped .flip-in { transform: rotateY(180deg); }
+
+.face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  padding: var(--s-5);
+  border-radius: 2rem;
+  background: var(--panel);
+}
+/* La cara A manda el alto; la B se apoya encima y desborda con scroll si el
+   desglose es largo. Al reves, el reverso estiraba la tarjeta y el frente
+   quedaba con medio panel vacio. */
+.face-b {
+  position: absolute;
+  inset: 0;
+  justify-content: flex-start;
+  overflow-y: auto;
+  transform: rotateY(180deg);
+}
+.face-k {
+  margin: var(--s-3) 0 .25rem;
+  font-size: .6875rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.face-k:first-child { margin-top: 0; }
+.face-notes {
+  margin: 0;
+  font-size: .9375rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+/* --- la ficha --- */
+
+.match-brand {
+  margin: 0;
+  font-size: .8125rem;
+  font-weight: 500;
+  letter-spacing: .16em;
+  color: var(--ink-soft);
+}
+/* El mockup usa la sans pesada, no la serif. */
+.match-name {
+  font-family: var(--font);
+  margin: var(--s-2) 0 0;
+  font-size: clamp(2.25rem, 6vw, 3.75rem);
+  font-weight: 800;
+  line-height: .92;
+  letter-spacing: -.03em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.match-score { margin-top: var(--s-3); gap: .375rem .625rem; }
+.match-score b { font-size: 2.25rem; font-weight: 800; letter-spacing: -.03em; }
+.score-k { font-size: 1.0625rem; color: var(--ink); }
+.advice { margin-top: var(--s-3); max-width: 44ch; }
+
+/* --- pie: miniaturas y acciones --- */
+
+.final-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-top: var(--s-4);
+}
+.thumbs { display: flex; gap: var(--s-2); }
+.thumb {
+  width: 5rem; height: 5rem;
+  padding: .375rem;
+  border: 0;
+  border-radius: 1.25rem;
+  background: var(--sig-bg, var(--panel));
+  isolation: isolate;
+  cursor: pointer;
+  transition: transform var(--t-fast) var(--ease);
+}
+.thumb.has-photo { background: var(--panel); }
+.thumb img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.thumb:hover { transform: translateY(-2px); }
+
+.final-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.final-actions .confirm, .final-actions .ghost { margin-top: 0; align-self: auto; }
+
+.final-extra { display: grid; gap: var(--s-4); margin-top: var(--s-6); }
+.linkish {
+  justify-self: start;
+  padding: 0; border: 0; background: none;
+  font: inherit;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@media (min-width: 900px) {
+  .final {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-5);
+    grid-auto-rows: min(58vh, 31rem);
+  }
+  .final-shot { aspect-ratio: auto; }
+  .flip { min-height: 0; }
+  .face { padding: var(--s-6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-in { transition: none; }
+}
+
+/* ------------------------------------------------ relieve y atmosfera ------ */
+
+/* Estaba todo plano porque los paneles eran rellenos lisos y el frasco
+   flotaba sin apoyarse en nada.
+   Tres capas, ninguna decorativa:
+     1. el halo del perfume, con SUS colores de acorde (sigGradient), que ya
+        se calculaban y solo se usaban cuando faltaba la foto. Cada match
+        tiene ahora su propia atmosfera en vez de un gris igual para todos.
+     2. la sombra de apoyo, para que el frasco se pose en el panel.
+     3. el relieve del panel con la sombra tintada de la casa. */
+
+.final-shot { position: relative; transition: box-shadow var(--t-mid) var(--ease); }
+
+.final-shot::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  z-index: 0;
+  background: var(--sig-bg);
+  opacity: .3;
+  filter: blur(48px);
+  pointer-events: none;
+}
+/* Sin foto el panel YA es el degradado: repetirlo lo unico que hace es
+   ensuciarlo. */
+.final-shot:not(.has-photo)::before { display: none; }
+
+.final-shot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 7%;
+  z-index: 0;
+  width: 44%;
+  height: 4%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgba(23, 24, 26, .20), transparent 70%);
+  pointer-events: none;
+}
+
+/* El frasco va encima del halo, y multiply lo funde con el. */
+.final-shot img {
+  position: relative;
+  z-index: 1;
+  animation: sigSettle 1.6s var(--ease-out) both;
+}
+
+.final-shot,
+.face {
+  box-shadow: var(--lift), inset 0 1px 0 rgba(255, 255, 255, .65);
+}
+.final-shot:hover {
+  box-shadow: var(--lift-hover), inset 0 1px 0 rgba(255, 255, 255, .65);
+}
+
+.thumb {
+  position: relative;
+  isolation: isolate;
+  box-shadow: var(--lift);
+}
+.thumb:hover { box-shadow: var(--lift-hover); }
+
+@media (prefers-reduced-motion: reduce) {
+  .final-shot img { animation: none; }
+  .final-shot, .final-shot:hover, .thumb, .thumb:hover { transition: none; }
+}
+
+/* ================================================================== */
+/*  RESULTADO: calco del mockup. Este bloque manda sobre todo lo de    */
+/*  arriba. Medidas tomadas de la imagen de referencia, normalizadas   */
+/*  de 1920 a 1440 de ancho util.                                     */
+/* ================================================================== */
+
+/* Lienzo blanco: en la referencia los paneles grises se apoyan en blanco,
+   no en el arena. Es lo unico de la pantalla que se sale de la paleta. */
+#resultView {
+  --panel:  #f2f2f2;
+  --accent: #c8102e;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: var(--s-5) var(--gutter) var(--s-5);
+  background: #fff;
+}
+
+/* En la referencia no hay halo de color: el panel es gris liso. */
+.final-shot::before { display: none; }
+.final-shot,
+.face,
+.thumb { box-shadow: none; }
+.final-shot:hover { box-shadow: none; }
+.thumb:hover { box-shadow: none; }
+
+/* Apoyo del frasco: en la referencia el envase proyecta sombra propia.
+   Se queda, muy tenue. */
+.final-shot::after {
+  bottom: 6%;
+  width: 40%;
+  height: 3.5%;
+  background: radial-gradient(ellipse at center, rgba(23, 24, 26, .14), transparent 70%);
+}
+
+.final { gap: var(--s-4); }
+.final-shot,
+.face { border-radius: 2.5rem; }
+.final-shot img { padding: var(--s-4); }
+
+/* --- la ficha, cuerpo por cuerpo --- */
+
+.match-brand {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: .18em;
+  color: var(--ink);
+}
+.match-name {
+  margin-top: var(--s-3);
+  font-size: clamp(2.5rem, 5vw, 4.25rem);
+  font-weight: 800;
+  line-height: .9;
+  letter-spacing: -.035em;
+}
+.match-score { margin-top: var(--s-4); align-items: baseline; gap: .625rem; }
+.match-score b { font-size: 2.75rem; font-weight: 800; }
+.score-k { font-size: 1.25rem; font-weight: 400; color: var(--ink); }
+.advice {
+  margin-top: var(--s-4);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  max-width: 34ch;
+}
+
+/* --- pie: miniaturas bajo la foto, botones bajo la ficha --- */
+
+.final-foot {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-4);
+  margin-top: var(--s-4);
+}
+.thumbs { gap: var(--s-3); }
+.thumb {
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 1.5rem;
+  padding: .5rem;
+}
+.final-actions { gap: var(--s-3); }
+
+@media (min-width: 900px) {
+  /* Dos paneles iguales, casi cuadrados, como en la referencia. */
+  .final {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-5);
+    grid-auto-rows: min(64vh, 35rem);
+  }
+  .face { padding: var(--s-6) var(--s-6) var(--s-6) var(--s-5); }
+
+  /* El pie hereda la misma reticula: miniaturas en la columna de la foto,
+     botones en la de la ficha, pegados al borde derecho. */
+  .final-foot {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-5);
+    align-items: center;
+  }
+  .final-actions { justify-self: end; }
+  .final-actions .confirm,
+  .final-actions .ghost {
+    min-width: 13.5rem;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+/* ================================================================== */
+/*  RESULTADO v2: tipografia Raleway, lienzo blanco completo y botones */
+/*  segun la referencia.                                              */
+/* ================================================================== */
+
+/* La pagina entera en blanco mientras se ve el resultado: pintar solo el
+   panel dejaba la franja arena de la barra de navegacion asomando arriba. */
+body.on-result { background: #fff; }
+body.on-result .bloom { display: none; }
+
+body.on-result,
+body.on-result .confirm,
+body.on-result .ghost,
+body.on-result button {
+  font-family: 'Raleway', var(--font);
+}
+
+#resultView {
+  --panel:  #f2f2f2;
+  --accent: #c8102e;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+/* --- pesos, tomados de la referencia --- */
+
+.match-brand { font-weight: 500; letter-spacing: .2em; }
+.match-name  { font-weight: 800; }
+.match-score b { font-weight: 800; }
+.score-k     { font-weight: 400; }
+.advice      { font-weight: 400; }
+
+/* --- botones --- */
+
+/* Capsula grande, borde fino casi negro en el secundario y relleno solido
+   en el principal. El .ghost de la casa usa un borde al 18% de tinta, que
+   en la referencia se ve como una linea nitida. */
+.final-actions .ghost {
+  padding: 1.15rem 2.5rem;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+.final-actions .ghost:hover { background: rgba(23, 24, 26, .05); }
+
+.final-actions .confirm {
+  padding: 1.15rem 2.5rem;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+/* --- miniaturas --- */
+
+.thumb {
+  width: 6.25rem;
+  height: 6.25rem;
+  padding: .625rem;
+  border-radius: 1.625rem;
+  background: var(--panel);
+}
+.thumb.has-photo { background: var(--panel); }
+
+/* ================================================================== */
+/*  RESULTADO v3: geometria medida sobre la referencia.                */
+/*    panel 795x780 con radio 48  ->  radio 3rem, casi cuadrado        */
+/*    botones 1008-1815           ->  ocupan el panel entero, 50/50    */
+/*    miniaturas centro 505       ->  centradas bajo la foto           */
+/* ================================================================== */
+
+.final-shot,
+.face { border-radius: 3rem; }
+
+/* Los dos botones reparten el ancho del panel de la ficha en mitades
+   iguales. Antes iban alineados a la derecha con ancho propio y por eso no
+   cuadraban con nada. */
+.final-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.875rem;
+  width: 100%;
+}
+.final-actions .ghost,
+.final-actions .confirm {
+  min-width: 0;
+  width: 100%;
+  padding: 1.5rem 1rem;
+  border-radius: var(--r-pill);
+  font-size: 1.125rem;
+  text-align: center;
+}
+
+/* Centradas bajo la foto, no pegadas al borde. */
+.thumbs { justify-content: center; gap: 1.5rem; }
+.thumb {
+  width: 6rem;
+  height: 6rem;
+  border-radius: 1.75rem;
+}
+
+@media (min-width: 900px) {
+  .final-foot { gap: var(--s-5); margin-top: var(--s-5); }
+  /* El pie ya hereda la reticula 1fr 1fr: cada mitad se alinea con su
+     panel, asi que los botones empiezan y terminan donde la ficha. */
+  .final-actions { justify-self: stretch; }
+}
+
+/* ------------------------------------------------ centrado y peso ---------- */
+
+/* El frasco centrado de verdad en los dos ejes. Llevaba `width/height: 100%`
+   heredados de varias capas anteriores y una sombra postiza pegada al 6% del
+   borde inferior que lo hacia leer descolgado hacia abajo. Las fotos del
+   catalogo ya traen su propia sombra. */
+.final-shot::after { display: none; }
+
+.final-shot {
+  display: grid;
+  place-items: center;
+  padding: var(--s-4);
+}
+.final-shot img {
+  display: block;
+  place-self: center;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  object-fit: contain;
+  object-position: center center;
+}
+
+/* Black: Raleway 900, que ya viene en el enlace de fuentes. */
+.match-name { font-weight: 900; }
+
+/* ------------------------------------------- el frasco, caja definida ------ */
+
+/* `height: 100%` sobre un item de grid centrado se resuelve como `auto`: la
+   imagen tomaba su alto natural, superaba el panel y el overflow la cortaba
+   por abajo. Con `position: absolute` e `inset`, los cuatro bordes fijan la
+   caja, no hay porcentaje que resolver, y `contain` centra dentro de ella.
+   Bulletproof y sin depender de como el navegador resuelva el alto. */
+.final-shot {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+.final-shot img {
+  position: absolute;
+  inset: var(--s-5);
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  object-position: center center;
+}
+/* La inicial del perfume sin foto vuelve a necesitar centrado propio. */
+.final-shot .sig-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+
+/* --------------------------------------------------- titular en Inter ----- */
+
+/* Raleway Black es fina por diseño: es una humanista, y su peso 900 no llega
+   al grosor de una grotesca. El titular pasa a Inter 900, que es lo que las
+   formas del mockup pedian. Raleway se queda para todo lo demas. */
+.match-name {
+  font-family: 'Inter', 'Raleway', var(--font);
+  font-weight: 900;
+  letter-spacing: -.04em;
+  font-feature-settings: 'ss01';
+}
+
+/* ------------------------------------------- miniaturas, misma caja -------- */
+
+/* Mismo fallo que tenia la foto grande: `height: 100%` dentro de un <button>
+   no resuelve contra nada, la imagen toma su alto natural y se sale del
+   cuadro. Se arregla igual: los cuatro bordes fijan la caja con `inset` y
+   `contain` centra dentro. */
+.thumb {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+}
+.thumb img {
+  position: absolute;
+  inset: .625rem;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  object-position: center center;
+}
+.thumb .sig-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+}
+
+/* ============================================================== */
+/*  EL ARREGLO DE VERDAD                                          */
+/*                                                                */
+/*  Un <img> es un elemento REEMPLAZADO. Con position:absolute e  */
+/*  inset pero width/height:auto, el navegador NO deduce la caja   */
+/*  de los cuatro bordes: usa el tamaño intrinseco de la imagen    */
+/*  (800px) y desborda. Esa regla solo aplica a elementos no       */
+/*  reemplazados, y por eso los dos intentos anteriores fallaron.  */
+/*                                                                */
+/*  Con width y height EXPLICITOS al 100% la caja queda definida,  */
+/*  el padding la encoge por dentro gracias a border-box, y        */
+/*  object-fit:contain encaja la foto sin recortar nada.          */
+/* ============================================================== */
+
+.final-shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: var(--s-5);
+  object-fit: contain;
+  object-position: center center;
+}
+
+.thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: .625rem;
+  object-fit: contain;
+  object-position: center center;
+}
+
+/* --------------------------------------------------- encabezado ----------- */
+
+.final-head { margin-bottom: var(--s-4); }
+.final-head .eyebrow {
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.final-title {
+  margin-top: .5rem;
+  font-family: 'Inter', 'Raleway', var(--font);
+  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -.03em;
+  color: var(--ink);
+}
+
+/* Los paneles ceden el alto que se lleva el encabezado: el resultado tiene
+   que seguir entrando en pantalla de una sola mirada. */
+@media (min-width: 900px) {
+  .final { grid-auto-rows: min(56vh, 31rem); }
+}
+
+/* ============================================================== */
+/*  VUELTA A LA PALETA DE CACHE                                   */
+/*  Fuera el lienzo blanco y el gris #f2f2f2. El fondo arena y su  */
+/*  degradado vuelven, y los paneles usan la superficie clara de   */
+/*  la casa: se mantiene la relacion del diseño (panel mas claro   */
+/*  que el lienzo) pero con los tokens de la marca.               */
+/* ============================================================== */
+
+body.on-result { background: var(--bg-base); }
+body.on-result .bloom { display: block; }
+
+#resultView { --panel: var(--surface); }
+
+/* Los paneles necesitan un borde tenue: sobre arena, la crema sola se
+   funde con el fondo y pierde la forma. */
+.final-shot,
+.face,
+.thumb { border: 1px solid var(--hairline); }
+
+/* ===================================== faltantes: panel oscuro ============= */
+
+/* Vuelve la lista compacta, pero sobre panel oscuro. Las miniaturas van al
+   tamaño de los cuadros de iniciales, no a tamaño tarjeta.
+   El cuadro de la miniatura va CLARO a proposito: las fotos del catalogo
+   traen fondo blanco de estudio, y sobre un cuadro oscuro con `multiply` el
+   frasco se hundiria en el negro hasta desaparecer. Con el cuadro claro, el
+   blanco de la foto se funde con el y solo queda el envase. */
+
+.gap {
+  margin-top: var(--s-2);
+  padding: var(--s-5);
+  border-radius: 2rem;
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.gap-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: var(--surface);
+}
+
+.gap-list {
+  list-style: none;
+  display: grid;
+  gap: var(--s-4);
+  margin: var(--s-4) 0 0;
+  padding: 0;
+}
+.gap-row {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  gap: var(--s-4);
+  align-items: center;
+}
+
+.gap-shot {
+  position: relative;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  background: var(--surface);
+  isolation: isolate;
+}
+.gap-shot img {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: .5rem;
+  object-fit: contain;
+  object-position: center center;
+  mix-blend-mode: multiply;
+}
+/* Debajo de la foto: si no carga, queda la inicial en vez de un cuadro vacio. */
+.gap-ini {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--ink-faint);
+}
+
+.gap-txt { min-width: 0; }
+.gap-name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--surface);
+}
+.gap-brand {
+  font-size: 1.0625rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, .55);
+}
+.gap-score {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.gap-foot {
+  margin: var(--s-5) 0 0;
+  font-size: .9375rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, .6);
+  max-width: 58ch;
+}
+
+/* La inicial vive DEBAJO de la foto, y `multiply` vuelve translucido el
+   blanco: se transparentaba a traves del frasco. Solo aparece si la foto
+   no llego. */
+.gap-ini { display: none; }
+.gap-shot.sin-foto .gap-ini { display: grid; }
+
+/* Nombre y marca en la misma linea, como en la referencia. */
+.gap-txt { display: block; }
+.gap-name, .gap-brand { display: inline; }
+.gap-brand { text-transform: none; letter-spacing: normal; }
+
+/* Nombre arriba, marca y nota debajo: en una sola linea el texto ocupaba un
+   tercio del ancho y los otros dos tercios quedaban vacios hasta el
+   porcentaje. Apilado, la fila respira igual y no se ve el hueco. */
+.gap-name, .gap-brand { display: block; }
+.gap-name { font-size: 1.0625rem; line-height: 1.25; }
+.gap-brand { margin-top: .1875rem; font-size: .9375rem; }
+
+/* Una lista de tres filas dentro de un panel de 1900px deja dos tercios
+   vacios a la derecha de cada nombre. Los tres van en columnas: mismo
+   tamaño de miniatura, mismo estilo, sin el vacio. */
+@media (min-width: 900px) {
+  .gap { padding: var(--s-5) var(--s-5) var(--s-4); }
+  .gap-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-5);
+    align-items: start;
+  }
+  .gap-row {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: var(--s-3);
+    align-items: center;
+  }
+  .gap-shot { width: 4.5rem; height: 4.5rem; border-radius: 1.125rem; }
+  .gap-name { font-size: 1rem; }
+  .gap-brand { font-size: .875rem; }
+  /* El porcentaje baja bajo el texto: al costado obligaba a estirar la fila
+     otra vez y volvia el hueco. */
+  .gap-score {
+    grid-column: 2;
+    margin-top: .25rem;
+    font-size: .9375rem;
+  }
+  .gap-foot { margin-top: var(--s-4); max-width: 72ch; }
+}
+
+/* El porcentaje caia en una fila de grid propia y heredaba el gap de 1rem,
+   asi que quedaba despegado del nombre. Gap solo entre columnas. */
+@media (min-width: 900px) {
+  .gap-row { gap: 0 var(--s-3); align-items: start; }
+  .gap-shot { align-self: start; }
+  .gap-score { margin-top: .3125rem; }
+}
+
+/* La miniatura mide 4.5rem y el bloque nombre+marca ~2.8rem: la fila del
+   grid tomaba el alto de la miniatura y el porcentaje caia por debajo de
+   ella, despegado. Abarcando las dos filas, el texto se apila pegado. */
+@media (min-width: 900px) {
+  .gap-shot { grid-row: 1 / 3; }
+  .gap-score { margin-top: .25rem; }
+}
+
+/* ================================== alternativas con nombre =============== */
+
+/* Antes eran tres cuadros sin texto: habia que adivinar que perfume era cada
+   uno antes de tocarlo. */
+.others {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.other {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: .75rem;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.other:hover { opacity: .72; }
+
+.other-shot {
+  position: relative;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 1.125rem;
+  border: 1px solid var(--hairline);
+  background: var(--sig-bg, var(--surface));
+  overflow: hidden;
+  isolation: isolate;
+}
+.other-shot.has-photo { background: var(--surface); }
+.other-shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: .375rem;
+  object-fit: contain;
+  object-position: center center;
+  mix-blend-mode: multiply;
+}
+
+.other-txt { min-width: 0; }
+.other-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.01em;
+}
+.other-score {
+  display: block;
+  margin-top: .1875rem;
+  font-size: .75rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ================================== fila inferior ======================== */
+
+/* Migas bajo la foto, panel oscuro bajo la ficha y del mismo ancho. */
+.final-lower { display: grid; gap: var(--s-4); margin-top: var(--s-5); }
+@media (min-width: 900px) {
+  .final-lower {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-5);
+    align-items: start;
+  }
+
+  /* El panel oscuro pasa de ocupar el ancho entero a media pantalla: las
+     tres columnas de dentro ya no caben y vuelven a ser una lista. */
+  .gap { margin-top: 0; height: 100%; }
+  .gap-list { grid-template-columns: 1fr; gap: var(--s-4); }
+  .gap-row {
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    gap: 0 var(--s-3);
+    align-items: center;
+  }
+  .gap-shot { grid-row: auto; align-self: center; }
+  .gap-score { grid-column: auto; margin-top: 0; }
+  .gap-foot { max-width: none; }
+}
+
+/* Las migas, en el lenguaje de los paneles. */
+.crumbs-wrap {
+  padding: var(--s-5);
+  border-radius: 2rem;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+}
+.final-lower .crumbs-wrap { margin-top: 0; }
+
+/* ================================ migas: llenar el panel ================== */
+
+/* Cada miga es un <button>, y un boton no se estira al ancho de su
+   contenedor: cada fila medía lo que medía su texto, con el borde inferior
+   cortado a distinta altura y medio panel vacio a la derecha.
+   Con la rejilla de dos columnas llenan el ancho, las ocho respuestas entran
+   en cuatro filas y el panel deja de ser una lista flotando en un vacio. */
+@media (min-width: 900px) {
+  .final-lower { align-items: stretch; }
+
+  .crumbs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 var(--s-5);
+    margin-top: var(--s-3);
+  }
+  .crumb { width: 100%; }
+
+  /* Las dos columnas de la fila inferior quedan a la misma altura, asi que
+     el contenido de cada una se reparte el alto en vez de amontonarse
+     arriba. */
+  .crumbs-wrap,
+  .gap {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .crumbs { flex: 1; align-content: start; }
+  .gap-list { flex: 1; align-content: start; }
+}
+
+/* A dos columnas la respuesta se quedaba sin sitio y se cortaba
+   ("Discreto, solo para..."). En una sola columna al ancho del panel entran
+   enteras, y las ocho filas llenan el alto que marca el panel oscuro. */
+@media (min-width: 900px) {
+  .crumbs {
+    grid-template-columns: 1fr;
+    gap: 0;
+    align-content: space-between;
+  }
+  .crumb { grid-template-columns: 1rem 7rem minmax(0, 1fr); }
+  .crumb-v { white-space: normal; overflow: visible; }
+}
+
+/* ============================== badge de compra y reinicio ================= */
+
+/* La accion comercial: es lo unico ademas del nombre que lleva el acento,
+   asi el rojo significa una sola cosa en la pantalla. */
+.shop-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  align-self: flex-start;
+  margin-top: var(--s-4);
+  padding: .875rem 1.5rem;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: #fff;
+  font-size: .9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+.shop-badge::after { content: "↗"; font-size: .875rem; }
+.shop-badge:hover { opacity: .88; transform: translateY(-1px); }
+
+/* Era un enlace subrayado perdido al pie. Ahora es un boton de verdad,
+   centrado y con aire propio. */
+.restart {
+  justify-self: center;
+  padding: 1rem 2rem;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.restart:hover { background: rgba(23, 24, 26, .05); }
+.final-extra { justify-items: center; text-align: center; }
+
+/* ============================== nombres largos ============================ */
+
+/* La fila tenia alto FIJO: con un nombre de tres lineas, el consejo y el
+   badge se salian por debajo del panel. Ahora el alto es un MINIMO y la
+   tarjeta crece si hace falta, en vez de recortar el contenido. */
+@media (min-width: 900px) {
+  .final { grid-auto-rows: minmax(min(56vh, 31rem), auto); }
+}
+
+/* Tope de seguridad: a partir de cuatro lineas el nombre deja de crecer y
+   pasa a recortarse, porque a esa altura ya no es un titular. */
+.match-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ======================= alto fijo, titular que se encaja ================= */
+
+/* La tarjeta vuelve a tener alto FIJO: que creciera y encogiera segun el
+   largo del nombre hacia saltar la pagina cada vez que se subia una
+   alternativa. Lo que se adapta ahora es la letra, no la caja: ajustarTitular()
+   en ui.js encoge el nombre hasta que entra.
+   `overflow: hidden` no es cosmetico: la funcion compara scrollHeight con
+   clientHeight, y sin el los dos valores serian iguales siempre. */
+@media (min-width: 900px) {
+  .final { grid-auto-rows: min(56vh, 31rem); }
+}
+.face-a { overflow: hidden; }
+
+/* El recorte de 4 lineas pasa a 6: ahora es la ultima red, no el mecanismo.
+   Quien decide el tamaño es la funcion. */
+.match-name { -webkit-line-clamp: 6; }
+
+/* El titular NO debe recortarse por su cuenta: si absorbe el desborde dentro
+   de si mismo, scrollHeight de la ficha nunca supera a clientHeight y
+   ajustarTitular() no se entera de que hay que encoger. El desborde tiene que
+   llegar hasta .face-a, que es quien mide. */
+.match-name {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: none;
+}
+
+/* En un cambio de perfume se releva el contenido, no los paneles. La regla
+   que apagaba la animacion de la foto tenia que dejar pasar `swap-in`: sin
+   el :not() ganaba por especificidad y la foto entraba sin animar. */
+.result-body.is-swap .final-shot img:not(.swap-in) { animation: none; }
+
+/* Escalonado corto entre las piezas de la ficha: marca, nombre, porcentaje,
+   consejo y badge entran en cascada en vez de aparecer de golpe. */
+.face-a > .swap-in:nth-child(2) { animation-delay: .04s; }
+.face-a > .swap-in:nth-child(3) { animation-delay: .08s; }
+.face-a > .swap-in:nth-child(4) { animation-delay: .12s; }
+.face-a > .swap-in:nth-child(5) { animation-delay: .16s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .face-a > .swap-in { animation-delay: 0s; }
+}
+
+/* ============================ la barra del reverso ======================== */
+
+/* El reverso lleva el desglose completo y casi siempre desborda, asi que la
+   barra se ve siempre. La del sistema es ancha, gris y con flechas: rompe una
+   tarjeta que por lo demas no tiene un solo borde duro.
+   Firefox usa scrollbar-width/color; los WebKit, los pseudoelementos. Se
+   declaran los dos. */
+.face-b {
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline-mid) transparent;
+  /* Reserva el canal siempre: sin esto el texto se recoloca solo en las
+     fichas que desbordan. */
+  scrollbar-gutter: stable;
+  padding-right: var(--s-4);
+}
+.face-b::-webkit-scrollbar { width: 5px; }
+.face-b::-webkit-scrollbar-track { background: transparent; }
+.face-b::-webkit-scrollbar-thumb {
+  background: var(--hairline-mid);
+  border-radius: var(--r-pill);
+}
+.face-b::-webkit-scrollbar-thumb:hover { background: var(--ink-faint); }
+
+
+/* ==================== el scroll, metido dentro de la curva ================ */
+
+/* La barra recorre el alto completo de su caja, pero la tarjeta tiene
+   esquinas de 3rem: en los extremos la linea recta se salia de la curva.
+   No se arregla con padding, porque la barra se dibuja en el borde de la
+   caja, no del contenido. Hace falta que el area que scrollea sea un
+   elemento aparte, metido hacia adentro por los cuatro lados. */
+.face-b {
+  overflow: hidden;
+  padding: 0;
+  scrollbar-gutter: auto;
+}
+.face-scroll {
+  position: absolute;
+  /* 3rem arriba y abajo = el radio de la esquina: la barra empieza justo
+     donde termina la curva. */
+  inset: var(--s-6) var(--s-4) var(--s-6) var(--s-6);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline-mid) transparent;
+  padding-right: var(--s-3);
+}
+.face-scroll::-webkit-scrollbar { width: 5px; }
+.face-scroll::-webkit-scrollbar-track { background: transparent; }
+.face-scroll::-webkit-scrollbar-thumb {
+  background: var(--hairline-mid);
+  border-radius: var(--r-pill);
+}
+.face-scroll::-webkit-scrollbar-thumb:hover { background: var(--ink-faint); }
+
+/* ======================= invitacion a girar la tarjeta ==================== */
+
+/* Tres señales, de la mas discreta a la mas insistente:
+     1. el icono de giro, siempre visible
+     2. la inclinacion al pasar el mouse, que enseña el mecanismo
+     3. el empujon a los 3,5s, dos veces y se calla
+   Ninguna es un bucle infinito: eso deja de ser invitacion y pasa a ruido. */
+
+.flip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .625rem;
+}
+.flip-btn .ico {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  transition: transform var(--t-mid) var(--ease);
+}
+.flip-btn:hover .ico { transform: rotate(-180deg); }
+
+/* La previsualizacion: no llega a mostrar el reverso, solo insinua el eje. */
+.flip.is-peek:not(.is-flipped) .flip-in { transform: rotateY(-13deg); }
+
+/* El balanceo con rotacion y escala se leia como juguete. Lo que llama la
+   atencion ahora es el icono dando la vuelta, que ademas DICE lo que el boton
+   hace, mas un fondo que se insinua y se va. Nada se mueve de sitio. */
+/* Vuelta ENTERA, no media. Con media vuelta, al encadenar la segunda
+   repeticion el icono saltaba de -180 a 0 de golpe y se sentia un tiron.
+   A 360 el final coincide con el principio y el enlace es invisible.
+   Curva simetrica (ease-in-out) en vez de la de salida de la casa: cada
+   vuelta arranca y frena igual, que es lo que hace que se lea continua. */
+@keyframes hintIcono {
+  from { transform: rotate(0); }
+  to   { transform: rotate(-360deg); }
+}
+@keyframes hintFondo {
+  0%, 100% { background-color: transparent; }
+  45%      { background-color: rgba(23, 24, 26, .06); }
+}
+.flip-btn.nudge { animation: hintFondo 1.15s var(--ease) 2; }
+.flip-btn.nudge .ico { animation: hintIcono 1.15s cubic-bezier(.65, 0, .35, 1) 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-btn.nudge, .flip-btn.nudge .ico { animation: none; }
+  .flip.is-peek:not(.is-flipped) .flip-in { transform: none; }
+  .flip-btn:hover .ico { transform: none; }
+}
+
+/* El desvanecido del reverso pertenece a la CARA, no al contenedor.
+   Montado sobre .flip se quedaba quieto mientras la tarjeta giraba de canto,
+   y durante esos 720ms se veia como una sombra flotando sobre el fondo.
+   Aqui gira con la cara y el backface-visibility lo oculta cuando toca.
+   Sobre .face-b y no sobre .face-scroll porque este ultimo se desplaza con
+   el texto: el degradado tiene que quedarse pegado al borde. */
+.face-b::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: 3.5rem;
+  border-radius: 0 0 3rem 3rem;
+  background: linear-gradient(to top, var(--panel) 25%, transparent);
+  pointer-events: none;
+}
+
+/* La tarjeta acompaña al boton en el empujon: mismo gesto que el hover, misma
+   duracion y mismas dos repeticiones, para que se lean como un solo
+   movimiento y no como dos cosas sueltas. */
+@keyframes nudgePeek {
+  0%, 100% { transform: none; }
+  25%      { transform: rotateY(-13deg); }
+  55%      { transform: rotateY(-5deg); }
+  80%      { transform: rotateY(-1.5deg); }
+}
+.flip.is-nudging:not(.is-flipped) .flip-in {
+  animation: nudgePeek 1.15s var(--ease) 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip.is-nudging:not(.is-flipped) .flip-in { animation: none; }
+}
+
+/* Las filas de faltantes ahora son enlaces a Fragrantica. */
+.gap-list li { list-style: none; }
+.gap-row {
+  text-decoration: none;
+  color: inherit;
+  border-radius: 1.25rem;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.gap-row:hover { opacity: .68; }
+.gap-row:focus-visible { outline: 2px solid var(--surface); outline-offset: 4px; }
+
+/* ============================== el paso del nombre ======================== */
+
+.name-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+}
+.name-input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 1.0625rem 1.5rem;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-pill);
+  transition: border-color var(--t-fast) var(--ease);
+}
+.name-input::placeholder { color: var(--ink-faint); }
+.name-input:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+.name-form .confirm { margin-top: 0; align-self: auto; }
+/* El estado apagado NO puede ir por opacidad: la animacion de entrada de la
+   columna (.q-col[data-phase^="in"] .confirm) lleva `both`, asi que fija la
+   opacidad al acabar y pisa cualquier regla nuestra. Se distingue por color
+   de fondo, que la animacion no toca. */
+.name-form .confirm:disabled {
+  background: var(--ink-soft);
+  cursor: not-allowed;
+}
+.name-form .confirm:disabled:hover { transform: none; }

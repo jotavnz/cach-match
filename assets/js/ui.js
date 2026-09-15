@@ -7,7 +7,7 @@ import { QUESTIONS, LABELS, DIMENSION_LABELS } from './questions.js';
 import * as engine from './engine.js';
 import { cleanName, money, initials, sigPair } from './format.js';
 import { buildShareCard } from './share-card.js';
-import { trackEvent, trackMatch, trackNewSession } from './track.js';
+import { trackEvent, trackMatch, trackNewSession, trackSetTester } from './track.js';
 
 /* ------------------------------------------------------------- paleta ---- */
 
@@ -132,10 +132,14 @@ function show(view) {
   el.heroView.hidden = view !== 'hero';
   el.quizView.hidden = view !== 'quiz';
   el.resultView.hidden = view !== 'result';
+  // El resultado vive sobre blanco. Pintar solo su caja dejaba una franja
+  // arena arriba, la de la barra de navegacion, que no esta en el diseño.
+  document.body.classList.toggle('on-result', view === 'result');
 }
 
 /** Reinicia una animacion CSS forzando un reflow. */
 function replay(node, cls) {
+  if (!node) return;
   node.classList.remove(cls);
   void node.offsetWidth;
   node.classList.add(cls);
@@ -252,6 +256,36 @@ function renderQuestion() {
   syncUrl();
 }
 
+let empujon;
+
+/* Al pasar el mouse por el boton, la tarjeta se inclina: muestra lo que va a
+   pasar en vez de contarlo. El boton esta DESPUES de la tarjeta en el DOM, y
+   CSS no sabe seleccionar hacia atras, asi que la clase la pone JS. */
+document.addEventListener('mouseover', e => {
+  const b = e.target.closest && e.target.closest('[data-act="flip"]');
+  if (!b) return;
+  const card = document.querySelector('.flip');
+  if (!card || card.classList.contains('is-flipped')) return;
+  // El hover manda sobre el empujon: si siguiera la animacion automatica,
+  // pelearia con la inclinacion del raton por la misma propiedad.
+  card.classList.remove('is-nudging');
+  b.classList.remove('nudge');
+  clearTimeout(empujon);
+  card.classList.add('is-peek');
+});
+document.addEventListener('mouseout', e => {
+  const b = e.target.closest && e.target.closest('[data-act="flip"]');
+  if (!b) return;
+  const card = document.querySelector('.flip');
+  if (card) card.classList.remove('is-peek');
+});
+
+let reajuste;
+window.addEventListener('resize', () => {
+  clearTimeout(reajuste);
+  reajuste = setTimeout(ajustarTitular, 120);
+});
+
 function updateConfirmLabel() {
   const q = QUESTIONS[state.step - 1];
   const picked = state.answers[q.key];
@@ -353,6 +387,7 @@ function advance() {
 }
 
 function back() {
+  if (state.step === 0) { renderHero(); return; }
   if (!ready()) return;
   trackEvent('back', {
     step: state.step,
@@ -392,17 +427,70 @@ function renderHero() {
 }
 
 function start() {
-  trackEvent('quiz_start');
-  quizT0 = Date.now();
   state.editing = false;
-  state.step = 1;
-  enter('fwd', renderQuestion);
+  enter('fwd', renderNombre);
+}
+
+/**
+ * Paso 0: quien esta probando.
+ *
+ * Va antes de la primera pregunta y no despues, porque el nombre viaja en la
+ * fila de cm_sessions y esa fila se escribe al abrir la sesion. Pedirlo al
+ * final obligaria a actualizar la fila, y el esquema solo concede INSERT.
+ *
+ * Reutiliza el armazon de una pregunta (eyebrow, titulo, ayuda y la zona de
+ * opciones) para que no se sienta un formulario pegado a un lado del test.
+ */
+function renderNombre() {
+  state.step = 0;
+  show('quiz');
+  el.track.hidden = true;
+  el.backBtn.hidden = false;
+  el.skipBtn.hidden = true;
+  if (String(el.qCol.dataset.phase || '').startsWith('out-')) el.qCol.dataset.phase = '';
+
+  el.eyebrow.textContent = 'Antes de empezar';
+  el.qtitle.textContent = '¿Cómo te llamas?';
+  el.helper.textContent = 'Para guardar tu resultado y que no se mezcle con el de otra persona.';
+  el.confirmBtn.hidden = true;
+
+  el.pills.className = 'pills';
+  el.pills.innerHTML = `
+    <form class="name-form" autocomplete="off">
+      <input class="name-input" id="nombreInput" type="text" name="nombre"
+             maxlength="40" placeholder="Tu nombre" aria-label="Tu nombre"
+             autocapitalize="words" enterkeyhint="go">
+      <button class="confirm" type="submit" disabled>Continuar</button>
+    </form>`;
+
+  const form = el.pills.querySelector('.name-form');
+  const input = el.pills.querySelector('.name-input');
+  const btn = el.pills.querySelector('button');
+
+  input.addEventListener('input', () => { btn.disabled = !input.value.trim(); });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const nombre = input.value.trim();
+    if (!nombre) return;
+    // El orden importa: primero el nombre, despues la sesion.
+    trackSetTester(nombre);
+    trackNewSession();
+    trackEvent('quiz_start', { payload: { tester: nombre } });
+    quizT0 = Date.now();
+    state.step = 1;
+    enter('fwd', renderQuestion);
+  });
+
+  input.focus();
 }
 
 function reset() {
   /* Aqui empieza otra persona: se cierra la pasada y se abre otra, para que
      los que van pasando por el mismo equipo no se mezclen en una sola fila. */
   trackEvent('reset', { payload: { respuestas: { ...state.answers } } });
+  // Se borra el nombre: el siguiente que pase tiene que poner el suyo. Antes
+  // heredaba el del anterior y dos personas acababan bajo la misma etiqueta.
+  trackSetTester(null);
   trackNewSession();
   quizT0 = null;
   intento = 0;
@@ -478,23 +566,41 @@ function advice(top) {
  * una lista de deseos decorativa: es lo que habria que pedir, y la medida de
  * contra que compite lo que si tenemos.
  */
+/** Trozo de URL de Fragrantica: espacios y signos a guiones. */
+function slugFra(t) {
+  return String(t)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 function faltantes() {
   if (!FRA || !FRA.length) return '';
   const candidatos = FRA.filter(p => !p.enCache);
   const top = engine.rankList(candidatos, state.answers, 3);
   if (!top.length) return '';
   return `<section class="gap">
-    <p class="side-title">Lo que pide tu perfil y no tenemos</p>
+    <p class="gap-title">Lo que pide tu perfil y no tenemos</p>
     <ul class="gap-list">${top.map(p => `
-      <li class="gap-row">
-        <span class="gap-txt">
-          <span class="gap-name">${esc(p.model)}</span>
-          <span class="gap-meta">${esc(p.brand)}${p.rating ? `, ${p.rating} de nota` : ''}</span>
-        </span>
-        <span class="gap-score">${p.score}%</span>
+      <li>
+        <a class="gap-row" data-act="fra" data-sku="${esc(p.sku)}" target="_blank" rel="noopener"
+           href="https://www.fragrantica.com/perfume/${slugFra(p.brand)}/${slugFra(p.model)}-${encodeURIComponent(p.fid)}.html">
+          <span class="gap-shot${p.fid ? '' : ' sin-foto'}">
+            ${p.fid ? `<img src="https://fimgs.net/mdimg/perfume/375x500.${encodeURIComponent(p.fid)}.jpg"
+                   alt="${esc(p.brand)} ${esc(p.model)}" loading="lazy" referrerpolicy="no-referrer"
+                   onerror="this.closest('.gap-shot').classList.add('sin-foto'); this.remove()">` : ''}
+            <span class="gap-ini">${esc(initials(p))}</span>
+          </span>
+          <span class="gap-txt">
+            <span class="gap-name">${esc(p.model)}</span>
+            <span class="gap-brand">${esc(p.brand)}${p.rating ? ` · ★ ${p.rating}` : ''}</span>
+          </span>
+          <span class="gap-score">${p.score}%</span>
+        </a>
       </li>`).join('')}</ul>
-    <p class="gap-foot">Con tu mismo perfil, estos tres encajan y no los tenemos. Sirven para
-      pedirlos, y para saber contra qué compite lo que sí hay.</p>
+    <p class="gap-foot">Estos tres también irían contigo, pero ahora mismo no los tenemos aquí.
+      Tócalos si quieres leer más sobre cada uno, y si alguno te llama, dínoslo y vemos
+      cómo conseguírtelo.</p>
   </section>`;
 }
 
@@ -631,7 +737,7 @@ function repartirCien(shares) {
  *
  * El texto va en su idioma: nada de "motor", "catalogo" ni "dimension".
  */
-function breakdown(top) {
+function breakdownBody(top) {
   const filas = engine.contributions(top, state.answers);
   const activas = filas.filter(f => !f.neutral);
   const sinCumplir = activas.filter(f => f.credit === 0);
@@ -652,9 +758,7 @@ function breakdown(top) {
   }).join('');
   const neutras = filas.filter(f => f.neutral)
     .map(f => DIMENSION_LABELS[f.key] || f.key);
-  return `<details class="breakdown">
-    <summary>¿Por qué este y no otro?</summary>
-    <div class="bd-body">
+  return `<div class="bd-body">
       <p class="bd-intro">Esto es lo que pesó cada cosa que nos dijiste.</p>
       <ul class="bd-list">${cuerpo}</ul>
       ${sinCumplir.length ? `<p class="bd-note"><b>Ojo:</b> en ${
@@ -662,8 +766,81 @@ function breakdown(top) {
       } no da del todo en el clavo. Nos convenció por todo lo demás. Si eso es
         importante para ti, cámbialo aquí arriba y buscamos otra vez.</p>` : ''}
       ${neutras.length ? `<p class="bd-note">Aquí no te pusimos límites: ${neutras.join(', ').toLowerCase()}.</p>` : ''}
-    </div>
-  </details>`;
+  </div>`;
+}
+
+/**
+ * Encaja el titular en DOS lineas, siempre.
+ *
+ * No se trata de reservar dos renglones y dejar uno vacio: se busca el cuerpo
+ * mas GRANDE que quepa en dos lineas, asi el nombre las llena de verdad. Un
+ * nombre corto sale mas grande, uno largo mas pequeño, y el bloque ocupa el
+ * mismo alto en los dos casos.
+ *
+ * Por que importa: si el titular ocupa una linea en un perfume y tres en el
+ * siguiente, el porcentaje, el consejo y el badge saltan de sitio cada vez
+ * que subes una alternativa. Con dos lineas fijas, nada se mueve.
+ *
+ * Busqueda binaria entre el 55% y el 140% del cuerpo base, 14 pasos: converge
+ * al pixel sin que se note el trabajo. El techo evita que un nombre de una
+ * palabra crezca hasta lo absurdo intentando partirse en dos.
+ *
+ * Se mide con scrollHeight, asi que el titular NO puede llevar overflow
+ * propio: si absorbe el desborde por dentro, la cuenta nunca se entera.
+ */
+/**
+ * Parte el nombre en dos lineas por el punto que deja las mitades mas
+ * parejas. Sin esto, "Odyssey Wild One" cabe en una sola linea por mas que
+ * se agrande la letra, y el bloque queda con un renglon vacio debajo.
+ *
+ * Devuelve HTML: el texto ya viene escapado, el <br> es nuestro.
+ */
+function enDosLineas(texto) {
+  const w = String(texto).trim().split(/\s+/);
+  if (w.length < 2) return esc(texto);
+  let corte = 1, dif = Infinity;
+  for (let i = 1; i < w.length; i++) {
+    const a = w.slice(0, i).join(' ').length;
+    const b = w.slice(i).join(' ').length;
+    if (Math.abs(a - b) < dif) { dif = Math.abs(a - b); corte = i; }
+  }
+  return esc(w.slice(0, corte).join(' ')) + '<br>' + esc(w.slice(corte).join(' '));
+}
+
+function ajustarTitular() {
+  const face = el.resultBody.querySelector('.face-a');
+  const name = face && face.querySelector('.match-name');
+  if (!face || !name) return;
+
+  name.style.fontSize = '';
+  name.style.minHeight = '';
+
+  const base = parseFloat(getComputedStyle(name).fontSize);
+  if (!base) return;
+
+  const min = base * 0.55;
+  const max = base * 1.4;
+
+  const cabe = px => {
+    name.style.fontSize = px + 'px';
+    const lh = parseFloat(getComputedStyle(name).lineHeight) || px * 0.9;
+    const lineas = Math.round(name.scrollHeight / lh);
+    return lineas <= 2 && face.scrollHeight <= face.clientHeight + 1;
+  };
+
+  let lo = min, hi = max, mejor = min;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) / 2;
+    if (cabe(mid)) { mejor = mid; lo = mid; } else { hi = mid; }
+  }
+  name.style.fontSize = mejor + 'px';
+
+  // El hueco se reserva con el cuerpo FINAL, no con el base: calculado con el
+  // base sobraban decenas de pixeles muertos entre el nombre y el porcentaje.
+  // Para un nombre de dos lineas esto ya es su alto natural y no cambia nada;
+  // sirve solo para el de una sola palabra, que no hay forma de partir.
+  const lhFinal = parseFloat(getComputedStyle(name).lineHeight) || mejor * 0.9;
+  name.style.minHeight = (lhFinal * 2) + 'px';
 }
 
 function renderResult(orden, opts = {}) {
@@ -729,61 +906,85 @@ function renderResult(orden, opts = {}) {
   }
 
   el.resultBody.innerHTML = `
-    <div class="result-head rise" style="--i:0">
+    <div class="final-head rise" style="--i:0">
       <p class="eyebrow">Tu match</p>
-      <h2 class="qtitle mask"><span>Esto es lo que buscábamos.</span></h2>
+      <h2 class="final-title mask"><span>Esto es lo que buscábamos.</span></h2>
     </div>
 
-    <div class="result-grid">
-      <div class="col-main rise" style="--i:1">
-        <article class="match">
-          <div class="sig${top.image ? ' has-photo' : ''}" style="--sig-bg:${sigGradient(top)}">
-            ${top.image
-              ? `<img src="${esc(top.image)}" alt="${esc(top.model)}" loading="lazy"
-                   onerror="this.remove()">`
-              : `<span class="sig-plate">
-                   <span class="sig-mark">${esc(initials(top))}</span>
-                   <span class="sig-name">${esc(top.brand)}</span>
-                 </span>`}
-          </div>
-          <p class="match-brand">${esc(top.brand)}</p>
-          <h3 class="match-name">${esc(cleanName(top))}</h3>
-          <p class="match-score"><b id="scoreNum">0%</b> de afinidad<span>${money(top.salePrice)}</span></p>
-          <p class="advice">${esc(advice(top))}</p>
-          ${top.notes?.length ? `<p class="notes-line">
-            <span class="notes-k">Huele a</span>${esc(top.notes.slice(0, 6).join(', '))}</p>` : ''}
-        </article>
-
-        ${breakdown(top)}
+    <div class="final rise" style="--i:1">
+      <div class="final-shot${top.image ? ' has-photo' : ''}" style="--sig-bg:${sigGradient(top)}">
+        ${top.image
+          ? `<img src="${esc(top.image)}" alt="${esc(top.model)}"
+               onerror="this.closest('.final-shot').classList.remove('has-photo'); this.remove()">`
+          : `<span class="sig-mark">${esc(initials(top))}</span>`}
       </div>
 
-      <div class="col-side rise" style="--i:2">
-        ${rest.length ? `<section class="alts">
-          <p class="side-title">También te pegan</p>
-          ${rest.map(p => `
-          <button class="alt" data-act="promote" data-sku="${esc(p.sku)}">
-            <span class="alt-sig${p.image ? ' has-photo' : ''}"
-              style="background:${p.image ? `#fff url('${esc(p.image)}') center/contain no-repeat` : sigGradient(p)}"></span>
-            <span class="alt-txt">
-              <span class="alt-name">${esc(cleanName(p))}</span>
-              <span class="alt-brand">${esc(p.brand)} · ${money(p.salePrice)}</span>
-            </span>
-            <span class="alt-score">${p.score}%</span>
-          </button>`).join('')}
-        </section>` : ''}
+      <div class="flip" id="flipCard">
+        <div class="flip-in">
+          <section class="face face-a">
+            <p class="match-brand">${esc(top.brand)}</p>
+            <h3 class="match-name">${enDosLineas(cleanName(top))}</h3>
+            <p class="match-score">
+              <b id="scoreNum">0%</b>
+              <span class="score-k">de afinidad</span>
+            </p>
+            <p class="advice">${esc(advice(top))}</p>
+            <a class="shop-badge" data-act="shop" data-sku="${esc(top.sku)}"
+               href="${top.url ? esc(top.url)
+                  : 'https://www.cacheperfume.com/search?q=' + encodeURIComponent(top.brand + ' ' + cleanName(top))}"
+               target="_blank" rel="noopener">Consíguelo en Caché</a>
+          </section>
 
-        ${headsUp(list, state.answers)}
-        ${faltantes()}
-        ${breadcrumb()}
-
-        <div class="result-actions">
-          <button class="confirm" data-act="reset">Hacer otro match</button>
-          <button class="ghost" data-act="share">Compartir</button>
+          <section class="face face-b" aria-hidden="true">
+            <div class="face-scroll">
+            ${top.notes?.length ? `
+            <p class="face-k">Huele a</p>
+            <p class="face-notes">${esc(top.notes.join(', '))}</p>` : ''}
+            <p class="face-k">Por qué este y no otro</p>
+            ${breakdownBody(top)}
+            </div>
+          </section>
         </div>
-
-        <p class="meta-line">${evaluated.toLocaleString('es-MX')} perfumes evaluados,
-          ${QUESTIONS.length} preguntas</p>
       </div>
+    </div>
+
+    <div class="final-foot rise" style="--i:2">
+      <div class="others">
+        ${rest.map(p => `
+        <button class="other" data-act="promote" data-sku="${esc(p.sku)}"
+                title="${esc(p.brand)} ${esc(cleanName(p))}">
+          <span class="other-shot${p.image ? ' has-photo' : ''}" style="--sig-bg:${sigGradient(p)}">
+            ${p.image
+              ? `<img src="${esc(p.image)}" alt="${esc(p.model)}" loading="lazy" onerror="this.remove()">`
+              : `<span class="sig-mark">${esc(initials(p))}</span>`}
+          </span>
+          <span class="other-txt">
+            <span class="other-name">${esc(cleanName(p))}</span>
+            <span class="other-score">${p.score}% de afinidad</span>
+          </span>
+        </button>`).join('')}
+      </div>
+
+      <div class="final-actions">
+        <button class="ghost flip-btn" data-act="flip" aria-expanded="false"
+                aria-controls="flipCard"><svg class="ico" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path
+            d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>¿Por qué este?</button>
+        <button class="confirm" data-act="share">Compartir</button>
+      </div>
+    </div>
+
+    <div class="final-lower rise" style="--i:3">
+      <div class="lower-a">${breadcrumb()}</div>
+      <div class="lower-b">${faltantes()}</div>
+    </div>
+
+    <div class="final-extra rise" style="--i:4">
+      ${headsUp(list, state.answers)}
+      <button class="ghost restart" data-act="reset">Hacer otro match</button>
+      <p class="meta-line">${evaluated.toLocaleString('es-MX')} perfumes evaluados,
+        ${QUESTIONS.length} preguntas</p>
     </div>`;
 
   // El catalogo de referencia llega tarde a proposito. Cuando esta, se
@@ -802,10 +1003,42 @@ function renderResult(orden, opts = {}) {
   // la pantalla ya estaba ahi y volver a montarla entera se siente como una
   // recarga.
   el.resultBody.classList.toggle('is-swap', !!opts.swap);
-  if (opts.swap) replay(el.resultBody.querySelector('.match'), 'swap-in');
+  if (opts.swap) {
+    // Solo el CONTENIDO entra en animacion, no los paneles. Animando `.final`
+    // entero se movian tambien las dos tarjetas y parecia que cambiaba la
+    // pantalla, cuando lo unico que cambia es el perfume. Los paneles se
+    // quedan quietos y por dentro se releva la foto y la ficha.
+    replay(el.resultBody.querySelector('.final-shot img'), 'swap-in');
+    const face = el.resultBody.querySelector('.face-a');
+    if (face) [...face.children].forEach(n => replay(n, 'swap-in'));
+  }
 
   const scoreNode = document.getElementById('scoreNum');
   if (scoreNode) countUp(scoreNode, top.score);
+
+  ajustarTitular();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustarTitular);
+
+  // Nadie sabe que la tarjeta gira hasta que gira una vez. El boton se mueve
+  // dos veces y se calla: un bucle infinito pasa de invitacion a ruido.
+  // 1,8s es lo justo para que la cuenta del porcentaje (900ms) y la cascada
+  // de entrada hayan terminado. Antes de eso el empujon compite con ellas y
+  // se lee como un fallo, no como una invitacion.
+  clearTimeout(empujon);
+  empujon = setTimeout(() => {
+    const b = el.resultBody.querySelector('.flip-btn');
+    const card = el.resultBody.querySelector('.flip');
+    if (!b || !card || card.classList.contains('is-flipped')) return;
+    b.classList.add('nudge');
+    card.classList.add('is-nudging');
+    // Las dos animaciones duran 1,15s y se repiten dos veces. Al terminar se
+    // quitan las clases: si se quedaran puestas, un repintado posterior no
+    // volveria a dispararlas.
+    setTimeout(() => {
+      b.classList.remove('nudge');
+      card.classList.remove('is-nudging');
+    }, 2400);
+  }, 1800);
 
   renderProfile();
   syncUrl();
@@ -1028,6 +1261,33 @@ function bind() {
     if (b.dataset.act === 'reset') reset();
     if (b.dataset.act === 'share') share();
     if (b.dataset.act === 'promote') promote(b.dataset.sku);
+    // El badge es un <a>: solo se registra, no se intercepta la navegacion.
+    if (b.dataset.act === 'shop') trackEvent('shop_click', { option_value: b.dataset.sku });
+    if (b.dataset.act === 'fra') trackEvent('fra_click', { option_value: b.dataset.sku });
+    if (b.dataset.act === 'flip') {
+      const card = el.resultBody.querySelector('.flip');
+      const vuelta = card.classList.toggle('is-flipped');
+      b.setAttribute('aria-expanded', vuelta ? 'true' : 'false');
+      const etiqueta = b.lastChild;   // el nodo de texto, no el icono
+      etiqueta.nodeValue = vuelta ? 'Volver' : '¿Por qué este?';
+      b.classList.remove('nudge');
+      card.classList.remove('is-nudging', 'is-peek');
+      clearTimeout(empujon);
+      // La cara oculta no debe ser alcanzable con el tabulador ni leida por
+      // un lector de pantalla: sin esto el foco se va a un texto invisible.
+      card.querySelector('.face-a').setAttribute('aria-hidden', vuelta ? 'true' : 'false');
+      card.querySelector('.face-b').setAttribute('aria-hidden', vuelta ? 'false' : 'true');
+      // `top` es local a renderResult: aqui el ganador se lee del estado.
+      if (vuelta) trackEvent('por_que', { option_value: state.shown?.[0]?.sku ?? null });
+    }
+    if (b.dataset.act === 'expand') {
+      // Abrir una alternativa no la elige: solo muestra su ficha. Elegirla es
+      // el boton que aparece dentro, que sigue llamando a promote().
+      const card = b.closest('.pick');
+      const abierto = card.classList.toggle('is-open');
+      b.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+      if (abierto) trackEvent('pick_expand', { option_value: b.dataset.sku });
+    }
     if (b.dataset.act === 'goto') {
       // Editar una respuesta no es rehacer el test: se vuelve a esa pregunta
       // y, en cuanto conteste, se regresa directo al resultado.
