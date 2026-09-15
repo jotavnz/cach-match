@@ -67,29 +67,32 @@ def main():
         imgs = p.get("images") or []
         if not imgs:
             continue
-        url = redimensionar(imgs[0]["src"])
+        # Junto a la foto se guarda el handle: es lo unico que hace falta
+        # para armar la URL de la ficha del producto en la tienda.
+        par = (redimensionar(imgs[0]["src"]), p.get("handle") or "")
         for v in p.get("variants", []):
             n = nucleo(v.get("sku"))
             if n:
-                por_sku.setdefault(n, url)
-        por_titulo.setdefault(norm(p.get("title")), url)
+                por_sku.setdefault(n, par)
+        por_titulo.setdefault(norm(p.get("title")), par)
 
     catalogo = json.load(open(CATALOGO, encoding="utf-8"))["products"]
     filas, sin = [], []
     for p in catalogo:
         n = nucleo(p["part"])
-        url = (por_sku.get(n) if n else None) or por_titulo.get(norm(p["model"]))
-        if url:
-            filas.append((p["part"], url, "sku" if n in por_sku else "titulo"))
+        par = (por_sku.get(n) if n else None) or por_titulo.get(norm(p["model"]))
+        if par:
+            url, handle = par
+            filas.append((p["part"], url, "sku" if n in por_sku else "titulo", handle))
         else:
             sin.append(p)
 
     with open(SALIDA, "w", encoding="utf-8") as fh:
         fh.write("# Fotos de producto de la tienda de Cache (cdn.shopify.com).\n")
         fh.write("# Generado por scripts/fetch-shopify-images.py\n")
-        fh.write("part\timagen\tcruce\n")
-        for part, url, via in filas:
-            fh.write(f"{part}\t{url}\t{via}\n")
+        fh.write("part\timagen\tcruce\thandle\n")
+        for part, url, via, handle in filas:
+            fh.write(f"{part}\t{url}\t{via}\t{handle}\n")
 
     print(f"\n{SALIDA}")
     print(f"  con foto: {len(filas)} de {len(catalogo)}")

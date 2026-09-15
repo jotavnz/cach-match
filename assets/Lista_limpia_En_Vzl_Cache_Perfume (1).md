@@ -12,7 +12,7 @@ La tabla conserva los mismos registros, nombres, códigos y orden del Excel. Cad
 
 `En Vzl` es la clasificación de la columna `Lista` en el inventario original. No confirma por sí sola que el producto esté en buen estado. No se aplicaron filtros adicionales por `Dañado`, `Vendidos` ni por la última columna sin encabezado.
 
-**Caso conservado del Excel:** Yves Saint Laurent Kourus (`ZX_PE-YL-M-003866`) figura como `En Vzl` en `Lista`, aunque la última columna de la tabla original indica `Depreciacion`. También se conservaron los productos con `En Vzl` que tienen `Dañado = VERDADERO`.
+**Caso conservado del Excel:** Yves Saint Laurent Kouros (`ZX_PE-YL-M-003866`) figura como `En Vzl` en `Lista`, aunque la última columna de la tabla original indica `Depreciacion`. También se conservaron los productos con `En Vzl` que tienen `Dañado = VERDADERO`.
 
 ## Campos
 
@@ -27,7 +27,7 @@ La tabla conserva los mismos registros, nombres, códigos y orden del Excel. Cad
 | Marca | Nombre | Parent |
 | --- | --- | --- |
 | Zimaya | Zimaya Tiramisu Carmel 3.4 Oz Edp Unisex | `ZX_PE-ZI-U-075622` |
-| Yves Saint Laurent | Yves Saint Laurent Kourus 3.4 Oz EDT for Men | `ZX_PE-YL-M-003866` |
+| Yves Saint Laurent | Yves Saint Laurent Kouros 3.4 Oz EDT for Men | `ZX_PE-YL-M-003866` |
 | Viktor & Rolf | Viktor & Rolf Spicebomb Extreme 1.7 Oz. Edp Men | `ZX_PE-VR-M-659652` |
 | Victorinox | Victorinox Swiss Army Black Steel 3.4 Oz Edt Men | `ZX_PE-VX-M-127679` |
 | Valentino | Valentino Set Mini Valentino Donna Born In Roma 3x6Ml Edp Women | `ZX_PE-VA-W-693454` |
@@ -114,7 +114,7 @@ La tabla conserva los mismos registros, nombres, códigos y orden del Excel. Cad
 | Bharara | Bharara Rome Imagine 3.4 Oz Edp Unisex | `ZX_PE-BHA-U-062769` |
 | Bharara | Bharara king 3.4 Oz. Edp Men | `ZX_PE-BHA-M-062035` |
 | Bentley | Bentley 3.4 Oz Edt Men | `ZX_PE-BT-M-497394` |
-| Azzaro | Azzaro Chorme 3.4 Oz Edt Men | `ZX_PE-A-M-020409` |
+| Azzaro | Azzaro Chrome 3.4 Oz Edt Men | `ZX_PE-A-M-020409` |
 | Armaf | Armaf Set Untold 1.0 Oz + Iconic 1.0 Oz + Imperial 1.0  Oz Parfum Unisex | `ZX_PE-AU-M-175240` |
 | Armaf | Armaf Set Club The Nuit Parfum, Club De Nuit Women Edp 1 Oz, Club De Nuit Milestone Edp 1 Oz, Club De Nuit Intense Women Edp 1 Oz | `ZX_PE-AU-W-148343` |
 | Armaf | Armaf Set Club de Nuit Intense Edt 3.4 Oz + Shower Gel 3.4 Oz + Shampoo 8.4 Oz + Body Spray 1.7 Oz Men | `ZX_PE-AU-M-105247` |

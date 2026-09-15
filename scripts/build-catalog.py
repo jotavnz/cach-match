@@ -119,6 +119,25 @@ def read_shop_images(path):
     return fotos
 
 
+def read_shop_handles(path):
+    """
+    La URL de la ficha de cada producto en la tienda.
+
+    Viaja en la cuarta columna del mismo TSV que las fotos: es el mismo cruce
+    por SKU, asi que no tiene sentido pedirle a la tienda dos veces lo mismo.
+    """
+    urls = {}
+    if not os.path.exists(path):
+        return urls
+    for line in open(path, encoding="utf-8"):
+        if line.startswith("#") or line.startswith("part\t") or not line.strip():
+            continue
+        cols = line.rstrip("\n").split("\t")
+        if len(cols) >= 4 and cols[3]:
+            urls[cols[0]] = "https://www.cacheperfume.com/products/" + cols[3]
+    return urls
+
+
 def read_corrections(path):
     fixes = {}
     if not os.path.exists(path):
@@ -236,6 +255,7 @@ def main():
     fixes = read_corrections(CORRECTIONS)
     frag = frag_merge.leer()
     fotos = read_shop_images(SHOP_IMAGES)
+    urls = read_shop_handles(SHOP_IMAGES)
     fotos_manual = read_manual_images(MANUAL_IMAGES)
 
     by_part = {}
@@ -273,6 +293,7 @@ def main():
             "accords":   p.get("accords") or [],
             "tags":      tags,
             "image":     fotos.get(part) or fotos_manual.get(part) or p.get("exactImage") or "",
+            "url":       urls.get(part, ""),
             "sheet":     bool(p.get("hasTechSheet")),
             "retouched": bool(p.get("hasEditedImages")),
         }
