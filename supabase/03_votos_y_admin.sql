@@ -64,11 +64,16 @@ create index if not exists cm_votes_sku_idx     on public.cm_votes (top_sku);
 create index if not exists cm_votes_created_idx on public.cm_votes (created_at desc);
 
 -- Un voto por resultado: si alguien toca 3 estrellas y luego 5, se actualiza
--- el suyo en vez de contar dos votos. Parcial porque match_client_id puede ser
--- null en filas viejas, y NULL no colisiona consigo mismo.
+-- el suyo en vez de contar dos votos.
+--
+-- Indice completo y NO parcial a proposito. Un `where match_client_id is not
+-- null` parece mas fino, pero Postgres solo puede usar un indice parcial como
+-- arbitro de ON CONFLICT si la sentencia repite esa misma condicion, y
+-- PostgREST no la manda: el upsert fallaria con "no unique constraint matching
+-- the ON CONFLICT specification". Un indice normal ya permite varios NULL,
+-- que era lo unico que se buscaba.
 create unique index if not exists cm_votes_uno_por_match
-  on public.cm_votes (match_client_id)
-  where match_client_id is not null;
+  on public.cm_votes (match_client_id);
 
 alter table public.cm_votes enable row level security;
 
