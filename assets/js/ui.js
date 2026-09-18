@@ -1411,7 +1411,7 @@ function headsUp(list, a) {
   return `<p class="heads-up">Nuestra selección ${pedido} es más reducida, así que
     ${cuantos === 'uno' ? 'completamos con uno' : `completamos con ${cuantos}`}
     ${otros} que cumplen todo lo demás que nos pediste. <b>Siguen encajando
-    con tu perfil</b>, solo vienen de la otra escuela.</p>`;
+    con tu perfil</b>, pero son del otro tipo de casa.</p>`;
 }
 
 /* -------------------------------------------------------------- share ---- */

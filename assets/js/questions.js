@@ -70,7 +70,7 @@ export const QUESTIONS = [
   },
   {
     key: 'sillage',
-    eyebrow: 'Presencia',
+    eyebrow: 'Cuánto se nota',
     title: '¿Quieres que se note mucho?',
     helper: 'Hay a quien le gusta que lo huelan de lejos y hay a quien no.',
     options: [
@@ -82,7 +82,7 @@ export const QUESTIONS = [
   },
   {
     key: 'school',
-    eyebrow: 'Escuela',
+    eyebrow: 'De dónde viene',
     title: '¿Árabe o de diseñador?',
     /*  Antes decia "los arabes huelen mas dulce y duran mas, los de
      *  diseñador son mas discretos". Medido sobre el propio catalogo, eso
@@ -116,7 +116,7 @@ export const QUESTIONS = [
   },
   {
     key: 'concentration',
-    eyebrow: 'Cuerpo',
+    eyebrow: 'Presencia',
     /*  Antes esta pregunta era "¿cuánto quieres que te dure?" con "unas
      *  horas" o "todo el día", y eso no era una elección: nadie quiere que
      *  su perfume se le vaya. Todo el mundo marcaba "todo el día" y los 47
@@ -127,12 +127,12 @@ export const QUESTIONS = [
      *  Uno "que aguanta" tiene más fondo: pesa más y sigue ahí de noche.
      *  Contado así las dos opciones son defendibles, que es lo que hace que
      *  la pregunta sirva para algo. */
-    title: '¿Ligero o con cuerpo?',
+    title: '¿Ligero o con presencia?',
     helper: 'No es cuánto dura, es cuánto pesa. El ligero lo puedes repetir durante el día sin que se acumule.',
     options: [
       { value: 'light',   label: 'Ligero y fresco',
         hint: 'Se siente liviano y no satura el ambiente. Si a media tarde quieres refrescarlo, te lo vuelves a echar y sigue oliendo bien: no se acumula ni empalaga.' },
-      { value: 'lasting', label: 'Con cuerpo, que aguante',
+      { value: 'lasting', label: 'Con presencia, que aguante',
         hint: 'Más denso y con más fondo. Te lo pones por la mañana y de noche sigue ahí.' }
     ]
   }
@@ -151,12 +151,12 @@ export const LABELS = {
   close: 'que se note de cerca', statement: 'que se note mucho',
   arabic: 'árabe', designer: 'de diseñador', none: 'sin preferencia',
   safe: 'a lo seguro', premium: 'menos visto', strong: 'que llame la atención',
-  light: 'ligero y fresco', lasting: 'con cuerpo'
+  light: 'ligero y fresco', lasting: 'con presencia'
 };
 
 /** Nombre de cada pregunta para el desglose del resultado. */
 export const DIMENSION_LABELS = {
   person: 'Para quién', occasion: 'Momento', climate: 'Clima',
-  style: 'El olor', sillage: 'Presencia', school: 'Escuela',
-  risk: 'La elección', concentration: 'Cuerpo'
+  style: 'El olor', sillage: 'Cuánto se nota', school: 'De dónde viene',
+  risk: 'La elección', concentration: 'Presencia'
 };
