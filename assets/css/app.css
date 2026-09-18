@@ -2567,7 +2567,12 @@ body.on-result .topbar { display: none; }
 }
 
 .shot-frasco { position: relative; display: grid; place-items: center; min-height: 0; }
-.shot-frasco img { width: 100%; height: 100%; object-fit: contain; padding: 6%; }
+/*  El 6% de relleno costaba caro. La celda mide 538x762 y la foto es
+ *  cuadrada, asi que con `contain` manda el ANCHO: el frasco se pintaba a
+ *  473 y sobraban 225px de alto sin usar. Quitando relleno hasta el 1,5% el
+ *  frasco crece un 12% sin tocar nada mas. Para que crezca de verdad habria
+ *  que estrechar la tira de notas, que es lo que se lleva el 26%. */
+.shot-frasco img { width: 100%; height: 100%; object-fit: contain; padding: 1.5%; }
 
 /* ============ las migas, en el lienzo grande ============================= */
 
@@ -2639,7 +2644,12 @@ body.on-result .topbar { display: none; }
   gap: var(--s-2);
   padding: var(--s-3) var(--s-5);
   font-size: var(--fs-body);
-  border: 1px solid var(--linea);
+  /*  Contorno de `box-shadow` y no de `border`, por lo mismo que en
+   *  `.cta-sec`: con `border-box`, si el contenido ya llena el `min-height`,
+   *  el borde suma sus 2px por fuera y este salia de 73 contra los 71 de los
+   *  de la derecha. */
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--linea);
   border-radius: 9999px;
   background: var(--panel);
   color: var(--tinta);
@@ -2651,20 +2661,29 @@ body.on-result .topbar { display: none; }
               background var(--t-fast) var(--ease);
 }
 @media (min-width: 960px) {
+  /*  Mismo alto y mismo cuerpo que los tres de la derecha, y el ancho de la
+   *  tarjeta: es el unico boton de su columna y el que le importa al
+   *  negocio, asi que no tiene con quien compartir la linea. */
   .accion {
+    width: 100%;
+    min-height: calc(71 * var(--u));
+    justify-content: center;
     gap: var(--s2);
     padding: calc(18 * var(--u)) calc(32 * var(--u));
-    font-size: var(--t-body);
+    font-size: var(--t-lead);
   }
 }
 .accion .ico { width: 1.1em; height: 1.1em; flex: none; }
 .accion-fuerte {
   background: var(--vino);
-  border-color: var(--vino);
+  box-shadow: none;
   color: #fff;
 }
 @media (hover: hover) {
-  .accion:hover { transform: translateY(-2px); box-shadow: var(--lift); }
+  /*  El contorno viaja dentro de la sombra: si el hover solo pusiera
+   *  `var(--lift)` se llevaria por delante el `inset` y el boton perderia el
+   *  borde justo al pasar por encima. */
+  .accion:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--linea), var(--lift); }
   .accion-fuerte:hover { box-shadow: var(--lift-hover); }
 }
 .accion:focus-visible { outline: 2px solid var(--vino); outline-offset: 3px; }
