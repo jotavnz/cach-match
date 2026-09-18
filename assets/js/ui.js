@@ -1155,7 +1155,6 @@ function renderResult(orden, opts = {}) {
          href="${top.url ? esc(top.url)
             : 'https://www.cacheperfume.com/search?q=' + encodeURIComponent(top.brand + ' ' + cleanName(top))}"
          target="_blank" rel="noopener">Consíguelo en Caché${ICO.flecha}</a>
-      <button class="accion" data-act="reset">${ICO.girar}Hacer otro match</button>
       </div>
       </div>
 
@@ -1218,8 +1217,12 @@ function renderResult(orden, opts = {}) {
           </div></section>
         </div>
       </div>
-      <button class="ghost flip-btn" data-act="flip" aria-expanded="false"
+      <!-- Los dos secundarios se apilan aqui, del mismo tamaño que el de
+           compartir. Asi la columna gana alto y "Consiguelo en Cache" se
+           queda solo a la izquierda, a la altura del ultimo. -->
+      <button class="cta-sec flip-btn" data-act="flip" aria-expanded="false"
               aria-controls="flipCard">${ICO.girar}¿Por qué este?</button>
+      <button class="cta-sec" data-act="reset">${ICO.girar}Hacer otro match</button>
       </div>
     </div>
 

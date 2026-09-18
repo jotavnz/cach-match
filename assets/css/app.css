@@ -1200,7 +1200,10 @@ body.on-result .topbar { display: none; }
 /* --- banner y acciones --- */
 
 
-.cta {
+/*  Los tres botones del pie de la columna miden igual: el de compartir manda
+ *  y los dos secundarios lo copian. Solo cambia el relleno —macizo uno,
+ *  contorno los otros dos— porque no compiten por lo mismo. */
+.cta, .cta-sec {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1208,33 +1211,39 @@ body.on-result .topbar { display: none; }
   width: 100%;
   margin-top: var(--s-4);
   padding: 1.125rem 1.5rem;
-  border: 0;
   border-radius: var(--r-pill);
-  background: var(--vino);
-  color: #fff;
   font-family: inherit;
   font-size: 1.0625rem;
   font-weight: 600;
   cursor: pointer;
-  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease),
+              background var(--t-fast) var(--ease);
 }
-.cta:hover { transform: translateY(-1px); opacity: .93; }
-
-.flip-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5rem;
-  margin-top: var(--s-3);
-  padding: .75rem 1.25rem;
-  border: 1px solid var(--linea);
-  border-radius: var(--r-pill);
+.cta {
+  border: 0;
+  background: var(--vino);
+  color: #fff;
+}
+/*  El contorno va de `box-shadow` y no de `border` a proposito: con
+ *  `border-box`, si el contenido ya llena el `min-height`, el borde suma sus
+ *  2px por fuera y el secundario salia de 73 contra los 71 del macizo. La
+ *  sombra interior no ocupa caja, asi que los tres miden exactamente igual. */
+.cta-sec {
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--linea);
   background: transparent;
   color: var(--tinta);
-  font-size: .875rem;
+}
+.cta:hover { transform: translateY(-1px); opacity: .93; }
+.cta-sec:hover { background: rgba(255, 255, 255, .55); }
+
+.flip-btn {
   cursor: pointer;
 }
-.flip-btn .ico { width: 1rem; height: 1rem; transition: transform var(--t-mid) var(--ease); }
+/*  El icono va en `em`: con el cuerpo del lienzo a 29px, 1rem se quedaba en
+ *  un garabato al lado del texto. */
+.cta-sec .ico { width: 1.1em; height: 1.1em; flex: none; }
+.flip-btn .ico { transition: transform var(--t-mid) var(--ease); }
 .flip-btn:hover .ico { transform: rotate(-180deg); }
 .flip.is-peek:not(.is-flipped) .flip-in { transform: rotateY(-11deg); }
 
@@ -1361,8 +1370,8 @@ body.on-result .topbar { display: none; }
 @media (min-width: 960px) and (max-height: 860px) {
   .site-nav { padding: var(--s-3) 0 var(--s-4); }
   .side-title { margin-bottom: var(--s-3); }
-  .cta { margin-top: var(--s-3); padding: .9375rem 1.5rem; }
-  .flip-btn { margin-top: .5rem; padding: .5625rem 1rem; }
+  .cta, .cta-sec { margin-top: var(--s-3); padding: .9375rem 1.5rem; }
+  .cta-sec { margin-top: .5rem; padding: .5625rem 1rem; }
   .advice { margin-top: var(--s-2); }
   .final-foot { margin-top: var(--s-3); }
   .other-shot { width: 3rem; height: 3rem; }
@@ -1373,10 +1382,8 @@ body.on-result .topbar { display: none; }
   .advice { display: none; }   /* lo primero que sobra cuando falta alto */
 }
 
-/* El boton secundario no debe competir con el principal: se queda del ancho
-   de su texto en vez de estirarse por el `align-items: stretch` de la
-   columna. */
-.flip-btn { align-self: flex-start; }
+/*  Los dos secundarios miden lo mismo que el principal: solo cambia el
+    relleno. Del ancho de su texto competian mal con un boton de 685. */
 
 /* Pie de enlaces discretos: lo que el mockup no tiene pero la tienda
    necesita (comprar) y las pruebas de oficina tambien (empezar de nuevo). */
@@ -1697,7 +1704,7 @@ body.on-result .topbar { display: none; }
    /* 100 - 44.35: pegada al borde derecho */
 
   .match-score b { font-size: 1.75rem; }
-  .cta { font-size: 1rem; padding: 1rem; }
+  .cta, .cta-sec { font-size: 1rem; padding: 1rem; }
   .final-extra { gap: var(--s-3); }
 }
 
@@ -1789,17 +1796,17 @@ body.on-result .topbar { display: none; }
 
   /* --- acordes: circulos rojos de 109, separados 241 --- */
 
-  /* --- banner y boton: mismo ancho, mismo color, distinto radio --- */
-  .cta {
+  /* --- los tres botones: mismo ancho y mismo alto --- */
+  .cta, .cta-sec {
     width: 35.68vw;                   /* 685 */
     min-height: 6.57vh;               /* 71 */
-    border: 0;
-  }
-  .cta   { background: var(--vino); }
-  .cta {
-    margin-top: .65vh;                /* 965 - 958 */
     border-radius: 9999px;
+  }
+  .cta {
+    border: 0;
+    background: var(--vino);
     color: #fff;
+    margin-top: .65vh;                /* 965 - 958 */
   }
 }
 
@@ -1917,7 +1924,6 @@ body.on-result .topbar { display: none; }
    *  tarjeta, a 5px. Anclando los dos pies manda la columna mas alta y el
    *  hueco bajo la tarjeta es el que se le pida. */
   .col-right { align-self: stretch; }
-  .col-right .flip-btn { margin-top: auto; }
 
   /* --- tipografia: los seis cuerpos del diseño --- */
   #resultView .eyebrow { font-size: var(--t-eyebrow); }
@@ -1927,7 +1933,7 @@ body.on-result .topbar { display: none; }
   .match-score b       { font-size: var(--t-display); }
   .score-k             { font-size: var(--t-lead); }
   .advice              { font-size: var(--t-body); max-width: calc(554 * var(--u)); }
-  .cta                 { font-size: var(--t-lead); }
+  .cta, .cta-sec                 { font-size: var(--t-lead); }
 
   /* --- espacios: la escala de 4 --- */
   /*  El nombre pasa de 72 a 88 y eso son 32 de alto mas. Se recuperan
@@ -1942,29 +1948,21 @@ body.on-result .topbar { display: none; }
   .match-score  { margin-top: 0; gap: var(--s5); }
   .advice       { margin-top: 0; }
   .acordes      { margin-top: var(--s6); }
-  /*  Los acordes se pegan al borde derecho de la columna, donde acaba el
-   *  boton de compartir. NO se hace con `justify-content: flex-end`: esto es
-   *  un carrusel con scroll horizontal, y con flex-end lo que desborda se va
-   *  por el lado de ARRIBA del scroll y no hay forma de llegar a ello. Con
-   *  ancho de contenido + `margin-left: auto` el bloque se pega a la derecha
-   *  mientras quepa, y en cuanto no quepa el `max-width` lo devuelve a ancho
-   *  completo y el scroll vuelve a funcionar desde el principio. */
-  .notas        { width: max-content; max-width: 100%; margin-left: auto;
-                  gap: calc(56 * var(--u)); }
+  .notas        { margin-left: 0; gap: calc(56 * var(--u)); }
   .nota-k       { margin-top: var(--s1); font-size: var(--t-label); }
   .nota + .nota::before { left: calc(-28 * var(--u)); }
   .rate         { margin-top: var(--s6); }   /* 671 - 643 = 28 -> 32 */
   .stars        { margin-top: calc(4 * var(--u)); gap: var(--s5); }
    /* 789 - 764 = 25 -> 24 */
   .cta          { margin-top: var(--s1); }
-  .flip-btn     { margin-top: var(--s3); }
+  .cta-sec      { margin-top: var(--s3); }
 
   /* --- las piezas con medida propia del export --- */
   .nota-img   { width: calc(109 * var(--u)); height: calc(109 * var(--u)); }
   .nota       { min-width: calc(109 * var(--u)); }
   .rate-k     { font-size: var(--t-lead); }
   .star-btn   { width: calc(54 * var(--u)); height: calc(54 * var(--u)); }
-  .cta { width: calc(685 * var(--u)); min-height: calc(71 * var(--u)); }
+  .cta, .cta-sec { width: calc(685 * var(--u)); min-height: calc(71 * var(--u)); }
   .final-foot,
   .final-extra { margin-left: calc(165 * var(--u)); margin-right: calc(165 * var(--u)); }
 }
@@ -2149,13 +2147,7 @@ body.on-result .topbar { display: none; }
  *  base de `.acordes-k` estan mas abajo en el archivo y, como una media query
  *  no suma especificidad, decide el orden de fuente y se las comia. */
 @media (min-width: 960px) {
-  .acordes-k {
-    font-size: var(--t-eyebrow);
-    margin: 0 0 var(--s3);
-    justify-content: flex-end;      /* con los circulos, a la derecha */
-  }
-  /*  El globo cuelga del borde derecho, que es donde esta ahora el `?`. */
-  .acordes-tip { left: auto; right: 0; }
+  .acordes-k { font-size: var(--t-eyebrow); margin: 0 0 var(--s3); }
 }
 
 .notas {
