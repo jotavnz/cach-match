@@ -1915,7 +1915,21 @@ body.on-result .topbar { display: none; }
     align-self: stretch; justify-self: stretch; width: 100%;
     display: flex; flex-direction: column; min-width: 0;
   }
-  .col-left .post { flex: none; margin-bottom: var(--s5); }
+  /*  La tarjeta absorbe el alto que le sobra a la columna, en vez de dejar
+   *  un hueco entre ella y el boton de comprar.
+   *
+   *  La columna de texto no mide siempre igual: medida sobre ocho
+   *  resultados va de 1055 a 1203. Lo que mas la mueve no es el nombre a dos
+   *  lineas (34px) sino el aviso de lo que el perfume no cumple, que sale en
+   *  la mayoria y ocupa 49 o 73. Con la tarjeta fija, el boton se separaba
+   *  hasta 172px de ella.
+   *
+   *  Crece, pero con tope: la tarjeta es una publicacion y estirarla los 148
+   *  del peor caso la dejaba en 760x1108, una proporcion que ya no parece un
+   *  post. El tope son 1056, un 10% mas de alto, y de ahi para arriba vuelve
+   *  a haber hueco. `flex-shrink: 0` porque encoger no debe pasar nunca: si
+   *  la columna de texto fuera mas corta, manda la tarjeta. */
+  .col-left .post { flex: 1 0 auto; max-height: calc(1056 * var(--u)); margin-bottom: var(--s5); }
   .col-left .final-extra { margin: auto 0 0; }
 
   /*  El pie de la columna de texto se ancla igual, para que las dos columnas
