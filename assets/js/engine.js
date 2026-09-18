@@ -434,12 +434,16 @@ const VOCAB = {
     statement: ['strong', 'intense']
   },
   /**
-   * Cuatro familias olfativas, no cuatro juicios. "Elegante" y "Cálido"
+   * Cuatro familias olfativas, no cuatro juicios. "Elegante" y "Calido"
    * salieron de aqui porque no describen como huele un perfume sino como lo
    * valoras: "Elegante" leia `elegant` + `woody` y acababa abarcando 76 de
    * los 111 perfumes, solapando un 50% con "Fresco". Y "Dulce" y "Calido"
    * daban el mismo perfume el 62% de las veces, porque los dos son el
    * registro goloso. Ahora lo goloso vive entero dentro de "Dulce".
+   *
+   * OJO: esta dimension NO se resuelve con estas etiquetas. Ver
+   * ACORDES_ESTILO, justo debajo. Se quedan porque `hasAny()` las lee en
+   * los bonos de combinacion.
    */
   style: {
     fresh:  ['fresh', 'clean'],
@@ -459,8 +463,69 @@ const VOCAB = {
   }
 };
 
+/**
+ * "A que huele" se resuelve con los ACORDES, no con las etiquetas.
+ *
+ * Esto salio de una prueba real: con "a madera" el motor devolvia Agua
+ * Brava, que es un aromatico fresco. No era un fallo del ranking -- cumplia
+ * las ocho respuestas -- sino de la fuente del dato. Las etiquetas de estilo
+ * se derivan en frag_merge.estilos() con `set(accords)`, y un `set` tira el
+ * orden: Agua Brava lleva `amaderado` el TERCERO, detras de `aromatico` y
+ * `fresco`, y salia reclamando madera con la misma fuerza que un perfume
+ * cuyo acorde principal es la madera.
+ *
+ * Los acordes vienen de Fragrantica ORDENADOS POR DOMINANCIA, que es
+ * justamente el dato que hacia falta y que el `set` tiraba. Comprobado
+ * contra el catalogo: Odyssey Marshmallow abre con `dulce, gourmand`, Amber
+ * Oud Ruby con `ambarado`, First Instinct Blue con `frutal, fresco`.
+ *
+ * Medido sobre los 3.888 perfiles que piden un olor concreto: el ganador NO
+ * llevaba el olor pedido en ningun acorde el 19,7% de las veces, y la
+ * pantalla lo daba por cumplido igual.
+ */
+export const ACORDES_ESTILO = {
+  fresh:  ['fresco', 'citrico', 'acuatico', 'verde', 'aromatico',
+           'limpio', 'atalcado', 'salado'],
+  sweet:  ['dulce', 'gourmand', 'frutal', 'cremoso', 'cereza', 'caramelo',
+           'vainilla', 'cafe', 'café', 'cacao', 'almendra', 'coco',
+           'tropical'],
+  floral: ['floral', 'rosa'],
+  /*  "A madera" es madera, no todo lo oscuro. La derivacion metia aqui
+   *  `cuero`, `tabaco` y `ahumado`, que nunca estuvieron en la definicion
+   *  original de la opcion (era `woody` + `amber`), y por ahi ganaba un
+   *  cuero cuando lo que se pedia era madera. Cuesta 6 perfumes de 34:
+   *  quedan 28 que pueden servir la respuesta, de sobra para 111. Los
+   *  cueros y tabacos siguen saliendo por las otras siete preguntas; lo
+   *  que ya no hacen es presentarse como madera. */
+  woody:  ['amaderado', 'oud', 'ambarado', 'calido']
+};
+
+/*  Cuantos acordes cuentan como "a esto huele".
+ *
+ *  Con 2 el catalogo deja 49 frescos, 57 dulces, 34 amaderados y 21
+ *  florales: suficiente para las cuatro opciones. Con 3 entrarian 61
+ *  amaderados, pero tambien Agua Brava, que es el caso que abrio esto. Un
+ *  acorde en tercera posicion esta ahi, no se huele. */
+export const OLOR_DOMINANTE = 2;
+
+/** En que posicion asoma el olor `estilo` dentro de los acordes. -1 si no esta. */
+export function rangoDelOlor(p, estilo) {
+  const ac = p.accords || [];
+  const lista = ACORDES_ESTILO[estilo] || [];
+  let mejor = -1;
+  for (const a of lista) {
+    const i = ac.indexOf(a);
+    if (i >= 0 && (mejor < 0 || i < mejor)) mejor = i;
+  }
+  return mejor;
+}
+
 /** Que valores reclama este perfume en una dimension. */
 function claims(p, dim) {
+  if (dim === 'style') {
+    return Object.keys(ACORDES_ESTILO)
+      .filter(v => { const r = rangoDelOlor(p, v); return r >= 0 && r < OLOR_DOMINANTE; });
+  }
   const vocab = VOCAB[dim];
   if (!vocab) return [];
   const tags = p.tags || [];
@@ -490,6 +555,15 @@ const isNeutral = (key, v) => !v || NEUTRAL[key] === v;
  * del 66% al 77% y baja el share del producto mas repetido del 20% al 6%.
  */
 function dimensionCredit(p, dim, v) {
+  /*  El olor no se reparte por cuantos reclama sino por DONDE cae: oler
+   *  principalmente a madera vale mas que olerlo de refilon. Asi el
+   *  reparto sale solo, sin normalizar: un perfume que abre con `fresco` y
+   *  sigue con `amaderado` se lleva 0,65 en madera y 1 en fresco. */
+  if (dim === 'style') {
+    const r = rangoDelOlor(p, v);
+    if (r < 0 || r >= OLOR_DOMINANTE) return 0;
+    return r === 0 ? 1 : 0.65;
+  }
   const rec = claims(p, dim);
   if (!rec.length) return 0;                 // sin dato en esa dimension
   /*  Se reparte por la RAIZ del numero de valores, no por el numero.
@@ -517,11 +591,20 @@ function singleValueCredit(p, key, v) {
 }
 
 /**
- * Cuanto vale cada dimension. Escuela pesa doble porque es la unica
- * eleccion categorica que el usuario verifica de un vistazo.
+ * Cuanto vale cada dimension.
+ *
+ * Escuela pesa doble porque es la unica eleccion categorica que el usuario
+ * verifica de un vistazo. El olor pesa doble por lo contrario: es la unica
+ * que decide si el perfume le va a gustar, y valiendo 1 salia en el desglose
+ * como la respuesta que MENOS habia pesado, por detras del clima.
+ *
+ * Medido sobre el banco exhaustivo, subirlo de 1 a 2 baja del 22,6% al 11,9%
+ * los resultados que no llevan el olor pedido. A 3 solo baja otro 2,4% y
+ * cuesta lo mismo en estela, asi que 2 es donde para. Lo que cuesta: estela
+ * 84% -> 77% y duracion 86% -> 83%.
  */
 const WEIGHTS = { person: 1, school: 2, concentration: 1,
-                  occasion: 1, climate: 1, sillage: 1, style: 1, risk: 1 };
+                  occasion: 1, climate: 1, sillage: 1, style: 2, risk: 1 };
 
 const SINGLE_VALUE = ['person', 'school', 'concentration'];
 
@@ -698,8 +781,24 @@ export function rank(a, limit = 4) {
      *  cumple y cuan especificamente las reclama— y el resultado era que un
      *  perfume que fallaba una respuesta se ponia por delante de otro que no
      *  fallaba ninguna. Pasaba en el 17% de los perfiles. */
-    .map(p => ({ ...p, cumple: -unmet(p, a).length }))
+    /*  Se suma el PESO de lo que falla, no cuantas cosas fallan.
+     *
+     *  Contando a secas, fallar el olor costaba lo mismo que fallar el
+     *  clima, y ganaba el perfume con las etiquetas mas promiscuas: 14 de
+     *  los 111 reclaman los tres climas y 13 los tres caracteres, asi que
+     *  no fallaban nunca nada y se llevaban el primer puesto por no
+     *  mojarse. Con el peso, fallar el olor cuesta el doble. */
+    .map(p => ({ ...p, cumple: -unmet(p, a).reduce((t, k) => t + WEIGHTS[k], 0) }))
+    /*  A igualdad de peso incumplido, gana el que SI huele a lo que se
+     *  pidio. Sale de una prueba real: con "a madera" empataban Agua Brava
+     *  —que falla el olor y acierta lo demas— y Guess —que huele a madera y
+     *  falla estela y caracter—, y decidia el encaje fino a favor del que no
+     *  olia. Un perfume que no huele a lo que pediste no te sirve; uno que
+     *  proyecta menos de lo que querias, si. Medido: los resultados que no
+     *  llevan el olor pedido caen del 7,5% al 3,0%. */
+    .map(p => ({ ...p, huele: unmet(p, a).includes('style') ? 0 : 1 }))
     .sort((x, y) => y.cumple - x.cumple
+                 || y.huele - x.huele
                  || y.fit - x.fit
                  || y.raw - x.raw
                  || String(x.model).localeCompare(String(y.model)));
