@@ -2040,6 +2040,34 @@ body.on-result .topbar { display: none; }
   .col-right { padding-top: calc(10 * var(--u)); }
   .post { width: 100%; max-width: none; }
 
+  /*  La tarjeta mide 960 y la columna de texto 1032, asi que la izquierda
+   *  terminaba 92px antes y los dos botones quedaban sueltos debajo de todo,
+   *  con un hueco muerto encima. Ahora la columna se estira hasta el alto de
+   *  la fila y los botones se anclan a su pie con `margin-top: auto`: caen
+   *  solos a la altura del pie de la columna de texto, sin numeros magicos,
+   *  y siguen ahi aunque el consejo cambie de largo.
+   *
+   *  Los margenes laterales se anulan porque ya los pone la rejilla. Los dos
+   *  botones miden 655 de los 760 de la columna, asi que no envuelven. */
+  /*  `justify-self: stretch` + `width: 100%` por lo mismo que en .col-right:
+   *  la rejilla lleva `justify-items: start`, que dimensiona la celda por su
+   *  CONTENIDO en vez de por su pista, y sin esto la columna salia de 675 en
+   *  vez de 760 y la tarjeta encogia con ella. */
+  .col-left {
+    align-self: stretch; justify-self: stretch; width: 100%;
+    display: flex; flex-direction: column; min-width: 0;
+  }
+  .col-left .post { flex: none; margin-bottom: var(--s5); }
+  .col-left .final-extra { margin: auto 0 0; }
+
+  /*  El pie de la columna de texto se ancla igual, para que las dos columnas
+   *  terminen en la misma linea. Sin esto la fila la marcaba la derecha (1032)
+   *  y en la izquierda solo sobraban 72px: los botones salian pegados a la
+   *  tarjeta, a 5px. Anclando los dos pies manda la columna mas alta y el
+   *  hueco bajo la tarjeta es el que se le pida. */
+  .col-right { align-self: stretch; }
+  .col-right .flip-btn { margin-top: auto; }
+
   /* --- tipografia: los seis cuerpos del diseño --- */
   #resultView .eyebrow { font-size: var(--t-eyebrow); }
   .match-brand         { font-size: var(--t-eyebrow); }
@@ -2661,22 +2689,33 @@ body.on-result .topbar { display: none; }
  */
 .final-extra { display: flex; flex-wrap: wrap; align-items: center; }
 
+/*  Los tamaños base NO pueden salir del lienzo. `--u` vale
+ *  min(0.0520833vw, ...), o sea 0,20px en un movil de 390: los dos botones
+ *  salian de 15px de alto y 5px de letra, ilegibles, justo el de comprar.
+ *  Las unidades del lienzo entran abajo, en su media query. */
 .accion {
   display: inline-flex;
   align-items: center;
-  gap: var(--s2);
-  padding: calc(18 * var(--u)) calc(32 * var(--u));
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-5);
+  font-size: var(--fs-body);
   border: 1px solid var(--linea);
   border-radius: 9999px;
   background: var(--panel);
   color: var(--tinta);
   font-family: 'Inter', var(--font);
-  font-size: var(--t-body);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
   transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease),
               background var(--t-fast) var(--ease);
+}
+@media (min-width: 960px) {
+  .accion {
+    gap: var(--s2);
+    padding: calc(18 * var(--u)) calc(32 * var(--u));
+    font-size: var(--t-body);
+  }
 }
 .accion .ico { width: 1.1em; height: 1.1em; flex: none; }
 .accion-fuerte {

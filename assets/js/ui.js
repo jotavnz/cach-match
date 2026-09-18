@@ -1103,6 +1103,7 @@ function renderResult(orden, opts = {}) {
 
   el.resultBody.innerHTML = `
     <div class="final rise" style="--i:1">
+      <div class="col-left">
       <article class="post">
         <div class="post-head">
           <span class="post-ava" aria-hidden="true">C</span>
@@ -1155,6 +1156,19 @@ function renderResult(orden, opts = {}) {
           ${ICO.corazonMini}
         </div>`).join('')}
       </article>
+
+      <!-- Los dos botones viven en la columna de la tarjeta y anclados a su
+           pie, no sueltos debajo de todo. Asi quedan en la misma linea que el
+           pie de la columna de texto y se come el hueco muerto que dejaba la
+           tarjeta, que es mas baja que el texto. -->
+      <div class="final-extra rise" style="--i:2">
+      <a class="accion accion-fuerte" data-act="shop" data-sku="${esc(top.sku)}"
+         href="${top.url ? esc(top.url)
+            : 'https://www.cacheperfume.com/search?q=' + encodeURIComponent(top.brand + ' ' + cleanName(top))}"
+         target="_blank" rel="noopener">Consíguelo en Caché${ICO.flecha}</a>
+      <button class="accion" data-act="reset">${ICO.girar}Hacer otro match</button>
+      </div>
+      </div>
 
       <div class="col-right">
       <div class="flip" id="flipCard">
@@ -1222,14 +1236,6 @@ function renderResult(orden, opts = {}) {
       </div>
     </div>
 
-
-    <div class="final-extra rise" style="--i:2">
-      <a class="accion accion-fuerte" data-act="shop" data-sku="${esc(top.sku)}"
-         href="${top.url ? esc(top.url)
-            : 'https://www.cacheperfume.com/search?q=' + encodeURIComponent(top.brand + ' ' + cleanName(top))}"
-         target="_blank" rel="noopener">Consíguelo en Caché${ICO.flecha}</a>
-      <button class="accion" data-act="reset">${ICO.girar}Hacer otro match</button>
-    </div>
 
     ${otras.length ? `
     <section class="otras rise" style="--i:3" aria-labelledby="otrasK">
