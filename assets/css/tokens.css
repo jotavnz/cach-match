@@ -3,58 +3,84 @@
  *
  * app.css consume SOLO variables de este archivo, nunca valores literales.
  * Cambiar la direccion de arte = cambiar este archivo.
+ *
+ * La escala sale del lienzo de Figma (1920x950). Alli hay seis cuerpos de
+ * letra (18, 22, 24, 29, 48, 72) y los espacios son multiplos de 4. Antes el
+ * test y el resultado tenian escalas distintas —y hasta tipografias
+ * distintas, Plus Jakarta en el test y Raleway mas Inter en el resultado—,
+ * asi que se veian como dos productos pegados. Ahora los dos usan esta.
+ *
+ * En pantallas pequeñas la escala baja, porque 72px de titular en un
+ * telefono no es un diseño espacioso: es un titular cortado.
  */
 
 :root {
+  /*  La paleta de verdad: crema y vino. El rojo bombero (#c92d2d) y el gris
+   *  neutro que traia el export de Figma eran de prueba. */
+
   /* --- tinta ------------------------------------------------------------ */
-  --ink:        #17181a;
-  --ink-soft:   #5c5f5c;
-  --ink-faint:  #8f928c;
+  --ink:        #1c1a18;   /* negro calido, no neutro */
+  --ink-soft:   #6f6a63;
+  --ink-faint:  #9a958c;
+
+  /*  El acento de la marca: el nombre del perfume, el boton, las estrellas
+   *  y el corazon. Negro, no vino. Es el mismo negro calido de la tinta, a
+   *  proposito: asi la pantalla tiene un color y no dos que compiten. */
+  --accent:      #1c1a18;
 
   /* --- superficies ------------------------------------------------------ */
-  --surface:      #fffef9;   /* pildoras */
-  --surface-warm: #f7f5ec;
-  --hairline:     rgba(23, 24, 26, .10);
-  --hairline-mid: rgba(23, 24, 26, .18);
+  --surface:      #fffdf9;   /* pildoras y tarjeta */
+  --surface-warm: #f5f1ea;   /* banner y hueco de la foto */
+  --surface-sunk: #e9e2d5;   /* circulos de acorde: piden mas contraste que
+                                en el mockup, porque ahi llevan imagen */
+  --hairline:     rgba(28, 26, 24, .12);
+  --hairline-mid: rgba(28, 26, 24, .20);
 
   /* --- fondo ------------------------------------------------------------ */
-  --bg-base:  #e5e2d5;
-
-  /* Las dos manchas del degradado. Mismo tono en dos posiciones: da
-     profundidad sin meter un color que no este en la paleta. */
-  --bloom-a:  #c6c2af;
-  --bloom-b:  #c6c2af;
+  /* Color plano por debajo de la textura: es lo que se ve mientras carga. */
+  --bg-base:  #f2ede4;
+  --bg-img:   url('../fondo.jpg');
 
   /* --- tipografia ------------------------------------------------------- */
-  --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  --fs-eyebrow: .875rem;
-  --fs-body:    1rem;
-  --fs-pill:    1.0625rem;
-  --fs-title:   1.9375rem;
-  --fs-display: 2.375rem;
+  /* Los seis cuerpos, en su version de telefono. */
+  --fs-eyebrow: .8125rem;   /* 13 */
+  --fs-body:    1rem;       /* 16 */
+  --fs-pill:    1.0625rem;  /* 17 */
+  --fs-lead:    1.125rem;   /* 18 */
+  --fs-title:   1.75rem;    /* 28 */
+  --fs-display: 2.25rem;    /* 36 */
+  --fs-micro:   .8125rem;   /* 13, fijo: chips y notas al pie */
 
-  --lh-tight:   1.08;
+  --lh-tight:   .99;        /* el titular del export */
+  --lh-title:   1.2;        /* el resto de titulos del export */
   --lh-body:    1.45;
-  --tr-tight:   -.025em;
+  --tr-tight:   -.02em;     /* el del export, para los 48 */
+  --tr-wide:     .4em;      /* el del export, para los antetitulos */
 
   /* --- espacio ---------------------------------------------------------- */
+  /*  Multiplos de 4, los mismos que usa el resultado: 8 12 16 20 24 32 40. */
   --gutter:  1.5rem;
-  --s-1:  .375rem;
-  --s-2:  .75rem;
-  --s-3:  1rem;
-  --s-4:  1.5rem;
-  --s-5:  2rem;
-  --s-6:  3rem;
-  --s-7:  4.5rem;
+  --s-1:  .5rem;    /*  8 */
+  --s-2:  .75rem;   /* 12 */
+  --s-3:  1rem;     /* 16 */
+  --s-4:  1.25rem;  /* 20 */
+  --s-5:  1.5rem;   /* 24 */
+  --s-6:  2rem;     /* 32 */
+  --s-7:  2.5rem;   /* 40 */
 
   /* --- forma ------------------------------------------------------------ */
+  /*  Tres radios y no mas: pildora, tarjeta (16 en el export) y chip (8). */
   --r-pill:  999px;
-  --r-card:  1.75rem;
-  --r-chip:  .625rem;
+  --r-card:  1rem;
+  --r-chip:  .5rem;
 
-  --lift:       0 1px 2px rgba(23,24,26,.04), 0 6px 16px rgba(23,24,26,.05);
-  --lift-hover: 0 2px 4px rgba(23,24,26,.06), 0 12px 28px rgba(23,24,26,.09);
+  /* Sombra de la tarjeta del perfume: muy abierta y muy suave, para que se
+     despegue del fondo sin que se vea el borde de la sombra. */
+  --lift-card:  0 2px 6px rgba(28,26,24,.03), 0 16px 44px rgba(28,26,24,.10);
+  --lift:       0 1px 2px rgba(28,26,24,.04), 0 6px 16px rgba(28,26,24,.05);
+  --lift-hover: 0 2px 4px rgba(28,26,24,.06), 0 12px 28px rgba(28,26,24,.09);
 
   /* --- motion ----------------------------------------------------------- */
   --ease:      cubic-bezier(.22, .61, .36, 1);
@@ -69,22 +95,27 @@
   --stagger:   52ms;
 }
 
-/* Escala tipografica mayor en pantallas grandes: el brief pide una
-   experiencia espaciosa, no un mobile estirado. */
+/* Tableta: la escala sube pero todavia no llega a la del lienzo. */
 @media (min-width: 768px) {
   :root {
     --gutter:     4rem;
-    --fs-eyebrow: .9375rem;
-    --fs-pill:    1.125rem;
-    --fs-title:   3.25rem;
-    --fs-display: 4.5rem;
+    --fs-eyebrow: 1.125rem;   /* 18 */
+    --fs-body:    1.25rem;    /* 20 */
+    --fs-pill:    1.25rem;    /* 20 */
+    --fs-lead:    1.5rem;     /* 24 */
+    --fs-title:   2.25rem;    /* 36 */
+    --fs-display: 3rem;       /* 48 */
   }
 }
 
+/* Escritorio: exactamente los cuerpos del export. El test y el resultado
+   miden igual, que es lo que hacia falta para que parezcan lo mismo. */
 @media (min-width: 1200px) {
   :root {
-    --gutter:   6rem;
-    --fs-title: 3.75rem;
-    --fs-display: 5.5rem;
+    --gutter:     6rem;
+    --fs-body:    1.5rem;     /* 24 */
+    --fs-lead:    1.8125rem;  /* 29 */
+    --fs-title:   3rem;       /* 48 */
+    --fs-display: 4.5rem;     /* 72 */
   }
 }
