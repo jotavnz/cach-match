@@ -89,7 +89,20 @@ create policy cm_votes_update on public.cm_votes
   for update to anon, authenticated using (true) with check (true);
 
 revoke all on public.cm_votes from anon, authenticated;
-grant insert, update on public.cm_votes to anon, authenticated;
+
+-- El SELECT de aqui NO abre la tabla. Parece que si, asi que conviene leerlo
+-- dos veces:
+--
+-- PostgREST implementa el upsert como INSERT ... ON CONFLICT DO UPDATE, y
+-- Postgres exige privilegio de SELECT para esa forma aunque no se devuelva
+-- ninguna fila. Sin el, el voto responde 401 "permission denied" y no se
+-- guarda nada.
+--
+-- El privilegio de tabla y la RLS son dos capas distintas: el GRANT deja pasar
+-- la sentencia, y la RLS decide que filas se ven. Como cm_votes tiene RLS
+-- activa y NO hay ninguna politica de SELECT, un `select * from cm_votes` con
+-- la llave anon sigue devolviendo cero filas. Se puede comprobar.
+grant select, insert, update on public.cm_votes to anon, authenticated;
 
 
 -- ############################################################################
@@ -216,7 +229,74 @@ join public.cm_sessions s on s.id = v.session_id
 where v.stars <= 3
 order by v.created_at desc;
 
--- 3.7 · Embudo: cuantos llegan al resultado y cuantos llegan a votar.
+-- 3.7 · Una fila por pasada, terminada o no.
+--
+--       Es la vista que contesta "quien dejo el test a medias y donde". El
+--       paso alcanzado sale de los eventos question_view, que se escriben al
+--       mostrar cada pregunta: si alguien cierra la pestaña en la cuarta, su
+--       ultimo question_view es el 4 y no hay match. Eso es un abandono en el
+--       paso 4, y sin los eventos no habria forma de saberlo.
+create or replace view public.cm_admin_sesiones as
+with avance as (
+  select session_id,
+         max(step) filter (where event_type = 'question_view') as paso_max,
+         count(*)  filter (where event_type = 'answer')        as respuestas
+  from public.cm_events
+  group by session_id
+),
+ultima as (
+  select distinct on (session_id) session_id, question_key
+  from public.cm_events
+  where event_type = 'question_view'
+  order by session_id, step desc nulls last, seq desc
+),
+resultado as (
+  select session_id, max(top_name) as perfume, count(*) as intentos
+  from public.cm_matches
+  where trigger = 'initial'
+  group by session_id
+),
+voto as (
+  select session_id, max(stars) as stars
+  from public.cm_votes
+  group by session_id
+)
+select
+  s.id,
+  s.created_at,
+  s.tester                          as persona,
+  s.device_type                     as dispositivo,
+  coalesce(a.paso_max, 0)           as paso_alcanzado,
+  u.question_key                    as ultima_pregunta,
+  coalesce(a.respuestas, 0)         as respuestas,
+  (r.session_id is not null)        as completo,
+  (v.session_id is not null)        as voto,
+  v.stars                           as estrellas,
+  r.perfume,
+  case
+    when r.session_id is not null      then 'completo'
+    when coalesce(a.paso_max, 0) > 0   then 'abandono'
+    else 'sin empezar'
+  end                               as estado
+from public.cm_sessions s
+left join avance    a on a.session_id = s.id
+left join ultima    u on u.session_id = s.id
+left join resultado r on r.session_id = s.id
+left join voto      v on v.session_id = s.id
+order by s.created_at desc;
+
+-- 3.8 · Donde se cae la gente, contado sobre las pasadas que no terminaron.
+create or replace view public.cm_admin_abandono as
+select
+  paso_alcanzado          as paso,
+  ultima_pregunta         as pregunta,
+  count(*)                as abandonos
+from public.cm_admin_sesiones
+where estado = 'abandono'
+group by 1, 2
+order by abandonos desc;
+
+-- 3.9 · Embudo: cuantos llegan al resultado y cuantos llegan a votar.
 create or replace view public.cm_admin_embudo as
 select
   count(distinct s.id) filter (where s.tester is not null)           as pusieron_nombre,
@@ -245,13 +325,15 @@ left join public.cm_votes   v on v.session_id = s.id;
 revoke all on
   public.cm_admin_resumen, public.cm_admin_personas, public.cm_admin_matches,
   public.cm_admin_perfumes, public.cm_admin_respuestas,
-  public.cm_admin_flojos, public.cm_admin_embudo
+  public.cm_admin_flojos, public.cm_admin_embudo,
+  public.cm_admin_sesiones, public.cm_admin_abandono
   from anon, authenticated;
 
 grant select on
   public.cm_admin_resumen, public.cm_admin_personas, public.cm_admin_matches,
   public.cm_admin_perfumes, public.cm_admin_respuestas,
-  public.cm_admin_flojos, public.cm_admin_embudo
+  public.cm_admin_flojos, public.cm_admin_embudo,
+  public.cm_admin_sesiones, public.cm_admin_abandono
   to authenticated;
 
 notify pgrst, 'reload schema';

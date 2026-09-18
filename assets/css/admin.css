@@ -215,6 +215,77 @@ h2 { font-size: 1.0625rem; font-weight: 600; margin: 0; letter-spacing: -.01em; 
 .dim-lbl { display: flex; justify-content: space-between; gap: .5rem; }
 .dim-pct { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 
+/* ----------------------------------------------- barra de herramientas --- */
+
+.tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+
+.buscador {
+  display: flex; align-items: center; gap: .4rem;
+  border: 1px solid var(--hairline-mid); border-radius: var(--r-pill);
+  background: var(--bg-base); padding: .3rem .7rem;
+  flex: 1 1 13rem; min-width: 0;   /* min-width:0 o el flex no deja encoger */
+}
+.buscador .lupa { color: var(--ink-faint); font-size: 1rem; line-height: 1; }
+.buscador input {
+  font: inherit; font-size: .875rem; border: 0; background: none;
+  color: var(--ink); width: 100%; min-width: 0; padding: .1rem 0;
+}
+.buscador input:focus { outline: none; }
+.buscador:focus-within { border-color: var(--ink); }
+/* La cruz nativa de search en Chrome hereda mal el color sobre crema. */
+.buscador input::-webkit-search-cancel-button { filter: grayscale(1) opacity(.5); }
+
+.filtro { display: flex; align-items: center; gap: .35rem; font-size: var(--fs-micro); }
+.filtro > span { color: var(--ink-faint); text-transform: uppercase; letter-spacing: var(--tr-key); }
+.filtro select {
+  font: inherit; font-size: .8125rem; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-pill); padding: .3rem 1.5rem .3rem .7rem;
+  cursor: pointer; appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%),
+                    linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+  background-position: right .75rem center, right .55rem center;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+}
+.tools-n {
+  margin-left: auto; color: var(--ink-faint); font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* Cabeceras ordenables */
+.tbl th.orden { cursor: pointer; user-select: none; }
+.tbl th.orden:hover { color: var(--ink); }
+.tbl th.is-orden { color: var(--ink); }
+
+/* Paginacion */
+.pager {
+  display: flex; align-items: center; justify-content: center;
+  gap: var(--s-3); margin-top: var(--s-3);
+}
+.pager-n { font-size: var(--fs-micro); color: var(--ink-soft);
+           font-variant-numeric: tabular-nums; }
+
+/* Etiquetas de estado */
+.tag {
+  display: inline-block; padding: .12rem .5rem; border-radius: var(--r-pill);
+  font-size: var(--fs-micro); font-weight: 600; white-space: nowrap;
+  border: 1px solid var(--hairline-mid);
+}
+.tag-completo     { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.tag-abandono     { background: #f7e9e6; color: #8a3b30; border-color: #e3c7c1; }
+.tag-sin-empezar  { background: var(--surface-warm); color: var(--ink-faint); }
+
 .mas { margin-top: var(--s-3); }
 .foot { color: var(--ink-faint); font-size: var(--fs-micro); text-align: center;
         margin: var(--s-6) 0 var(--s-4); }
+
+/* Aviso de vista que falta en la base. */
+.falta {
+  background: #f7e9e6; border: 1px solid #e3c7c1; color: #8a3b30;
+  border-radius: var(--r-chip); padding: .6rem .8rem;
+  font-size: .8125rem; margin: 0 0 var(--s-3);
+}

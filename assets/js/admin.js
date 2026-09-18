@@ -8,8 +8,8 @@
  * herramientas de desarrollo, y con esa llave se leerian los datos igual.
  *
  * Asi que la contraseña no abre una pantalla: abre una SESION de Supabase.
- * El rol `anon` no tiene permiso de lectura sobre nada; el rol
- * `authenticated` puede leer las siete vistas cm_admin_ y nada mas. Sin la
+ * El rol `anon` no tiene permiso de lectura sobre las vistas; el rol
+ * `authenticated` puede leer las nueve vistas cm_admin_ y nada mas. Sin la
  * contraseña correcta no hay token, y sin token la base no devuelve una fila
  * aunque se pidan a mano.
  *
@@ -17,25 +17,19 @@
  * no aqui. Aqui no hay ninguna contraseña escrita.
  */
 
+import { crearTabla, esc } from './tabla.js';
+
 const SUPABASE_URL = 'https://jxdisdkaduzpzqtcpgiv.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4ZGlzZGthZHV6cHpxdGNwZ2l2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkwNTI5MjEsImV4cCI6MjEwNDYyODkyMX0.h4nOl71PZfHawMwdl7Q16WerIMvxzodTjvCc9mCgSeM';
 const ADMIN_EMAIL = 'admin@cacheperfume.com';
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g,
-  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let token = null;
 let datos = {};
-let filtroPersona = null;
-let limite = 40;
+let tablas = {};
 
 /* --------------------------------------------------------------- entrada */
-
-function guardarToken(t) {
-  token = t;
-  try { sessionStorage.setItem('cm_admin_token', t); } catch { /* privado */ }
-}
 
 async function entrar(password) {
   const r = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
@@ -45,7 +39,8 @@ async function entrar(password) {
   });
   const d = await r.json();
   if (!r.ok || !d.access_token) throw new Error(d.msg || d.error_description || 'No entró');
-  guardarToken(d.access_token);
+  token = d.access_token;
+  try { sessionStorage.setItem('cm_admin_token', token); } catch { /* privado */ }
 }
 
 function salir() {
@@ -58,28 +53,76 @@ function salir() {
 
 /* ----------------------------------------------------------------- datos */
 
-async function leer(vista, query = '') {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${vista}?${query}`, {
-    headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token }
-  });
-  if (r.status === 401 || r.status === 403) { salir(); throw new Error('sesión caducada'); }
-  if (!r.ok) throw new Error(vista + ': ' + r.status + ' ' + await r.text());
-  return r.json();
+/**
+ * Lee una vista entera, en tandas.
+ *
+ * PostgREST corta en 1.000 filas por peticion y no avisa: pedir `limit=2000`
+ * devuelve 1.000 y parece el total. Con 1.104 matches el panel mostraba los
+ * primeros 1.000 y el contador decia "1000", que es peor que un error porque
+ * se lee como un dato. Se pagina con la cabecera Range hasta que una tanda
+ * venga incompleta.
+ */
+const TANDA = 1000;
+
+async function leer(vista, query = '', tope = 20000) {
+  let filas = [];
+  for (let desde = 0; desde < tope; desde += TANDA) {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${vista}?${query}`, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: 'Bearer ' + token,
+        Range: `${desde}-${desde + TANDA - 1}`
+      }
+    });
+    if (r.status === 401 || r.status === 403) { salir(); throw new Error('sesión caducada'); }
+    if (!r.ok) throw new Error(vista + ': ' + r.status + ' ' + await r.text());
+    const lote = await r.json();
+    filas = filas.concat(lote);
+    if (lote.length < TANDA) break;
+  }
+  return filas;
+}
+
+/**
+ * Igual que leer(), pero una vista que todavia no existe no tumba el panel
+ * entero: esa seccion se marca como no disponible y las demas se pintan.
+ *
+ * Devolver [] en silencio seria peor que el error: la seccion de abandonos
+ * diria "nadie dejo el test a medias" cuando lo que pasa es que falta correr
+ * el SQL, y eso es una respuesta equivocada disfrazada de dato.
+ */
+const faltan = new Set();
+
+async function leerOpcional(vista, query = '') {
+  try {
+    const filas = await leer(vista, query);
+    faltan.delete(vista);
+    return filas;
+  } catch (e) {
+    if (/PGRST20[45]|does not exist|schema cache/i.test(e.message)) {
+      faltan.add(vista);
+      return [];
+    }
+    throw e;
+  }
 }
 
 async function cargar() {
-  const [resumen, embudo, personas, perfumes, respuestas, flojos, matches] = await Promise.all([
+  const [resumen, embudo, personas, perfumes, respuestas, flojos, matches,
+         sesiones, abandono] = await Promise.all([
     leer('cm_admin_resumen'),
     leer('cm_admin_embudo'),
-    leer('cm_admin_personas', 'limit=200'),
-    leer('cm_admin_perfumes', 'limit=200'),
+    leer('cm_admin_personas'),
+    leer('cm_admin_perfumes'),
     leer('cm_admin_respuestas'),
-    leer('cm_admin_flojos', 'limit=100'),
-    leer('cm_admin_matches', 'limit=500')
+    leer('cm_admin_flojos'),
+    leer('cm_admin_matches'),
+    leerOpcional('cm_admin_sesiones'),
+    leerOpcional('cm_admin_abandono')
   ]);
   datos = {
     resumen: resumen[0] || {}, embudo: embudo[0] || {},
-    personas, perfumes, respuestas, flojos, matches
+    personas, perfumes, respuestas, flojos, matches, sesiones, abandono
   };
   pintar();
 }
@@ -88,6 +131,9 @@ async function cargar() {
 
 const n0 = v => (v === null || v === undefined) ? '—' : Number(v).toLocaleString('es-VE');
 const n1 = v => (v === null || v === undefined) ? '—' : Number(v).toFixed(1).replace('.', ',');
+
+const fecha = v => v ? new Date(v).toLocaleString('es-VE',
+  { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 
 function estrellas(n) {
   if (n === null || n === undefined) return '<span class="muted">sin voto</span>';
@@ -108,48 +154,246 @@ function medidor(pct, votos) {
     <span class="meter-n">${p}%</span></span>`;
 }
 
-function tabla(nodo, cols, filas, opts = {}) {
-  if (!filas.length) {
-    nodo.innerHTML = `<tbody><tr><td class="vacio">${esc(opts.vacio || 'Todavía no hay datos.')}</td></tr></tbody>`;
-    return;
-  }
-  nodo.innerHTML =
-    `<thead><tr>${cols.map(c => `<th${c.num ? ' class="num"' : ''}>${esc(c.k)}</th>`).join('')}</tr></thead>`
-    + `<tbody>${filas.map((f, i) => {
-        const sel = opts.sel && opts.sel(f) ? ' is-sel' : '';
-        const cl = opts.onClick ? ` class="clickable${sel}" data-i="${i}"` : (sel ? ` class="${sel.trim()}"` : '');
-        return `<tr${cl}>${cols.map(c =>
-          `<td class="${c.num ? 'num ' : ''}${c.cls || ''}">${c.v(f)}</td>`).join('')}</tr>`;
-      }).join('')}</tbody>`;
-  if (opts.onClick) {
-    nodo.querySelectorAll('tbody tr.clickable').forEach(tr => {
-      tr.onclick = () => opts.onClick(filas[Number(tr.dataset.i)]);
-    });
-  }
+function chips(respuestas) {
+  if (!respuestas || typeof respuestas !== 'object') return '';
+  return Object.values(respuestas)
+    .map(v => `<span class="chip">${esc(Array.isArray(v) ? v.join(', ') : v)}</span>`)
+    .join('');
 }
+
+const DIM_ES = {
+  person: 'Para quién', occasion: 'Momento', climate: 'Clima', style: 'Familia',
+  sillage: 'Presencia', school: 'Escuela', risk: 'La elección', concentration: 'Duración'
+};
+const dimEs = k => DIM_ES[k] || k || '—';
+
+const ESTADOS = {
+  completo: 'Terminó',
+  abandono: 'Lo dejó a medias',
+  'sin empezar': 'No empezó'
+};
+
+/* ----------------------------------------------------------- las tablas */
+
+const TOTAL_PASOS = 8;
+
+function montarTablas() {
+  tablas.sesiones = crearTabla($('sesionesWrap'), {
+    buscarTxt: 'Buscar por nombre o perfume…',
+    orden: { col: 'Cuándo', dir: 'desc' },
+    porPagina: 25,
+    vacio: 'Todavía no ha pasado nadie.',
+    buscarEn: f => [f.persona, f.perfume, f.estado, dimEs(f.ultima_pregunta)].join(' '),
+    filtros: [
+      { id: 'estado', label: '¿Terminó?',
+        opciones: [
+          { v: 'completo', txt: 'Terminó' },
+          { v: 'abandono', txt: 'Lo dejó a medias' },
+          { v: 'sin empezar', txt: 'No empezó' }
+        ],
+        test: (f, v) => f.estado === v },
+      { id: 'voto', label: 'Votó',
+        opciones: [{ v: 'si', txt: 'Sí' }, { v: 'no', txt: 'No' }],
+        test: (f, v) => (v === 'si') === !!f.voto },
+      { id: 'paso', label: 'Se quedó en',
+        opciones: Object.keys(DIM_ES).map((k, i) => ({ v: String(i + 1), txt: `${i + 1}. ${DIM_ES[k]}` })),
+        test: (f, v) => String(f.paso_alcanzado) === v }
+    ],
+    cols: [
+      { k: 'Cuándo', cls: 'muted', sort: f => new Date(f.created_at).getTime(), v: f => fecha(f.created_at) },
+      { k: 'Persona', cls: 'strong', sort: f => f.persona,
+        v: f => f.persona ? esc(f.persona) : '<span class="muted">sin nombre</span>' },
+      { k: 'Estado', sort: f => f.estado, v: f =>
+        `<span class="tag tag-${f.estado.replace(' ', '-')}">${esc(ESTADOS[f.estado] || f.estado)}</span>` },
+      { k: 'Llegó hasta', sort: f => f.paso_alcanzado, v: f =>
+        f.estado === 'completo'
+          ? '<span class="muted">el final</span>'
+          : f.paso_alcanzado
+            ? `<b>${f.paso_alcanzado}</b> <span class="muted">de ${TOTAL_PASOS} · ${esc(dimEs(f.ultima_pregunta))}</span>`
+            : '<span class="muted">la portada</span>' },
+      { k: 'Respuestas', num: true, sort: f => f.respuestas, v: f => n0(f.respuestas) },
+      { k: 'Perfume', sort: f => f.perfume, v: f => esc(f.perfume || '') },
+      { k: 'Estrellas', sort: f => f.estrellas, v: f => estrellas(f.estrellas) }
+    ]
+  });
+
+  tablas.personas = crearTabla($('personasWrap'), {
+    buscarTxt: 'Buscar persona…',
+    orden: { col: 'Última vez', dir: 'desc' },
+    porPagina: 15,
+    vacio: 'Nadie ha puesto su nombre todavía.',
+    buscarEn: f => f.persona,
+    filtros: [
+      { id: 'voto', label: 'Con votos',
+        opciones: [{ v: 'si', txt: 'Sí' }, { v: 'no', txt: 'No' }],
+        test: (f, v) => (v === 'si') === (f.votos > 0) }
+    ],
+    sel: f => f.persona === filtroPersona,
+    onClick: f => {
+      filtroPersona = filtroPersona === f.persona ? null : f.persona;
+      tablas.personas.repintar();
+      tablas.matches.buscar(filtroPersona || '');
+      $('matchesWrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    cols: [
+      { k: 'Persona', cls: 'strong', sort: f => f.persona, v: f => esc(f.persona) },
+      { k: 'Tests', num: true, sort: f => f.tests, v: f => n0(f.tests) },
+      { k: 'Votos', num: true, sort: f => f.votos, v: f => n0(f.votos) },
+      { k: 'Estrellas', sort: f => f.estrellas_promedio, v: f => estrellas(f.estrellas_promedio) },
+      { k: 'Satisfacción', sort: f => f.satisfaccion_pct, v: f => medidor(f.satisfaccion_pct, f.votos) },
+      { k: 'Última vez', cls: 'muted', sort: f => new Date(f.ultima_vez).getTime(),
+        v: f => fecha(f.ultima_vez) }
+    ]
+  });
+
+  tablas.perfumes = crearTabla($('perfumesWrap'), {
+    buscarTxt: 'Buscar perfume o marca…',
+    orden: { col: 'Veces', dir: 'desc' },
+    porPagina: 15,
+    vacio: 'Todavía no se ha recomendado nada.',
+    buscarEn: f => [f.perfume, f.marca, f.sku].join(' '),
+    filtros: [
+      { id: 'votos', label: 'Votado',
+        opciones: [{ v: 'si', txt: 'Sí' }, { v: 'no', txt: 'Todavía no' }],
+        test: (f, v) => (v === 'si') === (f.votos > 0) },
+      { id: 'sat', label: 'Satisfacción',
+        opciones: [
+          { v: 'alta', txt: '80% o más' },
+          { v: 'media', txt: 'entre 50 y 80%' },
+          { v: 'baja', txt: 'menos del 50%' }
+        ],
+        test: (f, v) => {
+          if (!f.votos) return false;
+          const p = Number(f.satisfaccion_pct);
+          return v === 'alta' ? p >= 80 : v === 'media' ? (p >= 50 && p < 80) : p < 50;
+        } }
+    ],
+    cols: [
+      { k: 'Perfume', cls: 'strong', sort: f => f.perfume, v: f => esc(f.perfume) },
+      { k: 'Marca', cls: 'muted', sort: f => f.marca, v: f => esc(f.marca || '') },
+      { k: 'Veces', num: true, sort: f => f.veces_recomendado, v: f => n0(f.veces_recomendado) },
+      { k: 'Afinidad', num: true, cls: 'muted', sort: f => f.afinidad_media,
+        v: f => f.afinidad_media ? n0(f.afinidad_media) + '%' : '—' },
+      { k: 'Votos', num: true, sort: f => f.votos, v: f => n0(f.votos) },
+      { k: 'Estrellas', sort: f => f.estrellas_promedio, v: f => estrellas(f.estrellas_promedio) },
+      { k: 'Satisfacción', sort: f => f.satisfaccion_pct, v: f => medidor(f.satisfaccion_pct, f.votos) }
+    ]
+  });
+
+  tablas.respuestas = crearTabla($('respuestasWrap'), {
+    buscarTxt: 'Buscar opción…',
+    orden: { col: 'Veces', dir: 'desc' },
+    porPagina: 20,
+    vacio: 'Todavía no hay respuestas.',
+    buscarEn: f => [dimEs(f.dimension), f.opcion].join(' '),
+    filtros: [
+      { id: 'dim', label: 'Pregunta',
+        opciones: Object.entries(DIM_ES).map(([v, txt]) => ({ v, txt })),
+        test: (f, v) => f.dimension === v }
+    ],
+    cols: [
+      { k: 'Pregunta', cls: 'muted', sort: f => dimEs(f.dimension), v: f => esc(dimEs(f.dimension)) },
+      { k: 'Opción', cls: 'strong', sort: f => f.opcion, v: f => esc(f.opcion) },
+      { k: 'Veces', num: true, sort: f => f.veces, v: f => n0(f.veces) },
+      { k: 'Reparto', sort: f => f.pct, v: f => `<span class="meter">
+          <span class="meter-track"><span class="meter-fill" style="width:${f.pct}%"></span></span>
+          <span class="meter-n">${n0(f.pct)}%</span></span>` }
+    ]
+  });
+
+  tablas.flojos = crearTabla($('flojosWrap'), {
+    buscarTxt: 'Buscar perfume o persona…',
+    orden: { col: 'Cuándo', dir: 'desc' },
+    porPagina: 20,
+    vacio: 'Ningún match por debajo de 4 estrellas. Bien.',
+    buscarEn: f => [f.persona, f.perfume, f.marca].join(' '),
+    filtros: [
+      { id: 'estrellas', label: 'Estrellas',
+        opciones: [1, 2, 3].map(n => ({ v: String(n), txt: `${n} ★` })),
+        test: (f, v) => String(f.estrellas) === v }
+    ],
+    cols: [
+      { k: 'Cuándo', cls: 'muted', sort: f => new Date(f.created_at).getTime(), v: f => fecha(f.created_at) },
+      { k: 'Estrellas', sort: f => f.estrellas, v: f => estrellas(f.estrellas) },
+      { k: 'Perfume', cls: 'strong', sort: f => f.perfume, v: f => esc(f.perfume || '') },
+      { k: 'Marca', cls: 'muted', sort: f => f.marca, v: f => esc(f.marca || '') },
+      { k: 'Afinidad', num: true, cls: 'muted', sort: f => f.afinidad,
+        v: f => f.afinidad ? f.afinidad + '%' : '—' },
+      { k: 'Persona', sort: f => f.persona, v: f => esc(f.persona || '') },
+      { k: 'Pidió', v: f => chips(f.respuestas) }
+    ]
+  });
+
+  tablas.matches = crearTabla($('matchesWrap'), {
+    buscarTxt: 'Buscar persona, perfume o marca…',
+    orden: { col: 'Cuándo', dir: 'desc' },
+    porPagina: 25,
+    vacio: 'Todavía no hay matches.',
+    buscarEn: f => [f.persona, f.perfume, f.marca, f.motivo].join(' '),
+    filtros: [
+      { id: 'motivo', label: 'Motivo',
+        opciones: [
+          { v: 'initial', txt: 'Terminó el test' },
+          { v: 'promote', txt: 'Subió otra opción' },
+          { v: 'edit', txt: 'Cambió una respuesta' },
+          { v: 'shared_link', txt: 'Enlace compartido' }
+        ],
+        test: (f, v) => f.motivo === v },
+      { id: 'voto', label: 'Votado',
+        opciones: [{ v: 'si', txt: 'Sí' }, { v: 'no', txt: 'No' }],
+        test: (f, v) => (v === 'si') === (f.estrellas !== null && f.estrellas !== undefined) }
+    ],
+    cols: [
+      { k: 'Cuándo', cls: 'muted', sort: f => new Date(f.created_at).getTime(), v: f => fecha(f.created_at) },
+      { k: 'Persona', cls: 'strong', sort: f => f.persona, v: f => esc(f.persona || '') },
+      { k: 'Perfume', cls: 'strong', sort: f => f.perfume, v: f => esc(f.perfume || '') },
+      { k: 'Marca', cls: 'muted', sort: f => f.marca, v: f => esc(f.marca || '') },
+      { k: 'Afinidad', num: true, sort: f => f.afinidad, v: f => f.afinidad ? f.afinidad + '%' : '—' },
+      { k: 'Estrellas', sort: f => f.estrellas, v: f => estrellas(f.estrellas) },
+      { k: 'Motivo', cls: 'muted', sort: f => f.motivo, v: f => esc(f.motivo || '') },
+      { k: 'Seg.', num: true, cls: 'muted', sort: f => f.segundos, v: f => f.segundos ?? '—' },
+      { k: 'Contestó', v: f => chips(f.respuestas) }
+    ]
+  });
+}
+
+let filtroPersona = null;
 
 /* ----------------------------------------------------------------- pintar */
 
 function pintar() {
   pintarKpis();
   pintarEmbudo();
-  pintarPersonas();
-  pintarPerfumes();
-  pintarRespuestas();
-  pintarFlojos();
-  pintarMatches();
+  pintarAbandono();
+  tablas.sesiones.datos(datos.sesiones);
+  tablas.personas.datos(datos.personas);
+  tablas.perfumes.datos(datos.perfumes);
+  tablas.respuestas.datos(datos.respuestas);
+  tablas.flojos.datos(datos.flojos);
+  tablas.matches.datos(datos.matches);
+
   const t = datos.resumen.ultima_actividad;
-  $('stamp').textContent = t
-    ? 'última actividad ' + new Date(t).toLocaleString('es-VE',
-        { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
-    : 'sin actividad';
+  $('stamp').textContent = t ? 'última actividad ' + fecha(t) : 'sin actividad';
+
+  // Si falta alguna vista, se dice dónde y qué hacer.
+  document.querySelectorAll('.falta').forEach(n => n.remove());
+  if (faltan.size) {
+    const aviso = `<p class="falta">Falta esta vista en la base
+      (${[...faltan].join(', ')}). Hay que correr
+      <b>supabase/03_votos_y_admin.sql</b> en el SQL Editor.</p>`;
+    $('sesionesWrap').insertAdjacentHTML('beforebegin', aviso);
+    if (faltan.has('cm_admin_abandono')) $('abandono').insertAdjacentHTML('beforebegin', aviso);
+  }
 }
 
 function pintarKpis() {
   const r = datos.resumen;
+  const terminados = (datos.sesiones || []).filter(s => s.estado === 'completo').length;
+  const dejados = (datos.sesiones || []).filter(s => s.estado === 'abandono').length;
   const k = [
     ['Personas', n0(r.nombres_distintos)],
-    ['Tests completados', n0(r.tests_completados)],
+    ['Tests terminados', n0(terminados)],
+    ['Lo dejaron a medias', n0(dejados)],
     ['Votos', n0(r.votos)],
     ['Estrellas', r.estrellas_promedio ? n1(r.estrellas_promedio) + ' <small>de 5</small>' : '—'],
     ['Satisfacción', r.satisfaccion_pct !== null && r.satisfaccion_pct !== undefined
@@ -160,129 +404,35 @@ function pintarKpis() {
     `<div class="kpi"><span class="kpi-k">${esc(kk)}</span><span class="kpi-v">${vv}</span></div>`).join('');
 }
 
-function pintarEmbudo() {
-  const e = datos.embudo;
-  const pasos = [
-    ['Pusieron su nombre', e.pusieron_nombre || 0],
-    ['Vieron su resultado', e.vieron_resultado || 0],
-    ['Votaron el match', e.votaron || 0]
-  ];
-  const tope = Math.max(...pasos.map(p => p[1]), 1);
-  $('funnel').innerHTML = pasos.map(([k, v]) => `
+function barras(nodo, filas, vacio) {
+  if (!filas.length) { nodo.innerHTML = `<p class="vacio">${esc(vacio)}</p>`; return; }
+  const tope = Math.max(...filas.map(f => f[1]), 1);
+  nodo.innerHTML = filas.map(([k, v]) => `
     <div class="fun-row">
       <span class="fun-k">${esc(k)}</span>
       <span class="fun-bar"><span class="fun-fill" style="width:${(v / tope * 100).toFixed(1)}%"></span></span>
       <span class="fun-n">${n0(v)}</span>
-    </div>`).join('')
-    + (e.pct_que_vota !== null && e.pct_que_vota !== undefined
-      ? `<p class="block-help" style="margin:.5rem 0 0">Vota el <b>${n0(e.pct_que_vota)}%</b>
-         de quien llega al resultado.</p>` : '');
-}
-
-function pintarPersonas() {
-  tabla($('personas'), [
-    { k: 'Persona', cls: 'strong', v: f => esc(f.persona) },
-    { k: 'Tests', num: true, v: f => n0(f.tests) },
-    { k: 'Votos', num: true, v: f => n0(f.votos) },
-    { k: 'Estrellas', v: f => estrellas(f.estrellas_promedio) },
-    { k: 'Satisfacción', v: f => medidor(f.satisfaccion_pct, f.votos) },
-    { k: 'Última vez', cls: 'muted', v: f => new Date(f.ultima_vez)
-        .toLocaleString('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) }
-  ], datos.personas, {
-    vacio: 'Nadie ha puesto su nombre todavía.',
-    sel: f => f.persona === filtroPersona,
-    onClick: f => {
-      filtroPersona = filtroPersona === f.persona ? null : f.persona;
-      limite = 40;
-      pintarPersonas();
-      pintarMatches();
-      $('matches').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  });
-}
-
-function pintarPerfumes() {
-  tabla($('perfumes'), [
-    { k: 'Perfume', cls: 'strong', v: f => esc(f.perfume) },
-    { k: 'Marca', cls: 'muted', v: f => esc(f.marca || '') },
-    { k: 'Veces', num: true, v: f => n0(f.veces_recomendado) },
-    { k: 'Afinidad', num: true, cls: 'muted', v: f => f.afinidad_media ? n0(f.afinidad_media) + '%' : '—' },
-    { k: 'Votos', num: true, v: f => n0(f.votos) },
-    { k: 'Estrellas', v: f => estrellas(f.estrellas_promedio) },
-    { k: 'Satisfacción', v: f => medidor(f.satisfaccion_pct, f.votos) }
-  ], datos.perfumes, { vacio: 'Todavía no se ha recomendado nada.' });
-}
-
-const DIM_ES = {
-  person: 'Para quién', occasion: 'Momento', climate: 'Clima', style: 'Familia',
-  sillage: 'Presencia', school: 'Escuela', risk: 'La elección', concentration: 'Duración'
-};
-
-function pintarRespuestas() {
-  const porDim = {};
-  for (const r of datos.respuestas) (porDim[r.dimension] ||= []).push(r);
-  const claves = Object.keys(DIM_ES).filter(k => porDim[k]);
-  if (!claves.length) {
-    $('respuestas').innerHTML = '<p class="vacio">Todavía no hay respuestas.</p>';
-    return;
-  }
-  $('respuestas').innerHTML = claves.map(k => `
-    <div>
-      <p class="dim-k">${esc(DIM_ES[k] || k)}</p>
-      ${porDim[k].map(o => `
-        <div>
-          <div class="dim-lbl">
-            <span>${esc(o.opcion)}</span>
-            <span class="dim-pct">${n0(o.pct)}% · ${n0(o.veces)}</span>
-          </div>
-          <div class="dim-bar"><span class="dim-fill" style="width:${o.pct}%"></span></div>
-        </div>`).join('')}
     </div>`).join('');
 }
 
-function pintarFlojos() {
-  tabla($('flojos'), [
-    { k: 'Estrellas', v: f => estrellas(f.estrellas) },
-    { k: 'Perfume', cls: 'strong', v: f => esc(f.perfume || '') },
-    { k: 'Marca', cls: 'muted', v: f => esc(f.marca || '') },
-    { k: 'Afinidad', num: true, cls: 'muted', v: f => f.afinidad ? f.afinidad + '%' : '—' },
-    { k: 'Persona', v: f => esc(f.persona || '') },
-    { k: 'Pidió', v: f => chips(f.respuestas) }
-  ], datos.flojos, { vacio: 'Ningún match por debajo de 4 estrellas. Bien.' });
+function pintarEmbudo() {
+  const e = datos.embudo;
+  barras($('funnel'), [
+    ['Pusieron su nombre', e.pusieron_nombre || 0],
+    ['Vieron su resultado', e.vieron_resultado || 0],
+    ['Votaron el match', e.votaron || 0]
+  ], 'Todavía no hay actividad.');
+  if (e.pct_que_vota !== null && e.pct_que_vota !== undefined) {
+    $('funnel').insertAdjacentHTML('beforeend',
+      `<p class="block-help" style="margin:.5rem 0 0">Vota el <b>${n0(e.pct_que_vota)}%</b>
+       de quien llega al resultado.</p>`);
+  }
 }
 
-function chips(respuestas) {
-  if (!respuestas || typeof respuestas !== 'object') return '';
-  return Object.entries(respuestas)
-    .map(([, v]) => `<span class="chip">${esc(Array.isArray(v) ? v.join(', ') : v)}</span>`)
-    .join('');
-}
-
-function pintarMatches() {
-  let filas = datos.matches;
-  if (filtroPersona) filas = filas.filter(f => f.persona === filtroPersona);
-  const total = filas.length;
-  const vista = filas.slice(0, limite);
-
-  $('clearFilter').hidden = !filtroPersona;
-  $('clearFilter').textContent = filtroPersona ? `Sólo ${filtroPersona} — quitar filtro` : '';
-
-  tabla($('matches'), [
-    { k: 'Cuándo', cls: 'muted', v: f => new Date(f.created_at)
-        .toLocaleString('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) },
-    { k: 'Persona', cls: 'strong', v: f => esc(f.persona || '') },
-    { k: 'Perfume', cls: 'strong', v: f => esc(f.perfume || '') },
-    { k: 'Marca', cls: 'muted', v: f => esc(f.marca || '') },
-    { k: 'Afinidad', num: true, v: f => f.afinidad ? f.afinidad + '%' : '—' },
-    { k: 'Estrellas', v: f => estrellas(f.estrellas) },
-    { k: 'Motivo', cls: 'muted', v: f => esc(f.motivo || '') },
-    { k: 'Seg.', num: true, cls: 'muted', v: f => f.segundos ?? '—' },
-    { k: 'Contestó', v: f => chips(f.respuestas) }
-  ], vista, { vacio: filtroPersona ? 'Esa persona no tiene matches.' : 'Todavía no hay matches.' });
-
-  const mas = total > limite;
-  $('masBtn').hidden = !mas;
-  $('masBtn').textContent = `Ver más (${n0(total - limite)} restantes)`;
+function pintarAbandono() {
+  barras($('abandono'),
+    (datos.abandono || []).map(a => [`${a.paso || 0}. ${dimEs(a.pregunta)}`, a.abandonos]),
+    'Nadie ha dejado el test a medias.');
 }
 
 /* ---------------------------------------------------------------- eventos */
@@ -306,7 +456,7 @@ $('gateForm').addEventListener('submit', async e => {
     err.textContent = /credential/i.test(ex.message)
       ? 'Contraseña incorrecta.'
       : /PGRST|does not exist|schema cache/i.test(ex.message)
-        ? 'Entraste bien, pero faltan las vistas: hay que correr supabase/03_votos_y_admin.sql.'
+        ? 'Entraste bien, pero faltan vistas: hay que correr supabase/03_votos_y_admin.sql.'
         : 'No se pudo entrar: ' + ex.message;
     err.hidden = false;
   } finally {
@@ -326,14 +476,7 @@ $('reloadBtn').addEventListener('click', async () => {
 
 $('outBtn').addEventListener('click', salir);
 
-$('clearFilter').addEventListener('click', () => {
-  filtroPersona = null;
-  limite = 40;
-  pintarPersonas();
-  pintarMatches();
-});
-
-$('masBtn').addEventListener('click', () => { limite += 60; pintarMatches(); });
+montarTablas();
 
 /* Si ya hay token de esta pestaña, se entra directo. Vive en sessionStorage y
    no en localStorage: cerrar la pestaña cierra la sesion, que es lo que se

@@ -43,55 +43,59 @@
     </div>
   </header>
 
-  <!-- Los numeros de cabecera -->
   <section class="kpis" id="kpis"></section>
 
-  <!-- Embudo -->
-  <section class="block" id="embudoBlock">
+  <section class="block">
     <h2>De la portada al voto</h2>
     <div class="funnel" id="funnel"></div>
   </section>
 
+  <!-- Terminados y abandonados -->
+  <section class="block">
+    <h2>Quién terminó y quién no</h2>
+    <p class="block-help">Cada pasada por el test. Un abandono es alguien que
+      llegó a una pregunta y nunca vio su resultado; la columna dice en cuál se
+      quedó.</p>
+    <div id="sesionesWrap"></div>
+  </section>
+
+  <section class="block">
+    <h2>Dónde se cae la gente</h2>
+    <p class="block-help">Los abandonos, agrupados por la pregunta en la que se fueron.</p>
+    <div class="funnel" id="abandono"></div>
+  </section>
+
   <div class="cols">
-    <!-- Personas -->
     <section class="block">
       <h2>Quién ha probado</h2>
-      <p class="block-help">Toca una persona para ver sólo sus matches.</p>
-      <div class="scroll-x"><table class="tbl" id="personas"></table></div>
+      <p class="block-help">Toca una persona para filtrar sus matches más abajo.</p>
+      <div id="personasWrap"></div>
     </section>
 
-    <!-- Perfumes -->
     <section class="block">
       <h2>Qué recomienda el motor</h2>
       <p class="block-help">Un perfume muy recomendado y poco votado todavía no
         se puede juzgar: por eso las dos cifras van separadas.</p>
-      <div class="scroll-x"><table class="tbl" id="perfumes"></table></div>
+      <div id="perfumesWrap"></div>
     </section>
   </div>
 
-  <!-- Respuestas -->
   <section class="block">
     <h2>Qué contesta la gente</h2>
     <p class="block-help">La media de selección en cada pregunta.</p>
-    <div class="dims" id="respuestas"></div>
+    <div id="respuestasWrap"></div>
   </section>
 
-  <!-- Votos flojos -->
-  <section class="block" id="flojosBlock">
+  <section class="block">
     <h2>Dónde falla</h2>
     <p class="block-help">Los matches de 3 estrellas o menos, con las respuestas
       que los produjeron. Es lo que hay que afinar.</p>
-    <div class="scroll-x"><table class="tbl" id="flojos"></table></div>
+    <div id="flojosWrap"></div>
   </section>
 
-  <!-- Detalle -->
   <section class="block">
-    <div class="block-head">
-      <h2>Cada match, uno por uno</h2>
-      <button class="chip-clear" id="clearFilter" hidden type="button">Quitar filtro</button>
-    </div>
-    <div class="scroll-x"><table class="tbl" id="matches"></table></div>
-    <button class="btn ghost mas" id="masBtn" type="button" hidden>Ver más</button>
+    <h2>Cada match, uno por uno</h2>
+    <div id="matchesWrap"></div>
   </section>
 
   <p class="foot">Los datos se leen con una sesión de Supabase autenticada.
