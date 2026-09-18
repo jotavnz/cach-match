@@ -88,21 +88,29 @@ SHOP_IMAGES = os.path.join(ROOT, "data", "shopify-images.tsv")
 MANUAL_IMAGES = os.path.join(ROOT, "data", "manual-images.tsv")
 
 
-def read_manual_images(path):
-    """Fotos descargadas a mano para los que no estan en la tienda.
+#: Formatos que se aceptan en assets/img/, por orden de preferencia.
+EXT_IMAGEN = (".png", ".webp", ".jpg", ".jpeg")
 
-    Viven en assets/img/<part>.jpg; las trae scripts/fetch-manual-images.py.
+
+def read_manual_images(path=None):
+    """Fotos propias, servidas desde assets/img/.
+
+    Manda el ARCHIVO, no una lista. Todo lo que este en assets/img/ con el
+    nombre de un `part` cuenta, sin tener que apuntarlo en ningun sitio: si
+    alguien se tomo el trabajo de componer una imagen y la dejo ahi, es
+    porque quiere esa y no la del catalogo automatico.
+
+    El argumento se mantiene por compatibilidad con quien ya llamaba a esto
+    con la ruta de la TSV, que ahora solo sirve para saber QUE descargar.
     """
+    carpeta = os.path.join(ROOT, "assets", "img")
     fotos = {}
-    if not os.path.exists(path):
+    if not os.path.isdir(carpeta):
         return fotos
-    for line in open(path, encoding="utf-8"):
-        if line.startswith("#") or line.startswith("part\t") or not line.strip():
-            continue
-        part = line.split("\t")[0].strip()
-        archivo = os.path.join(ROOT, "assets", "img", f"{part}.jpg")
-        if os.path.exists(archivo):
-            fotos[part] = f"assets/img/{part}.jpg"
+    for nombre in sorted(os.listdir(carpeta)):
+        part, ext = os.path.splitext(nombre)
+        if ext.lower() in EXT_IMAGEN and part not in fotos:
+            fotos[part] = f"assets/img/{nombre}"
     return fotos
 
 
@@ -292,7 +300,10 @@ def main():
             "notes":     p.get("notes") or [],
             "accords":   p.get("accords") or [],
             "tags":      tags,
-            "image":     fotos.get(part) or fotos_manual.get(part) or p.get("exactImage") or "",
+            # La propia va PRIMERO. Antes ganaba la de Shopify y una imagen
+            # compuesta a mano se ignoraba en silencio si el producto ya
+            # estaba publicado, que es justo cuando mas sentido tiene.
+            "image":     fotos_manual.get(part) or fotos.get(part) or p.get("exactImage") or "",
             "url":       urls.get(part, ""),
             "sheet":     bool(p.get("hasTechSheet")),
             "retouched": bool(p.get("hasEditedImages")),
