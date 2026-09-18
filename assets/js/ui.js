@@ -8,6 +8,7 @@ import * as engine from './engine.js';
 import { cleanName, money, initials, sigPair } from './format.js';
 import { buildShareCard } from './share-card.js';
 import { trackEvent, trackMatch, trackNewSession, trackSetTester } from './track.js';
+import { colorDeNota, imagenDeNota, etiquetaDeNota } from './notas.js';
 
 /* ------------------------------------------------------------- paleta ---- */
 
@@ -495,7 +496,14 @@ function reset() {
   quizT0 = null;
   intento = 0;
   state.answers = {};
+  state.shown = [];
+  state.editing = false;
   state.step = 0;
+  // Los chips del perfil se pintan aparte del resto de la pantalla, asi que
+  // vaciar `answers` no los borraba: el siguiente que entraba se encontraba
+  // las respuestas del anterior colgando abajo.
+  renderProfile();
+  el.resultBody.innerHTML = '';
   renderHero();
 }
 
@@ -514,20 +522,20 @@ const APERTURAS = {
     'Con lo que nos contaste, para nosotros no hay duda: es este.',
     'Si tuviéramos que apostar por uno para ti, sería este.',
     'Este cumple casi punto por punto lo que nos pediste.',
-    'Lo tuyo estaba claro, y este lo clava.'
+    'Lo que buscabas estaba claro, y este encaja.'
   ],
   medio: [
     'Este es el que mejor te encaja ahora mismo.',
     'De lo que tenemos en tienda, este es el que más va contigo.',
     'Te vemos con este, aunque no cumpla todo al pie de la letra.',
     'Este es el que te daríamos si vinieras a preguntarnos.',
-    'Va bastante contigo. No es perfecto, pero se le acerca.'
+    'Va bastante contigo. No es perfecto, pero se acerca.'
   ],
   bajo: [
-    'No es un calce redondo, pero es lo más cerca que tenemos de lo que nos pediste.',
+    'No encaja del todo, pero es lo más cercano que tenemos a lo que nos pediste.',
     'Pediste algo bastante concreto y no lo tenemos exacto. Esto es lo más parecido.',
     'Este se acerca, aunque no en todo. Abajo te decimos en qué se queda corto.',
-    'Con lo que buscas, andamos algo justos. De lo que hay, este es el que más se aproxima.'
+    'Con lo que buscas vamos algo justos. De lo que hay, este es el que más se aproxima.'
   ]
 };
 
@@ -536,6 +544,45 @@ function hash(t) {
   let h = 2166136261;
   for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
   return Math.abs(h);
+}
+
+/**
+ * Lo que el perfume NO cumple, dicho con la palabra que la persona eligio.
+ *
+ * Va en la cara de delante, debajo del consejo. Antes existia solo en el
+ * reverso, detras del boton "¿Por que este?", asi que nadie lo veia: en las
+ * pruebas alguien pidio fresco y limpio para el dia a dia, recibio un perfume
+ * a pastel de cereza con un 84% y no habia nada en pantalla que se lo dijera.
+ *
+ * Se nombra la OPCION ("floral", "calor"), no la dimension ("familia",
+ * "clima"): quien contesto se acuerda de lo que toco, no de como lo llamamos
+ * nosotros por dentro.
+ */
+function loQueNoCumple(top) {
+  const fallos = engine.unmet(top, state.answers);
+  if (!fallos.length) return '';
+
+  // Se prefiere la version CORTA de la respuesta: la etiqueta de la opcion
+  // puede ser una frase entera ("Que te pregunten qué traes") y encadenar
+  // tres de esas no hay quien lo lea.
+  const dichos = fallos.map(k => {
+    const v = state.answers[k];
+    if (LABELS[v]) return LABELS[v];
+    const q = QUESTIONS.find(x => x.key === k);
+    const o = q && q.options.find(x => x.value === v);
+    return (o ? o.label : k).toLowerCase();
+  });
+
+  const lista = dichos.length === 1 ? dichos[0]
+    : dichos.slice(0, -1).join(', ') + ' y ' + dichos[dichos.length - 1];
+
+  const cola = dichos.length === 1
+    ? 'Este no lo cumple, pero acierta en todo lo demás.'
+    : dichos.length === 2
+      ? 'Este no cumple ninguna de las dos, pero acierta en el resto.'
+      : 'Este no cumple esas, pero es lo más cercano que tenemos.';
+
+  return `<p class="ojo">Pediste <b>${esc(lista)}</b>. ${cola}</p>`;
 }
 
 function advice(top) {
@@ -599,8 +646,8 @@ function faltantes() {
         </a>
       </li>`).join('')}</ul>
     <p class="gap-foot">Estos tres también irían contigo, pero ahora mismo no los tenemos aquí.
-      Tócalos si quieres leer más sobre cada uno, y si alguno te llama, dínoslo y vemos
-      cómo conseguírtelo.</p>
+      Ábrelos si quieres leer más sobre cada uno, y si alguno te interesa,
+      dínoslo y vemos cómo conseguírtelo.</p>
   </section>`;
 }
 
@@ -761,11 +808,10 @@ function breakdownBody(top) {
   return `<div class="bd-body">
       <p class="bd-intro">Esto es lo que pesó cada cosa que nos dijiste.</p>
       <ul class="bd-list">${cuerpo}</ul>
-      ${sinCumplir.length ? `<p class="bd-note"><b>Ojo:</b> en ${
-        sinCumplir.map(f => (DIMENSION_LABELS[f.key] || f.key).toLowerCase()).join(' y ')
-      } no da del todo en el clavo. Nos convenció por todo lo demás. Si eso es
-        importante para ti, cámbialo aquí arriba y buscamos otra vez.</p>` : ''}
-      ${neutras.length ? `<p class="bd-note">Aquí no te pusimos límites: ${neutras.join(', ').toLowerCase()}.</p>` : ''}
+      ${sinCumplir.length ? `<p class="bd-note">Si eso que no cumple te importa,
+        cambia esa respuesta abajo, en «lo que nos dijiste», y buscamos otra vez.</p>` : ''}
+      ${neutras.length ? `<p class="bd-note">No marcaste preferencia en: ${
+        neutras.join(' y ').toLowerCase()}. Ahí miramos de todo.</p>` : ''}
   </div>`;
 }
 
@@ -818,15 +864,28 @@ function ajustarTitular() {
   const base = parseFloat(getComputedStyle(name).fontSize);
   if (!base) return;
 
+  // Solo encoge, nunca agranda: el mockup fija el cuerpo del nombre y
+  // dejarlo crecer hasta el 140% era lo que lo hacia verse enorme.
   const min = base * 0.55;
-  const max = base * 1.4;
+  const max = base;
 
+  //  La unica condicion es que el nombre no pase de dos lineas.
+  //
+  //  Antes habia una segunda, `face.scrollHeight <= face.clientHeight`, de
+  //  cuando la cara de la tarjeta tenia altura fija y el texto podia
+  //  desbordarla. Ya no la tiene: crece con su contenido. Lo que quedaba era
+  //  una comparacion de un elemento consigo mismo que fallaba por un
+  //  redondeo de 6px, y entonces NADA cabia y el nombre se plantaba en el
+  //  55% de su cuerpo. Se veia como si el diseño pidiera un nombre pequeño.
   const cabe = px => {
     name.style.fontSize = px + 'px';
     const lh = parseFloat(getComputedStyle(name).lineHeight) || px * 0.9;
-    const lineas = Math.round(name.scrollHeight / lh);
-    return lineas <= 2 && face.scrollHeight <= face.clientHeight + 1;
+    return Math.round(name.scrollHeight / lh) <= 2;
   };
+
+  // Si el cuerpo del diseño ya cabe, no hay nada que buscar. Ademas evita
+  // que la busqueda binaria se quede a un pelo del maximo sin llegar nunca.
+  if (cabe(max)) { name.style.fontSize = ''; return; }
 
   let lo = min, hi = max, mejor = min;
   for (let i = 0; i < 14; i++) {
@@ -841,6 +900,139 @@ function ajustarTitular() {
   // sirve solo para el de una sola palabra, que no hay forma de partir.
   const lhFinal = parseFloat(getComputedStyle(name).lineHeight) || mejor * 0.9;
   name.style.minHeight = (lhFinal * 2) + 'px';
+}
+
+/**
+ * Iconos de linea de la pantalla final.
+ *
+ * Se dibujan a mano como el resto del proyecto (ver icon()): son cinco
+ * trazos, y meter una libreria de iconos por esto pesaria mas que el CSS
+ * entero de la pantalla.
+ */
+const SVG = (d, extra = '') =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
+
+const ICO = {
+  corazon: SVG('<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1l8.8 8.8 8.8-8.8a5 5 0 0 0 0-7.1z"/>'),
+  corazonMini: SVG('<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1l8.8 8.8 8.8-8.8a5 5 0 0 0 0-7.1z"/>', 'class="bubble-heart"'),
+  comentario: SVG('<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.9 8.9 0 0 1-3.9-.9L3 20.5l1.6-4.8A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/>'),
+  enviar: SVG('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>'),
+  guardar: SVG('<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>'),
+  girar: SVG('<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>', 'class="ico"'),
+  flecha: SVG('<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>', 'class="ico"'),
+  abajo: SVG('<path d="M12 5v14"/><path d="m6 13 6 6 6-6"/>', 'class="ico"'),
+  estrella: SVG('<path d="M12 2.6l2.95 6.2 6.65.92-4.83 4.5 1.2 6.68L12 17.7l-5.97 3.2 1.2-6.68L2.4 9.72l6.65-.92z"/>',
+                'class="star" stroke-width="1.2"')
+};
+
+/**
+ * Decide como se funde la foto con el fondo del hueco.
+ *
+ * Las fotos de catalogo vienen sobre BLANCO, y ahi `multiply` es justo lo
+ * que hace falta: el blanco se disuelve en el crema y el frasco queda
+ * recortado sin tener que recortarlo. Pero a una imagen ya recortada —un
+ * PNG con transparencia, compuesta a mano— multiply le apaga los oscuros y
+ * le tiñe de crema los blancos: el frasco pierde fuerza y la pulpa de una
+ * manzana deja de ser blanca.
+ *
+ * No se puede saber por la extension: 48 fotos de la tienda son .png y
+ * llevan fondo blanco igual. Se mira el dato de verdad, el canal alfa de
+ * las cuatro esquinas. Si estan vacias, es un recorte.
+ *
+ * Se copian las esquinas a TAMAÑO REAL, sin escalar. Reduciendo la imagen
+ * entera a 8x8 cada "esquina" era el promedio de un bloque de 157 pixeles,
+ * y con una foto donde el motivo llega cerca del borde ese promedio salia
+ * en 55 de alfa: un recorte perfecto se leia como opaco.
+ *
+ * Basta con tres esquinas de cuatro, por si la composicion toca una.
+ *
+ * Solo se puede leer el lienzo de una imagen del mismo origen; las de la
+ * tienda quedan fuera y se quedan en multiply, que es lo que les toca.
+ */
+const LADO = 8;        // pixeles reales que se miran de cada esquina
+
+function ajustarMezcla() {
+  el.resultBody.querySelectorAll('.shot-frasco img, .otra-foto img').forEach(unaFoto);
+}
+
+function unaFoto(img) {
+  if (new URL(img.src, location.href).origin !== location.origin) return;
+
+  const mirar = () => {
+    try {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) return;
+      const n = Math.min(LADO, w, h);
+      const c = document.createElement('canvas');
+      c.width = c.height = n * 2;
+      const cx = c.getContext('2d', { willReadFrequently: true });
+      [[0, 0, 0, 0], [w - n, 0, n, 0], [0, h - n, 0, n], [w - n, h - n, n, n]]
+        .forEach(([sx, sy, dx, dy]) => cx.drawImage(img, sx, sy, n, n, dx, dy, n, n));
+
+      const d = cx.getImageData(0, 0, n * 2, n * 2).data;
+      const vacia = (dx, dy) => {
+        let libres = 0;
+        for (let y = 0; y < n; y++) {
+          for (let x = 0; x < n; x++) {
+            if (d[(((dy + y) * n * 2) + dx + x) * 4 + 3] < 16) libres++;
+          }
+        }
+        return libres >= n * n * 0.9;
+      };
+      const limpias = [[0, 0], [n, 0], [0, n], [n, n]].filter(([x, y]) => vacia(x, y)).length;
+      if (limpias >= 3) img.classList.add('recorte');
+    } catch (_) {
+      // Si el navegador no deja leer el lienzo, se queda como estaba.
+    }
+  };
+  if (img.complete && img.naturalWidth) mirar();
+  else img.addEventListener('load', mirar, { once: true });
+}
+
+/**
+ * El acorde que separa a esta propuesta del ganador.
+ *
+ * `rank()` ya garantiza que cada puesto sea de otra familia olfativa, asi
+ * que siempre hay uno. Se busca el primero que el ganador NO tiene: eso es
+ * lo que de verdad decide entre las dos, mucho mas que la diferencia de
+ * puntos, que un tercio de las veces es cero.
+ */
+function distingue(p, ganador, yaDichos = new Set()) {
+  const delGanador = (ganador.accords || []).map(a => a.toLowerCase());
+  const acordes = p.accords || [];
+  // Primero uno que el ganador no tenga Y que no haya salido ya en otra
+  // propuesta: dos tarjetas seguidas diciendo "limpio" no distinguen nada.
+  const elegido = acordes.find(a => !delGanador.includes(a.toLowerCase()) && !yaDichos.has(a.toLowerCase()))
+    || acordes.find(a => !delGanador.includes(a.toLowerCase()))
+    || acordes[0] || '';
+  if (elegido) yaDichos.add(elegido.toLowerCase());
+  return elegido;
+}
+
+/**
+ * Las cuatro piezas de la tira: nota con foto primero, acorde rellenando.
+ *
+ * Una nota concreta —vainilla, bergamota, cuero— dice mucho mas que un
+ * acorde abstracto, asi que van delante las notas de las que SI tenemos
+ * imagen. Como la mayoria de los perfumes tiene solo tres acordes, sin las
+ * notas apenas se llegaba a cuatro piezas; con 20 imagenes de nota se llega
+ * en el 99% de los casos.
+ *
+ * Los acordes cierran el hueco y nunca faltan, asi que la tira sale completa
+ * por pocas fotos que haya subidas.
+ */
+function piezasDeLaTira(p, cuantas = 4) {
+  const vistos = new Set();
+  const out = [];
+  const meter = t => {
+    const k = String(t).toLowerCase();
+    if (!vistos.has(k) && out.length < cuantas) { vistos.add(k); out.push(t); }
+  };
+  (p.notes || []).filter(n => imagenDeNota(n)).forEach(meter);
+  (p.accords || []).forEach(meter);
+  (p.notes || []).forEach(meter);          // ultimo recurso: nota sin foto
+  return out;
 }
 
 function renderResult(orden, opts = {}) {
@@ -859,7 +1051,7 @@ function renderResult(orden, opts = {}) {
     if (opts.track !== false) {
       trackEvent('sin_resultados', { payload: { respuestas: { ...state.answers } } });
     }
-    el.resultBody.innerHTML = `
+  el.resultBody.innerHTML = `
       <div class="empty rise">
         <h2 class="qtitle">No encontramos nada con ese perfil.</h2>
         <p>El filtro de género dejó muy pocos candidatos. Cambia esa respuesta y volvemos a calcular.</p>
@@ -905,23 +1097,71 @@ function renderResult(orden, opts = {}) {
     });
   }
 
+  // Las otras tres del ranking. `rank()` devuelve cuatro.
+  const otras = list.slice(1, 4);
+  const hayMas = otras.length;
+
   el.resultBody.innerHTML = `
-    <div class="final-head rise" style="--i:0">
-      <p class="eyebrow">Tu match</p>
-      <h2 class="final-title mask"><span>Esto es lo que buscábamos.</span></h2>
-    </div>
-
     <div class="final rise" style="--i:1">
-      <div class="final-shot${top.image ? ' has-photo' : ''}" style="--sig-bg:${sigGradient(top)}">
-        ${top.image
-          ? `<img src="${esc(top.image)}" alt="${esc(top.model)}"
-               onerror="this.closest('.final-shot').classList.remove('has-photo'); this.remove()">`
-          : `<span class="sig-mark">${esc(initials(top))}</span>`}
-      </div>
+      <article class="post">
+        <div class="post-head">
+          <span class="post-ava" aria-hidden="true">C</span>
+          <span class="post-id">
+            <b>cacheperfumes</b>
+            <small>Tu match</small>
+          </span>
+          <span class="post-more" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
 
+        <!--  La imagen central se ARMA, no se compone a mano.
+              Componer una foto por producto —el frasco entre peras— no
+              escala a miles de referencias. Aqui se junta la foto plana que
+              ya tenemos de cada perfume con las fotos de sus notas, que se
+              reutilizan en decenas de productos. -->
+        <div class="post-shot${top.image ? ' has-photo' : ''}" style="--sig-bg:${sigGradient(top)}">
+          ${(() => {
+            const tiras = piezasDeLaTira(top, 4).filter(n => imagenDeNota(n));
+            return tiras.length >= 3 ? `<div class="shot-notas" aria-hidden="true">
+              ${tiras.map(n => `<span class="shot-nota">
+                <img src="${esc(imagenDeNota(n))}" alt="" loading="lazy"
+                     onerror="this.closest('.shot-nota').remove()">
+                <b>${esc(etiquetaDeNota(n))}</b>
+              </span>`).join('')}
+            </div>` : '';
+          })()}
+          <div class="shot-frasco">
+            ${top.image
+              ? `<img src="${esc(top.image)}" alt="${esc(top.model)}"
+                   onerror="this.closest('.post-shot').classList.remove('has-photo'); this.remove()">`
+              : `<span class="sig-mark">${esc(initials(top))}</span>`}
+          </div>
+        </div>
+
+        <div class="post-bar" aria-hidden="true">
+          <span class="post-ico post-like">${ICO.corazon}</span>
+          <span class="post-ico">${ICO.comentario}</span>
+          <span class="post-ico">${ICO.enviar}</span>
+          <span class="post-ico post-save">${ICO.guardar}</span>
+        </div>
+
+        <!-- Las dos burbujas salen de los datos DEL perfume, no son frases
+             fijas: la primera dice cuanto dura y la segunda para que momento
+             es. Ver engine.bubbles(). Los avatares siguen siendo marcadores
+             de posicion. -->
+        ${engine.bubbles(top, state.answers).map((frase, i) => `
+        <div class="bubble bubble-${i === 0 ? 'a' : 'b'}">
+          <span class="bubble-ava"></span>
+          <span class="bubble-txt">${esc(frase)}</span>
+          ${ICO.corazonMini}
+        </div>`).join('')}
+      </article>
+
+      <div class="col-right">
       <div class="flip" id="flipCard">
         <div class="flip-in">
           <section class="face face-a">
+            <p class="eyebrow">Tu match</p>
+            <h2 class="side-title">Esto es lo que buscábamos.</h2>
             <p class="match-brand">${esc(top.brand)}</p>
             <h3 class="match-name">${enDosLineas(cleanName(top))}</h3>
             <p class="match-score">
@@ -929,63 +1169,112 @@ function renderResult(orden, opts = {}) {
               <span class="score-k">de afinidad</span>
             </p>
             <p class="advice">${esc(advice(top))}</p>
-            <a class="shop-badge" data-act="shop" data-sku="${esc(top.sku)}"
-               href="${top.url ? esc(top.url)
-                  : 'https://www.cacheperfume.com/search?q=' + encodeURIComponent(top.brand + ' ' + cleanName(top))}"
-               target="_blank" rel="noopener">Consíguelo en Caché</a>
+            ${loQueNoCumple(top)}
+
+            <!-- Lo que mas se nota del perfume: sus acordes principales,
+                 que es el unico dato de predominancia que el catalogo tiene
+                 medido. Se pintan TODOS —suelen ser tres o cuatro, cinco
+                 como mucho— asi que aqui no hay ningun recorte a ojo.
+                 La tira se desliza por si los nombres son largos, y cada
+                 circulo lleva su imagen si la hay, y si no el color de su
+                 familia olfativa. Ver notas.js. -->
+            ${top.accords?.length ? `<div class="notas" tabindex="0" role="group"
+                 aria-label="Lo que más se nota de ${esc(cleanName(top))}">
+              ${top.accords.map(n => {
+                const img = imagenDeNota(n);
+                return `
+              <span class="nota">
+                <span class="nota-img" style="--nota-bg:${colorDeNota(n)}">${
+                  img ? `<img src="${esc(img)}" alt="" loading="lazy"
+                          onerror="this.remove()">` : ''}</span>
+                <span class="nota-k">${esc(etiquetaDeNota(n))}</span>
+              </span>`; }).join('')}
+            </div>` : ''}
+
+            <div class="rate">
+              <p class="rate-k">¿Qué te parece este match?</p>
+              <div class="stars" role="group" aria-label="Valora este match">
+                ${[1, 2, 3, 4, 5].map(n => `
+                <button class="star-btn" data-act="rate" data-n="${n}"
+                        aria-label="${n} de 5">${ICO.estrella}</button>`).join('')}
+              </div>
+            </div>
+
+            <div class="promo">
+              <span class="promo-ico">${ICO.enviar}</span>
+              <span class="promo-txt">
+                <b>Compártelo con <span class="promo-tag">#CacheMatch</span></b>
+                <small>y obtén un descuento en este perfume.</small>
+              </span>
+            </div>
+
+            <button class="cta" data-act="share">Compartir mi match <span aria-hidden="true">→</span></button>
           </section>
 
-          <section class="face face-b" aria-hidden="true">
-            <div class="face-scroll">
-            ${top.notes?.length ? `
-            <p class="face-k">Huele a</p>
-            <p class="face-notes">${esc(top.notes.join(', '))}</p>` : ''}
+          <section class="face face-b" aria-hidden="true"><div class="face-scroll">
             <p class="face-k">Por qué este y no otro</p>
             ${breakdownBody(top)}
-            </div>
-          </section>
+          </div></section>
         </div>
       </div>
-    </div>
-
-    <div class="final-foot rise" style="--i:2">
-      <div class="others">
-        ${rest.map(p => `
-        <button class="other" data-act="promote" data-sku="${esc(p.sku)}"
-                title="${esc(p.brand)} ${esc(cleanName(p))}">
-          <span class="other-shot${p.image ? ' has-photo' : ''}" style="--sig-bg:${sigGradient(p)}">
-            ${p.image
-              ? `<img src="${esc(p.image)}" alt="${esc(p.model)}" loading="lazy" onerror="this.remove()">`
-              : `<span class="sig-mark">${esc(initials(p))}</span>`}
-          </span>
-          <span class="other-txt">
-            <span class="other-name">${esc(cleanName(p))}</span>
-            <span class="other-score">${p.score}% de afinidad</span>
-          </span>
-        </button>`).join('')}
-      </div>
-
-      <div class="final-actions">
-        <button class="ghost flip-btn" data-act="flip" aria-expanded="false"
-                aria-controls="flipCard"><svg class="ico" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path
-            d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>¿Por qué este?</button>
-        <button class="confirm" data-act="share">Compartir</button>
+      <button class="ghost flip-btn" data-act="flip" aria-expanded="false"
+              aria-controls="flipCard">${ICO.girar}¿Por qué este?</button>
       </div>
     </div>
 
-    <div class="final-lower rise" style="--i:3">
-      <div class="lower-a">${breadcrumb()}</div>
-      <div class="lower-b">${faltantes()}</div>
+
+    <div class="final-extra rise" style="--i:2">
+      <a class="accion accion-fuerte" data-act="shop" data-sku="${esc(top.sku)}"
+         href="${top.url ? esc(top.url)
+            : 'https://www.cacheperfume.com/search?q=' + encodeURIComponent(top.brand + ' ' + cleanName(top))}"
+         target="_blank" rel="noopener">Consíguelo en Caché${ICO.flecha}</a>
+      <button class="accion" data-act="reset">${ICO.girar}Hacer otro match</button>
     </div>
 
-    <div class="final-extra rise" style="--i:4">
-      ${headsUp(list, state.answers)}
-      <button class="ghost restart" data-act="reset">Hacer otro match</button>
-      <p class="meta-line">${evaluated.toLocaleString('es-MX')} perfumes evaluados,
-        ${QUESTIONS.length} preguntas</p>
-    </div>`;
+    ${otras.length ? `
+    <section class="otras rise" style="--i:3" aria-labelledby="otrasK">
+      <p class="eyebrow" id="otrasK">Estos también te quedan</p>
+      <p class="otras-nota">Cada uno es de otra marca y de otra familia. Toca el
+         que quieras para verlo arriba.</p>
+      <div class="otras-fila">
+        ${(() => { const dichos = new Set(); return otras.map(o => `
+        <button class="otra" data-act="promote" data-sku="${esc(o.sku)}">
+          <span class="otra-foto${o.image ? ' has-photo' : ''}">
+            ${o.image
+              ? `<img src="${esc(o.image)}" alt="" loading="lazy"
+                   onerror="this.closest('.otra-foto').classList.remove('has-photo'); this.remove()">`
+              : `<span class="otra-sin">${esc(initials(o))}</span>`}
+          </span>
+          <span class="otra-marca">${esc(o.brand)}</span>
+          <span class="otra-nombre">${esc(cleanName(o))}</span>
+          <span class="otra-pie">
+            <b>${o.score}%</b>
+            <em>${esc(etiquetaDeNota(distingue(o, top, dichos)))}</em>
+          </span>
+        </button>`).join(''); })()}
+      </div>
+    </section>` : ''}
+
+    <!-- Segunda capa: el universo de referencia. Lo que el perfil pide y no
+         tenemos en tienda. Se pinta cuando llega data/fragrantica.json, que
+         carga aparte para no retrasar el resultado. -->
+    ${faltantes()}
+
+    <!--  Volver a una pregunta, al final del todo: quien llega hasta aqui ya
+          vio el match, las alternativas y lo que no tenemos. Si nada le
+          convencio, esto es lo siguiente que quiere. -->
+    ${breadcrumb()}
+
+    <!--  Que se sepa que la pagina sigue. En las pruebas con clientes nadie
+          se dio cuenta de que habia mas perfumes debajo del pliegue: la
+          composicion acaba justo en el borde de la ventana y no deja ninguna
+          pista. Dice CUANTOS hay, no un "desliza" generico, y se va en
+          cuanto la persona baja. -->
+    ${hayMas ? `<button class="hay-mas" data-act="bajar" aria-label="Ver las otras propuestas">
+      <span>Otros ${hayMas} que también te quedan</span>
+      ${ICO.abajo}
+    </button>` : ''}
+`;
 
   // El catalogo de referencia llega tarde a proposito. Cuando esta, se
   // repinta el resultado en modo swap para que aparezcan sus dos bloques sin
@@ -1008,7 +1297,10 @@ function renderResult(orden, opts = {}) {
     // entero se movian tambien las dos tarjetas y parecia que cambiaba la
     // pantalla, cuando lo unico que cambia es el perfume. Los paneles se
     // quedan quietos y por dentro se releva la foto y la ficha.
-    replay(el.resultBody.querySelector('.final-shot img'), 'swap-in');
+    // `.final-shot` no existe desde el rediseño: la clase es `.post-shot`.
+    // La foto que desborda se excluye porque trae su propia animacion y
+    // `swapIn` le pisaria la escala.
+    replay(el.resultBody.querySelector('.shot-frasco img'), 'swap-in');
     const face = el.resultBody.querySelector('.face-a');
     if (face) [...face.children].forEach(n => replay(n, 'swap-in'));
   }
@@ -1016,7 +1308,24 @@ function renderResult(orden, opts = {}) {
   const scoreNode = document.getElementById('scoreNum');
   if (scoreNode) countUp(scoreNode, top.score);
 
+  //  Se mide tres veces a proposito. La primera pasada corre con la maqueta
+  //  todavia sin asentar —la columna aun no tiene su ancho final— y ahi no
+  //  cabe nada, asi que el nombre se quedaba en el 55% de su cuerpo. La
+  //  segunda, dos fotogramas despues, ya mide sobre la maqueta real. La
+  //  tercera espera a que la tipografia este cargada, porque con la de
+  //  respaldo el texto ocupa otro ancho.
+  //  El aviso de "hay mas abajo" se retira en cuanto la persona baja: ya
+  //  cumplio, y dejarlo fijo estorbaria el resto del recorrido.
+  if (!window.__avisoScroll) {
+    window.__avisoScroll = true;
+    const mirar = () => document.body.classList.toggle('ya-bajo', window.scrollY > 60);
+    addEventListener('scroll', mirar, { passive: true });
+    mirar();
+  }
+
+  ajustarMezcla();
   ajustarTitular();
+  requestAnimationFrame(() => requestAnimationFrame(ajustarTitular));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustarTitular);
 
   // Nadie sabe que la tarjeta gira hasta que gira una vez. El boton se mueve
@@ -1071,6 +1380,15 @@ function promote(sku) {
   // se relanzaba la cascada entera -- titulo incluido -- y parecia que la
   // pagina se recargaba cada vez que tocabas una de las otras opciones.
   renderResult(reordered, { swap: true, track: 'promote' });
+
+  //  Subir una propuesta sin mover la pagina deja a quien la toco mirando la
+  //  banda de abajo, no el resultado que acaba de pedir.
+  //
+  //  Va DESPUES de repintar, no antes: lanzado antes, el cambio de contenido
+  //  le cambia el alto a la pagina en mitad del recorrido y el desplazamiento
+  //  suave se queda donde estaba.
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' });
 }
 
 /**
@@ -1279,6 +1597,23 @@ function bind() {
       card.querySelector('.face-b').setAttribute('aria-hidden', vuelta ? 'false' : 'true');
       // `top` es local a renderResult: aqui el ganador se lee del estado.
       if (vuelta) trackEvent('por_que', { option_value: state.shown?.[0]?.sku ?? null });
+    }
+    if (b.dataset.act === 'bajar') {
+      const destino = el.resultBody.querySelector('.otras');
+      if (destino) {
+        // Se oculta ya, sin esperar al evento de scroll: quien lo toca esta
+        // pidiendo bajar, asi que el aviso ya cumplio.
+        document.body.classList.add('ya-bajo');
+        const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        destino.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
+      }
+    }
+    if (b.dataset.act === 'rate') {
+      const n = Number(b.dataset.n);
+      el.resultBody.querySelectorAll('.star-btn').forEach((s, i) =>
+        s.classList.toggle('is-on', i < n));
+      el.resultBody.querySelector('.stars')?.classList.add('is-rated');
+      trackEvent('rating', { option_value: state.shown?.[0]?.sku ?? null, value: n });
     }
     if (b.dataset.act === 'expand') {
       // Abrir una alternativa no la elige: solo muestra su ficha. Elegirla es
