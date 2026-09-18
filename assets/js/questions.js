@@ -56,18 +56,16 @@ export const QUESTIONS = [
     key: 'style',
     eyebrow: 'Familia',
     title: '¿Cómo te gusta que huela?',
-    helper: 'Si no lo tienes claro, dilo tranquilo. Lo sacamos por el resto.',
+    helper: 'Elige lo que más te suene. No hace falta saber de perfumes.',
     options: [
       { value: 'fresh', label: 'Fresco y limpio',
         hint: 'A recién bañado, con ropa limpia. Limón, mar, hierba cortada.' },
       { value: 'sweet', label: 'Dulce',
         hint: 'Rico y envolvente, de los que dan ganas de acercarse. Vainilla, caramelo, fruta.' },
-      { value: 'floral', label: 'A flores',
-        hint: 'Rosa, jazmín, azahar. Bonito y elegante. Te avisamos: de estos tenemos pocos.' },
+      { value: 'floral', label: 'Floral',
+        hint: 'A flores: rosa, jazmín, azahar. De estos tenemos pocos, te avisamos.' },
       { value: 'woody', label: 'A madera',
-        hint: 'Madera cálida y seca. De los que no gritan, pero se quedan.' },
-      { value: 'any', label: 'Ni idea',
-        hint: 'Tranquilo, le pasa a casi todo el mundo. Lo resolvemos con lo demás que nos cuentes.' }
+        hint: 'Madera cálida y seca. Discretos, pero se quedan.' },
     ]
   },
   {
@@ -77,7 +75,7 @@ export const QUESTIONS = [
     helper: 'Hay a quien le gusta que lo huelan de lejos y hay a quien no.',
     options: [
       { value: 'close',     label: 'Que se note de cerca',
-        hint: 'Que lo note quien se te acerque, no el cuarto entero. Es lo que hace la mayoría de los perfumes.' },
+        hint: 'Que lo note quien se te acerque, no toda la habitación. Es lo que hace la mayoría de los perfumes.' },
       { value: 'statement', label: 'Que te pregunten qué traes',
         hint: 'De los que entras y se nota, y dejan rastro por donde pasas.' }
     ]
@@ -85,15 +83,21 @@ export const QUESTIONS = [
   {
     key: 'school',
     eyebrow: 'Escuela',
-    title: '¿Árabe o de marca conocida?',
-    helper: 'Los árabes son más dulces y duran más. Los de marca, más discretos. Si te da igual, sáltatela.',
+    title: '¿Árabe o de diseñador?',
+    /*  Antes decia "los arabes huelen mas dulce y duran mas, los de
+     *  diseñador son mas discretos". Medido sobre el propio catalogo, eso
+     *  generaliza de mas: el 68% de los arabes NO son de presencia fuerte,
+     *  el 44% son frescos, y en amaderados los dos grupos estan iguales
+     *  (43% y 46%). Lo unico que separa de verdad es el cuerpo, 75% frente
+     *  a 35%. El texto dice eso y no repite el topico. */
+    helper: 'Es de dónde viene la casa, no de cómo huele. En las dos hay frescos, dulces y amaderados.',
     options: [
       { value: 'arabic',   label: 'Árabe',
-        hint: 'Lattafa, Armaf, Afnan, Al Haramain. Más dulces, más fuertes y te duran mucho para lo que cuestan.' },
-      { value: 'designer', label: 'De marca conocida',
-        hint: 'Las marcas de siempre. Más discretos, y el nombre pesa tanto como el olor.' },
-      { value: 'none',     label: 'Me da igual',
-        hint: 'Te enseñamos lo mejor de las dos. Es la que más opciones te abre.' }
+        hint: 'Casas de Oriente Medio: Lattafa, Armaf, Afnan, Rasasi. Suelen tener más cuerpo, aunque también las hay frescas y ligeras.' },
+      { value: 'designer', label: 'De diseñador',
+        hint: 'Las casas de siempre: Armani, Givenchy, Calvin Klein, Paco Rabanne. Aquí encuentras más frescos y florales donde elegir.' },
+      { value: 'none',     label: 'No tengo preferencia',
+        hint: 'Te mostramos lo mejor de las dos. Es la opción que más abanico te deja.' }
     ]
   },
   {
@@ -103,42 +107,56 @@ export const QUESTIONS = [
     helper: 'Para regalar conviene algo que le guste a todos. Si es para ti, arriésgate.',
     options: [
       { value: 'safe',    label: 'A lo seguro',
-        hint: 'De los que le gustan a todo el mundo. Con este no quedas mal.' },
+        hint: 'De los que le gustan a todo el mundo. Una apuesta segura.' },
       { value: 'premium', label: 'Algo menos visto',
         hint: 'Para no oler igual que los demás, pero sin pasarte.' },
       { value: 'strong',  label: 'Que llame la atención',
-        hint: 'De los que o encantan o no se aguantan. Término medio no hay.' }
+        hint: 'De los que o encantan o no. No hay término medio.' }
     ]
   },
   {
     key: 'concentration',
-    eyebrow: 'Duración',
-    title: '¿Cuánto quieres que te dure?',
-    helper: 'No miramos lo que dice el frasco, sino cómo se porta en la piel.',
+    eyebrow: 'Cuerpo',
+    /*  Antes esta pregunta era "¿cuánto quieres que te dure?" con "unas
+     *  horas" o "todo el día", y eso no era una elección: nadie quiere que
+     *  su perfume se le vaya. Todo el mundo marcaba "todo el día" y los 47
+     *  perfumes ligeros del catálogo se quedaban sin salir nunca.
+     *
+     *  La diferencia real no es cuánto dura, es cuánto pesa. Un "ligero"
+     *  lleva más notas volátiles y menos fondo: es más fresco y se va antes.
+     *  Uno "que aguanta" tiene más fondo: pesa más y sigue ahí de noche.
+     *  Contado así las dos opciones son defendibles, que es lo que hace que
+     *  la pregunta sirva para algo. */
+    title: '¿Ligero o con cuerpo?',
+    helper: 'No es cuánto dura, es cuánto pesa. El ligero lo puedes repetir durante el día sin que se acumule.',
     options: [
-      { value: 'light',   label: 'Unas horas',
-        hint: 'Se va en unas horas y te lo puedes volver a echar sin cansarte.' },
-      { value: 'lasting', label: 'Todo el día',
-        hint: 'Te lo pones en la mañana y de noche sigue ahí.' }
+      { value: 'light',   label: 'Ligero y fresco',
+        hint: 'Se siente liviano y no satura el ambiente. Si a media tarde quieres refrescarlo, te lo vuelves a echar y sigue oliendo bien: no se acumula ni empalaga.' },
+      { value: 'lasting', label: 'Con cuerpo, que aguante',
+        hint: 'Más denso y con más fondo. Te lo pones por la mañana y de noche sigue ahí.' }
     ]
   }
 ];
 
 /** Etiquetas cortas para el resumen de perfil y el texto del resultado. */
+/*  Version corta de cada respuesta, para el resumen y para el aviso de lo
+ *  que el perfume no cumple. Tiene que decir LO MISMO que la opcion de la
+ *  pregunta: aqui ponia "solo para mi" y "marca conocida" cuando la pregunta
+ *  ya decia otra cosa, y leerlo distinto en dos sitios confunde. */
 export const LABELS = {
   men: 'hombre', women: 'mujer', unisex: 'unisex',
   casual: 'día a día', date: 'cita', party: 'noche',
   heat: 'calor', warm: 'ni frío ni calor', cool: 'frío',
-  fresh: 'fresco', sweet: 'dulce', floral: 'a flores', woody: 'a madera',
-  close: 'solo para mí', room: 'se nota de cerca', statement: 'se nota de lejos',
-  arabic: 'árabe', designer: 'marca conocida', none: 'le da igual',
+  fresh: 'fresco y limpio', sweet: 'dulce', floral: 'floral', woody: 'a madera',
+  close: 'que se note de cerca', statement: 'que se note mucho',
+  arabic: 'árabe', designer: 'de diseñador', none: 'sin preferencia',
   safe: 'a lo seguro', premium: 'menos visto', strong: 'que llame la atención',
-  light: 'unas horas', lasting: 'todo el día', any: 'sin filtro'
+  light: 'ligero y fresco', lasting: 'con cuerpo'
 };
 
 /** Nombre de cada pregunta para el desglose del resultado. */
 export const DIMENSION_LABELS = {
   person: 'Para quién', occasion: 'Momento', climate: 'Clima',
   style: 'Familia', sillage: 'Presencia', school: 'Escuela',
-  risk: 'La elección', concentration: 'Duración'
+  risk: 'La elección', concentration: 'Cuerpo'
 };

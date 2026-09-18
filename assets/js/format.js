@@ -41,6 +41,10 @@ export function cleanName(p) {
     .replace(/\bfor\s+(men|women|unisex)\b/gi, ' ')
     .replace(/\bpour\s+(femme|homme)\b/gi, ' ')
     .replace(/\b(men|women|woman|unisex)\s*$/gi, ' ')
+    // Codigos de almacen pegados al final: "Ciara 2.3 Oz EDT for Women 100 STR".
+    // Salian tal cual en el titular del resultado.
+    .replace(/\s\d{2,4}\s*(str|pcs?|set)\b\.?/gi, ' ')
+    .replace(/\s(str|sh|uni)\s*$/gi, ' ')
     .replace(/^\s*(oz|ml)\s*$/gi, '')
     .replace(/\s{2,}/g, ' ')
     .replace(/^[\s.,\-–—]+|[\s.,\-–—]+$/g, '')
