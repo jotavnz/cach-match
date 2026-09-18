@@ -113,6 +113,21 @@ export const IMAGENES = {
   'rosa':          'assets/img/notas/rosa.jpg',
   'nuez moscada':  'assets/img/notas/nuez-moscada.jpg',
   'cuero':         'assets/img/notas/cuero.jpg',
+
+  //  Y la red de abajo: una por FAMILIA. Cubre los 37 acordes y cualquier
+  //  nota que no tenga foto propia, asi que nunca queda una pieza vacia.
+  'citrico':       'assets/img/notas/f-citrico.jpg',
+  'floral':        'assets/img/notas/f-floral.jpg',
+  'frutal':        'assets/img/notas/f-frutal.jpg',
+  'dulce':         'assets/img/notas/f-dulce.jpg',
+  'ambar':         'assets/img/notas/f-ambar.jpg',
+  'amaderado':     'assets/img/notas/f-amaderado.jpg',
+  'animal':        'assets/img/notas/f-animal.jpg',
+  'verde':         'assets/img/notas/f-verde.jpg',
+  'especiado':     'assets/img/notas/f-especiado.jpg',
+  'marino':        'assets/img/notas/f-marino.jpg',
+  'limpio':        'assets/img/notas/f-limpio.jpg',
+  'neutra':        'assets/img/notas/f-neutra.jpg',
 };
 
 /**
@@ -155,5 +170,8 @@ export function imagenDeNota(nombre) {
   const p = pelado(nombre);
   if (IMAGENES[p]) return IMAGENES[p];
   const fam = familiaDeNota(nombre);
-  return (fam && IMAGENES[fam]) || null;
+  if (fam && IMAGENES[fam]) return IMAGENES[fam];
+  // "elegante" e "intenso" figuran como acordes sin ser familias olfativas:
+  // no tienen a donde caer, y una pieza en blanco se lee como un fallo.
+  return IMAGENES.neutra || null;
 }

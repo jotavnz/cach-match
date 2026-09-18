@@ -1714,7 +1714,12 @@ body.on-result .topbar { display: none; }
  *  tarjeta. La de abajo se ancla por la DERECHA y crece tambien hacia
  *  dentro: si creciera hacia fuera se comeria el hueco que la separa de la
  *  columna de texto, que en 1920 es de cinco pixeles. */
-.bubble-a { left: -23.79cqw; right: auto; top: 20.12%; bottom: auto; }
+/*  Las dos flotan sobre el FRASCO, no sobre la tira de notas.
+ *
+ *  La de arriba estaba anclada a la izquierda y tapaba la primera ficha
+ *  entera. Ahora las dos salen por el lado derecho, a alturas distintas para
+ *  que no se lean como una columna, y el lado izquierdo queda limpio. */
+.bubble-a { left: auto; right: -14cqw;    top: 13%; bottom: auto; }
 .bubble-b { left: auto; right: -16.16cqw; top: 66.63%; bottom: auto; }
 
 /* ============== la tarjeta anclada al lienzo de 1920x1080 =============== */

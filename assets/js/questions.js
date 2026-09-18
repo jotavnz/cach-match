@@ -54,7 +54,7 @@ export const QUESTIONS = [
   },
   {
     key: 'style',
-    eyebrow: 'Familia',
+    eyebrow: 'El olor',
     title: '¿Cómo te gusta que huela?',
     helper: 'Elige lo que más te suene. No hace falta saber de perfumes.',
     options: [
@@ -157,6 +157,6 @@ export const LABELS = {
 /** Nombre de cada pregunta para el desglose del resultado. */
 export const DIMENSION_LABELS = {
   person: 'Para quién', occasion: 'Momento', climate: 'Clima',
-  style: 'Familia', sillage: 'Presencia', school: 'Escuela',
+  style: 'El olor', sillage: 'Presencia', school: 'Escuela',
   risk: 'La elección', concentration: 'Cuerpo'
 };

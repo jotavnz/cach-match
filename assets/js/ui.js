@@ -1234,7 +1234,7 @@ function renderResult(orden, opts = {}) {
     ${otras.length ? `
     <section class="otras rise" style="--i:3" aria-labelledby="otrasK">
       <p class="eyebrow" id="otrasK">Estos también te quedan</p>
-      <p class="otras-nota">Cada uno es de otra marca y de otra familia. Toca el
+      <p class="otras-nota">Cada uno huele distinto y es de otra marca. Toca el
          que quieras para verlo arriba.</p>
       <div class="otras-fila">
         ${(() => { const dichos = new Set(); return otras.map(o => `
