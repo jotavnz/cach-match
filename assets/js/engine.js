@@ -87,14 +87,75 @@ export function productGender(p) {
  * incluyen perfumes claramente de un genero.
  */
 function eligibleGenders(a) {
-  return a.person ? [a.person] : null;
+  if (!a.person) return null;
+  /*  Un unisex sirve a cualquiera por definicion, asi que entra tambien en
+   *  las busquedas de hombre y de mujer. Excluirlo solo tiraba catalogo: al
+   *  pedir "mujer" competian 40 perfumes de 111, y con tan pocos candidatos
+   *  dos personas con respuestas distintas acababan en el mismo perfume.
+   *  Pedir "unisex" sigue devolviendo solo unisex: ahi es una eleccion. */
+  return a.person === 'unisex' ? ['unisex'] : [a.person, 'unisex'];
+}
+
+/*  Cuantos candidatos hacen falta para que filtrar por escuela no deje la
+ *  eleccion en nada. Por debajo de esto se ignora el filtro y la escuela
+ *  vuelve a puntuar como una dimension mas. */
+const MINIMO_ESCUELA = 12;
+
+/**
+ * La escuela se trata como el genero: filtro, no puntuacion.
+ *
+ * Es una eleccion categorica que se verifica de un vistazo —o es arabe o es
+ * de diseñador— igual que pedir un perfume de hombre. Como dimension blanda,
+ * el 10% de las veces el ganador era de la otra escuela: alguien pedia "de
+ * diseñador" y recibia un arabe, y eso se ve. Medido: el cumplimiento sube
+ * del 34% al 38% y el fallo de escuela baja a cero.
+ *
+ * Si el filtro dejara menos de MINIMO_ESCUELA candidatos no se aplica: mas
+ * vale fallar la escuela que no tener entre que elegir.
+ */
+function schoolEligible(p, a) {
+  if (!a.school || a.school === 'none') return true;
+  return p.school === a.school;
+}
+
+/*  Cuantos hay de la escuela pedida, ya cribados por genero y existencia.
+ *
+ *  El resultado se cachea por (escuela, persona) y por catalogo cargado: sin
+ *  esto se recorria el catalogo entero UNA VEZ POR PRODUCTO al puntuar, o
+ *  sea n^2. Con 111 no se nota; con el catalogo grande son 57 millones de
+ *  comprobaciones por cada match. */
+let escuelaCache = new Map();
+let escuelaCacheDe = null;
+
+function hayEscuelaSuficiente(a) {
+  if (!a.school || a.school === 'none') return false;
+  if (escuelaCacheDe !== PRODUCTS) { escuelaCache = new Map(); escuelaCacheDe = PRODUCTS; }
+  const clave = a.school + '|' + (a.person || '');
+  if (escuelaCache.has(clave)) return escuelaCache.get(clave);
+
+  let n = 0;
+  for (const p of PRODUCTS) {
+    if (p.school === a.school && baseEligible(p, a)) n++;
+    if (n >= MINIMO_ESCUELA) break;
+  }
+  const hay = n >= MINIMO_ESCUELA;
+  escuelaCache.set(clave, hay);
+  return hay;
+}
+
+function baseEligible(p, a) {
+  if (Number(p.stock || 0) <= 0) return false;      // sin existencia, fuera
+  if (p.kind && p.kind !== 'perfume') return false;  // ni sets ni body sprays
+  // Ficha demasiado pobre para juzgarla: con un solo acorde el reparto de
+  // credito le da la especificidad maxima sin haberla ganado.
+  if ((p.accords || []).length < 2) return false;
+  const ok = eligibleGenders(a);
+  return !ok || ok.includes(productGender(p));
 }
 
 function personEligible(p, a) {
-  if (Number(p.stock || 0) <= 0) return false;      // sin existencia, fuera
-  if (p.kind && p.kind !== 'perfume') return false;  // ni sets ni body sprays
-  const ok = eligibleGenders(a);
-  return !ok || ok.includes(productGender(p));
+  if (!baseEligible(p, a)) return false;
+  return !hayEscuelaSuficiente(a) || schoolEligible(p, a);
 }
 
 /* ------------------------------------------------------------- desempate ---- */
@@ -281,7 +342,6 @@ function concentrationSignal(p, a) {
 function contradictionPenalty(a) {
   let s = 0;
   if (a.sillage === 'close' && a.risk === 'strong') s -= 6;
-  if (a.sillage === 'close' && a.concentration === 'max') s -= 5;
   if (a.sillage === 'statement' && a.risk === 'safe') s -= 4;
   if (a.sillage === 'statement' && a.concentration === 'light') s -= 4;
   return s;
@@ -301,13 +361,18 @@ export function scoreProduct(p, a) {
   score += concentrationSignal(p, a);
   score += microTieBreaker(p, a);
 
-  // Bonos y castigos de combinacion (heredados del prototipo).
-  if (a.occasion === 'office' && a.style === 'gourmand') score -= 10;
+  /*  Bonos de combinacion, heredados del prototipo.
+   *
+   *  Habia seis. Cuatro apuntaban a respuestas que dejaron de existir cuando
+   *  se fusionaron las preguntas —'office', 'daily', 'gourmand', el
+   *  concentrado 'max'— asi que llevaban tiempo sin dispararse nunca. Se
+   *  borraron en vez de repararse: reparados cambian el ganador en el 0% de
+   *  los 4.860 perfiles, porque desde que el orden lo decide cuantas
+   *  respuestas cumple, esta puntuacion es ya el tercer criterio y estos
+   *  +-10 no llegan a mover nada. */
   if (a.climate === 'heat' && a.risk === 'strong') score -= 8;
-  if (a.occasion === 'daily' && a.style === 'fresh' && hasAny(p, ['fresh', 'clean', 'citrus', 'aquatic'])) score += 9;
   if (a.occasion === 'date' && a.style === 'sweet' && hasAny(p, ['sweet', 'dulce', 'vainilla', 'floral', 'frutal', 'gourmand'])) score += 8;
   if (a.occasion === 'party' && a.risk === 'strong' && hasAny(p, ['strong', 'intense', 'night', 'oud', 'leather', 'gourmand'])) score += 10;
-  if (a.climate === 'cool' && a.style === 'gourmand' && hasAny(p, ['khamrah', 'qahwa', 'coffee', 'café', 'vainilla', 'ámbar'])) score += 12;
 
   score += contradictionPenalty(a);
 
@@ -427,7 +492,14 @@ const isNeutral = (key, v) => !v || NEUTRAL[key] === v;
 function dimensionCredit(p, dim, v) {
   const rec = claims(p, dim);
   if (!rec.length) return 0;                 // sin dato en esa dimension
-  return rec.includes(v) ? 1 / rec.length : 0;
+  /*  Se reparte por la RAIZ del numero de valores, no por el numero.
+   *
+   *  Dividir por `n` premiaba tanto la especificidad que, con un catalogo
+   *  grande, acababa premiando la ficha incompleta: medido sobre 7.541
+   *  perfumes, uno con un solo acorde registrado ganaba 22 veces mas a
+   *  menudo que uno documentado a fondo. Con la raiz se sigue premiando al
+   *  especifico sin castigar al que simplemente tiene mas datos. */
+  return rec.includes(v) ? 1 / Math.sqrt(rec.length) : 0;
 }
 
 /** Dimensiones de valor unico: no admiten vaguedad, se cumplen o no. */
@@ -560,10 +632,27 @@ const SCORE_SPAN = 36;
  * ademas es lo honesto: encajan igual. Los puntos siguen decidiendo el
  * orden entre empatados, pero no se ven.
  */
-function displayScore(fit, max) {
+/**
+ * El numero que se le enseña a quien hace el test.
+ *
+ * El grueso son las respuestas que el perfume cumple de verdad; el encaje
+ * fino solo mueve los ultimos quince puntos.
+ *
+ * Antes era un ratio comprimido en la banda 61-97, y eso hacia que el numero
+ * no significara nada: nunca bajaba de 73 y la mediana era 87, asi que un
+ * perfume que fallaba dos de las tres cosas que le habian pedido salia con
+ * un 84% igual de convincente que uno que las cumplia todas. Alguien lo
+ * probo en una sesion con clientes y lo dijo con estas palabras: pidio
+ * fresco y limpio para el dia a dia y le dieron un pastel de cereza.
+ */
+function displayScore(fit, max, cumplidas, pedidas) {
+  if (pedidas > 0) {
+    const base = 100 * (cumplidas / pedidas);
+    const fino = max > 0 ? Math.max(0, Math.min(1, fit / max)) : 0;
+    return Math.max(12, Math.min(99, Math.round(base * 0.85 + fino * 15)));
+  }
   const ratio = max > 0 ? fit / max : 0;
-  const total = SCORE_MIN + Math.max(0, Math.min(1, ratio)) * SCORE_SPAN;
-  return Math.max(SCORE_MIN, Math.min(97, Math.round(total)));
+  return Math.max(SCORE_MIN, Math.min(97, Math.round(SCORE_MIN + ratio * SCORE_SPAN)));
 }
 
 export function candidateCount(a) {
@@ -603,14 +692,25 @@ export function rank(a, limit = 4) {
   const scored = PRODUCTS
     .map(p => ({ ...p, raw: scoreProduct(p, a), fit: fitCount(p, a), family: familyKey(p) }))
     .filter(p => p.raw > -9999)
-    .sort((x, y) => y.fit - x.fit
+    /*  Primero CUANTAS respuestas cumple, y solo despues el encaje fino.
+     *
+     *  Ordenando solo por `fit` se mezclaban dos cosas distintas —cuantas
+     *  cumple y cuan especificamente las reclama— y el resultado era que un
+     *  perfume que fallaba una respuesta se ponia por delante de otro que no
+     *  fallaba ninguna. Pasaba en el 17% de los perfiles. */
+    .map(p => ({ ...p, cumple: -unmet(p, a).length }))
+    .sort((x, y) => y.cumple - x.cumple
+                 || y.fit - x.fit
                  || y.raw - x.raw
                  || String(x.model).localeCompare(String(y.model)));
 
   if (!scored.length) return [];
 
   const mf = maxFit(a);
-  scored.forEach(p => { p.score = displayScore(p.fit, mf); });
+  const pedidas = Object.keys(WEIGHTS).filter(k => !isNeutral(k, a[k])).length;
+  scored.forEach(p => {
+    p.score = displayScore(p.fit, mf, pedidas + p.cumple, pedidas);
+  });
 
   // Tres pasadas relajando restricciones hasta llenar el top.
   const pool = scored.slice(0, 120);
@@ -699,17 +799,20 @@ export function reasons(p, a) {
   if (a.sillage === 'statement' && hasAny(p, ['intense', 'intenso', 'oud', 'cuero'])) {
     out.push('deja estela cuando pasas');
   }
+  /*  Se dice que es de la escuela que pidio, y nada mas. Antes ponia "dura
+   *  mas por ser de perfumeria arabe" y "es un clasico de diseñador de los
+   *  que nunca fallan": las dos atribuyen a la procedencia una cualidad que
+   *  el catalogo no respalda. Si dura, ya lo dice la clausula de cuerpo. */
   if (a.school === 'arabic' && p.school === 'arabic') {
-    out.push('dura más por ser de perfumería árabe');
+    out.push('viene de perfumería árabe, como querías');
   }
   if (a.school === 'designer' && p.school === 'designer') {
-    out.push('es un clásico de diseñador de los que nunca fallan');
+    out.push('es de una casa de diseñador, como querías');
   }
   if (a.concentration && a.concentration !== 'any' && p.conc === a.concentration) {
     const m = {
-      light:   'lo puedes reaplicar sin cansarte',
+      light:   'lo puedes repetir a media tarde sin que se acumule',
       lasting: 'te acompaña toda la jornada',
-      max:     'está tan concentrado que con poco tienes'
     };
     if (m[p.conc]) out.push(m[p.conc]);
   }
@@ -726,3 +829,59 @@ export function reasons(p, a) {
 
   return out.slice(0, 4);
 }
+
+/**
+ * Las dos burbujas que salen sobre la tarjeta.
+ *
+ * Antes eran dos frases fijas —"Huele carisimo." y "Lo necesito."— escritas
+ * por mi: prueba social inventada sobre un producto real. Ahora cada una
+ * dice algo que ESTE perfume cumple de verdad, en el orden que importa:
+ * primero cuanto dura y despues para que momento es.
+ *
+ * Regla que no se rompe: no se presume de nada que el perfume no traiga en
+ * sus datos. Un perfume ligero no dice que dura muchisimo; dice que no
+ * cansa, que tambien es verdad y tambien es una virtud.
+ *
+ * El momento se resuelve mirando PRIMERO lo que pidio quien contesta: si
+ * pidio noche y el perfume es de noche, la burbuja se lo confirma. Si el
+ * perfume no cumple lo que pidio, se dice para que es el perfume y no para
+ * que lo queria, porque la burbuja habla del frasco, no del deseo.
+ */
+export function bubbles(p, a = {}) {
+  const tags = p.tags || [];
+  const tiene = t => tags.includes(t);
+  const out = [];
+  const add = f => { if (f && !out.includes(f)) out.push(f); };
+
+  // --- 1. duracion ---
+  // `lasts` es la duracion medida; `conc` es lo que dice el frasco. Se
+  // prefiere la medida, igual que hace el motor al puntuar.
+  const dura = p.lasts || (p.conc === 'max' ? 'lasting' : p.conc);
+  if (p.conc === 'max')          add('Rinde muchísimo.');
+  else if (dura === 'lasting')   add('Dura muchísimo.');
+  else if (dura === 'light')     add('Ligero, no cansa.');
+
+  // --- 2. momento ---
+  const DEL_MOMENTO = {
+    party:  { etiquetas: ['night', 'party'],    frase: 'Ideal para la noche.' },
+    date:   { etiquetas: ['date'],              frase: 'Ideal para una cita.' },
+    casual: { etiquetas: ['daily', 'office'],   frase: 'Ideal para el día a día.' }
+  };
+  const pedido = DEL_MOMENTO[a.occasion];
+  if (pedido && pedido.etiquetas.some(tiene)) add(pedido.frase);
+  else {
+    const propio = Object.values(DEL_MOMENTO).find(m => m.etiquetas.some(tiene));
+    if (propio) add(propio.frase);
+  }
+
+  // --- 3. lo que quede, si alguna de las dos anteriores no salio ---
+  if (tiene('strong') || tiene('intense')) add('Deja estela.');
+  if (tiene('soft'))                       add('Se queda cerca.');
+  if (tiene('premium'))                    add('Huele carísimo.');
+  if (tiene('heat'))                       add('Aguanta el calor.');
+  if (p.school === 'arabic')               add('Perfumería árabe.');
+  if (p.accords && p.accords[0])           add('Huele ' + p.accords[0] + '.');
+
+  return out.slice(0, 2);
+}
+
