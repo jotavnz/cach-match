@@ -2518,7 +2518,14 @@ body.on-result .topbar { display: none; }
  *  Si el perfume no llega a tres notas con foto, la tira no se pinta y el
  *  frasco ocupa el hueco entero, como hasta ahora.
  */
-.post-shot { display: grid; grid-template-columns: 26% minmax(0, 1fr); }
+/*  La tira baja del 26% al 21% para dejarle sitio al frasco, que con el 26
+ *  se pintaba a 473 en una celda de 538: lo apretaba el ancho, no el alto.
+ *  Con el 21 el frasco pasa a 557, un 18% mas que al empezar.
+ *
+ *  El limite lo pone la etiqueta mas larga que puede salir del catalogo,
+ *  "notas de frutos secos". Medida al 21%: cuatro lineas y 63px dentro de
+ *  una teja de 168, o sea que sobra sitio. Envuelve, no se corta. */
+.post-shot { display: grid; grid-template-columns: 21% minmax(0, 1fr); }
 .post-shot:not(:has(.shot-notas)) { grid-template-columns: minmax(0, 1fr); }
 
 .shot-notas {
