@@ -951,8 +951,6 @@ img { display: block; max-width: 100%; }
 }
 
 
-
-
 /* --- columnas del resultado --- */
 
 /* Los titulillos de la columna lateral. Uno por bloque, en el mismo registro
@@ -1106,32 +1104,7 @@ body.on-result .topbar { display: none; }
 .post-like svg { fill: currentColor; }
 .post-save { margin-left: auto; }
 
-/* Burbujas de EJEMPLO. El texto y los avatares son marcadores: no son
-   comentarios de clientes y no deben publicarse como si lo fueran. */
-.bubble {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: .625rem;
-  padding: .5rem .875rem .5rem .5rem;
-  border-radius: var(--r-pill);
-  background: var(--panel);
-  box-shadow: 0 2px 6px rgba(28, 26, 24, .06), 0 14px 34px rgba(28, 26, 24, .14);
-  font-size: .875rem;
-  white-space: nowrap;
-}
-.bubble-ava {
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #cfc7b8, #9d9486);
-}
-.bubble-heart { width: 1rem; height: 1rem; color: var(--suave); }
-.bubble-a { top: 18%; left: -8%; }
-.bubble-b { bottom: 22%; right: -6%; }
 @media (max-width: 719px) {
-  .bubble-a { left: 2%; }
-  .bubble-b { right: 2%; }
 }
 
 /* --- la ficha --- */
@@ -1226,20 +1199,6 @@ body.on-result .topbar { display: none; }
 
 /* --- banner y acciones --- */
 
-.promo {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  margin-top: var(--s-4);
-  padding: var(--s-3) var(--s-4);
-  border-radius: .875rem;
-  background: rgba(109, 26, 38, .06);
-}
-.promo-ico { width: 1.375rem; height: 1.375rem; color: var(--tinta); flex: none; }
-.promo-ico svg { width: 100%; height: 100%; }
-.promo-txt b { display: block; font-size: .875rem; font-weight: 600; }
-.promo-txt b::after { content: ''; }
-.promo-txt small { display: block; font-size: .8125rem; color: var(--suave); }
 
 .cta {
   display: flex;
@@ -1402,7 +1361,6 @@ body.on-result .topbar { display: none; }
 @media (min-width: 960px) and (max-height: 860px) {
   .site-nav { padding: var(--s-3) 0 var(--s-4); }
   .side-title { margin-bottom: var(--s-3); }
-  .promo { margin-top: var(--s-3); padding: .625rem var(--s-3); }
   .cta { margin-top: var(--s-3); padding: .9375rem 1.5rem; }
   .flip-btn { margin-top: .5rem; padding: .5625rem 1rem; }
   .advice { margin-top: var(--s-2); }
@@ -1629,92 +1587,12 @@ body.on-result .topbar { display: none; }
 .post-shot,
 .post-shot.has-photo { background: var(--surface-warm); }
 
-/* ===================== las burbujas, medidas de Figma ==================== */
-
-/*  burbuja  302 x 81   radio 23   #FFF   sombra 5/5/19.9 al 25%
- *    avatar  63 x 63 en (15, 9)   #C92D2D
- *    texto   en (92, 29)  Inter 600 20/120%  -0.02em  #1E1E1E
- *    corazon 83.77%..93.71% del ancho, 35.8%..67.06% del alto, trazo 2
- *  posiciones respecto de la tarjeta (281,121 · 681x860):
- *    burbuja 1  (119,294)  ->  -162 x  +173   =  -23.79cqw / 20.12%
- *    burbuja 2  (770,694)  ->  +489 x  +573   =   71.81cqw / 66.63%
- */
-
-/* Sin esto la tarjeta recorta las burbujas: las dos se salen de su borde a
-   proposito, y ese desborde es parte del diseño. */
 .post { position: relative; overflow: visible; }
 .post-shot { overflow: hidden; }
-
-/*  La burbuja ya NO mide los 302 fijos del export.
- *
- *  En el mockup solo decia "Huele carisimo.", asi que un ancho fijo bastaba.
- *  Ahora el texto sale de los datos del perfume y puede ser bastante mas
- *  largo ("Ideal para el dia a dia."): con el ancho clavado, el corazon se
- *  montaba encima de las ultimas letras.
- *
- *  Se reconstruye como una fila que abraza su contenido, con los huecos
- *  exactos del export, asi que con la frase corta sale igual que en Figma:
- *      15 (izq) + 63 (avatar) + 14 + texto + 14 + 30 (corazon) + 19 (der)
- *  y con "Huele carisimo." (147 de texto) eso suma justo 302.
- */
-.bubble {
-  position: absolute;
-  display: inline-flex;
-  align-items: center;
-  gap: 2.06cqw;                    /* 14 */
-  width: auto;
-  min-width: 44.35cqw;             /* los 302 del export, como suelo */
-  max-width: 78cqw;
-  height: 11.89cqw;                /* 81 / 681 */
-  padding: 0 2.79cqw 0 2.20cqw;    /* 19 y 15 */
-  border-radius: 3.38cqw;          /* 23 */
-  white-space: normal;
-
-  /*  Cristal: el frasco se ve por detras.
-   *
-   *  La sombra pasa de `filter: drop-shadow` a `box-shadow`. Dan lo mismo en
-   *  un rectangulo redondeado —drop-shadow solo gana en siluetas irregulares—
-   *  y asi no hay un filtro y un backdrop-filter compitiendo en el mismo
-   *  elemento, que es de donde salen los fallos raros de esta propiedad.
-   *
-   *  El borde claro no es decoracion: sin el, el canto del cristal se pierde
-   *  contra las zonas claras de la foto y la burbuja parece una mancha. */
-  background: rgba(255, 253, 249, .55);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  backdrop-filter: blur(14px) saturate(1.4);
-  border: 1px solid rgba(255, 255, 255, .55);
-  box-shadow: .73cqw .73cqw 2.92cqw rgba(0, 0, 0, .18);
-}
 
 /*  Sin soporte de cristal se vuelve al panel solido: media transparencia sin
  *  desenfoque deja el texto ilegible sobre la foto. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .bubble { background: var(--panel); }
-}
-.bubble-ava {
-  flex: none;
-  width: 9.25cqw;                  /* 63 */
-  height: 9.25cqw;
-  border-radius: 50%;
-  background: var(--vino);
-}
-.bubble-txt {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-family: 'Inter', var(--font);
-  font-size: 2.94cqw;              /* 20 */
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -.02em;
-  color: var(--tinta);
-  white-space: nowrap;
-}
-.bubble-heart {
-  flex: none;
-  width: 4.41cqw;                  /* 30 */
-  height: 3.72cqw;                 /* 25.3 */
-  color: var(--vino);
-  stroke-width: 2;
 }
 
 /*  La de arriba se ancla por la izquierda y crece hacia dentro de la
@@ -1726,8 +1604,6 @@ body.on-result .topbar { display: none; }
  *  La de arriba estaba anclada a la izquierda y tapaba la primera ficha
  *  entera. Ahora las dos salen por el lado derecho, a alturas distintas para
  *  que no se lean como una columna, y el lado izquierdo queda limpio. */
-.bubble-a { left: auto; right: -14cqw;    top: 13%; bottom: auto; }
-.bubble-b { left: auto; right: -16.16cqw; top: 66.63%; bottom: auto; }
 
 /* ============== la tarjeta anclada al lienzo de 1920x1080 =============== */
 
@@ -1807,12 +1683,6 @@ body.on-result .topbar { display: none; }
     margin: 0 auto;
   }
 
-  /* Las burbujas se recogen: fuera del lienzo de 1920 no hay sitio a los
-     lados y se saldrian de la pantalla. Siguen desbordando la tarjeta, que
-     es el gesto del diseño, pero solo lo justo. */
-  .bubble-a { left: -8cqw; }
-  .bubble-b { left: 52cqw; }
-
   .flip, .flip-in, .face-a { height: auto; }
   .face-a { justify-content: flex-start; }
   .face-b { position: relative; inset: auto; min-height: 24rem; }
@@ -1824,25 +1694,16 @@ body.on-result .topbar { display: none; }
   .nav-links { display: none; }
 
   .post { width: 100%; }
-  /* Muy angosto, las burbujas tapan la foto: se meten dentro del borde. */
-  .bubble-a { left: 0; }
-  .bubble-b { left: 55.65cqw; }   /* 100 - 44.35: pegada al borde derecho */
+   /* 100 - 44.35: pegada al borde derecho */
 
   .match-score b { font-size: 1.75rem; }
   .cta { font-size: 1rem; padding: 1rem; }
   .final-extra { gap: var(--s-3); }
 }
 
-/* En telefono las burbujas eran lo que empujaba el ancho de la pagina: al
-   desbordar la tarjeta, arrastraban el documento y cortaban la foto. Aqui
-   se quedan DENTRO, y la tarjeta se lleva el recorte del documento. */
 @media (max-width: 719px) {
   body.on-result { overflow-x: hidden; }
   .final, .post, .final-foot, .final-extra { max-width: 100%; }
-  .bubble { max-width: 62cqw; }
-  .bubble-a { left: 1cqw; }
-  .bubble-b { left: auto; right: 1cqw; }
-  .bubble-txt { white-space: nowrap; font-size: 3.4cqw; }
 }
 
 /* ============ la columna derecha, medidas de Figma (1920x1080) =========== */
@@ -1929,22 +1790,12 @@ body.on-result .topbar { display: none; }
   /* --- acordes: circulos rojos de 109, separados 241 --- */
 
   /* --- banner y boton: mismo ancho, mismo color, distinto radio --- */
-  .promo, .cta {
+  .cta {
     width: 35.68vw;                   /* 685 */
     min-height: 6.57vh;               /* 71 */
     border: 0;
   }
-  .promo { background: var(--surface-warm); }
   .cta   { background: var(--vino); }
-  .promo {
-    margin-top: 11.39vh;              /* 887 - 741 (fin de acordes) */
-    border-radius: .42vw;             /* 8 */
-    padding: 0 1.25vw;
-  }
-  .promo-txt b     { color: var(--tinta); }
-  .promo-txt small { color: var(--suave); }
-  .promo-ico       { color: var(--tinta); }
-  .promo-tag       { color: var(--vino); }
   .cta {
     margin-top: .65vh;                /* 965 - 958 */
     border-radius: 9999px;
@@ -2076,8 +1927,6 @@ body.on-result .topbar { display: none; }
   .match-score b       { font-size: var(--t-display); }
   .score-k             { font-size: var(--t-lead); }
   .advice              { font-size: var(--t-body); max-width: calc(554 * var(--u)); }
-  .promo-txt b         { font-size: var(--t-label); }
-  .promo-txt small     { font-size: var(--t-eyebrow); }
   .cta                 { font-size: var(--t-lead); }
 
   /* --- espacios: la escala de 4 --- */
@@ -2093,12 +1942,20 @@ body.on-result .topbar { display: none; }
   .match-score  { margin-top: 0; gap: var(--s5); }
   .advice       { margin-top: 0; }
   .acordes      { margin-top: var(--s6); }
-  .notas        { margin-left: calc(44 * var(--u)); gap: calc(56 * var(--u)); }
+  /*  Los acordes se pegan al borde derecho de la columna, donde acaba el
+   *  boton de compartir. NO se hace con `justify-content: flex-end`: esto es
+   *  un carrusel con scroll horizontal, y con flex-end lo que desborda se va
+   *  por el lado de ARRIBA del scroll y no hay forma de llegar a ello. Con
+   *  ancho de contenido + `margin-left: auto` el bloque se pega a la derecha
+   *  mientras quepa, y en cuanto no quepa el `max-width` lo devuelve a ancho
+   *  completo y el scroll vuelve a funcionar desde el principio. */
+  .notas        { width: max-content; max-width: 100%; margin-left: auto;
+                  gap: calc(56 * var(--u)); }
   .nota-k       { margin-top: var(--s1); font-size: var(--t-label); }
   .nota + .nota::before { left: calc(-28 * var(--u)); }
   .rate         { margin-top: var(--s6); }   /* 671 - 643 = 28 -> 32 */
   .stars        { margin-top: calc(4 * var(--u)); gap: var(--s5); }
-  .promo        { margin-top: var(--s5); }   /* 789 - 764 = 25 -> 24 */
+   /* 789 - 764 = 25 -> 24 */
   .cta          { margin-top: var(--s1); }
   .flip-btn     { margin-top: var(--s3); }
 
@@ -2107,8 +1964,7 @@ body.on-result .topbar { display: none; }
   .nota       { min-width: calc(109 * var(--u)); }
   .rate-k     { font-size: var(--t-lead); }
   .star-btn   { width: calc(54 * var(--u)); height: calc(54 * var(--u)); }
-  .promo, .cta { width: calc(685 * var(--u)); min-height: calc(71 * var(--u)); }
-  .promo      { border-radius: calc(8 * var(--u)); padding: 0 var(--s5); }
+  .cta { width: calc(685 * var(--u)); min-height: calc(71 * var(--u)); }
   .final-foot,
   .final-extra { margin-left: calc(165 * var(--u)); margin-right: calc(165 * var(--u)); }
 }
@@ -2295,8 +2151,11 @@ body.on-result .topbar { display: none; }
 @media (min-width: 960px) {
   .acordes-k {
     font-size: var(--t-eyebrow);
-    margin: 0 0 var(--s3) calc(44 * var(--u));   /* alineado con los circulos */
+    margin: 0 0 var(--s3);
+    justify-content: flex-end;      /* con los circulos, a la derecha */
   }
+  /*  El globo cuelga del borde derecho, que es donde esta ahora el `?`. */
+  .acordes-tip { left: auto; right: 0; }
 }
 
 .notas {

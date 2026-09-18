@@ -915,7 +915,6 @@ const SVG = (d, extra = '') =>
 
 const ICO = {
   corazon: SVG('<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1l8.8 8.8 8.8-8.8a5 5 0 0 0 0-7.1z"/>'),
-  corazonMini: SVG('<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1l8.8 8.8 8.8-8.8a5 5 0 0 0 0-7.1z"/>', 'class="bubble-heart"'),
   comentario: SVG('<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.9 8.9 0 0 1-3.9-.9L3 20.5l1.6-4.8A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/>'),
   enviar: SVG('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>'),
   guardar: SVG('<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>'),
@@ -1145,16 +1144,6 @@ function renderResult(orden, opts = {}) {
           <span class="post-ico post-save">${ICO.guardar}</span>
         </div>
 
-        <!-- Las dos burbujas salen de los datos DEL perfume, no son frases
-             fijas: la primera dice cuanto dura y la segunda para que momento
-             es. Ver engine.bubbles(). Los avatares siguen siendo marcadores
-             de posicion. -->
-        ${engine.bubbles(top, state.answers).map((frase, i) => `
-        <div class="bubble bubble-${i === 0 ? 'a' : 'b'}">
-          <span class="bubble-ava"></span>
-          <span class="bubble-txt">${esc(frase)}</span>
-          ${ICO.corazonMini}
-        </div>`).join('')}
       </article>
 
       <!-- Los dos botones viven en la columna de la tarjeta y anclados a su
@@ -1218,14 +1207,6 @@ function renderResult(orden, opts = {}) {
                 <button class="star-btn" data-act="rate" data-n="${n}"
                         aria-label="${n} de 5">${ICO.estrella}</button>`).join('')}
               </div>
-            </div>
-
-            <div class="promo">
-              <span class="promo-ico">${ICO.enviar}</span>
-              <span class="promo-txt">
-                <b>Compártelo con <span class="promo-tag">#CacheMatch</span></b>
-                <small>y obtén un descuento en este perfume.</small>
-              </span>
             </div>
 
             <button class="cta" data-act="share">Compartir mi match <span aria-hidden="true">→</span></button>
