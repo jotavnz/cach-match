@@ -57,9 +57,20 @@
   --lh-title:   1.2;        /* el resto de titulos del export */
   --lh-body:    1.45;
   --tr-tight:   -.02em;     /* el del export, para los 48 */
-  --tr-wide:     .4em;      /* el del export, para los antetitulos */
+  /*  El export traia .4em para los antetitulos. En "TU MATCH" funciona, pero
+   *  el mismo valor cae sobre "CUANTO SE NOTA" o "ABERCROMBIE & FITCH" y ahi
+   *  la palabra se deshace: a 18px son 7,2px entre letras, mas de lo que mide
+   *  el espacio entre palabras, asi que se leen como letras sueltas. A .16em
+   *  sigue siendo una versalita espaciada y la palabra se mantiene entera. */
+  --tr-wide:     .16em;     /* rotulos en mayuscula */
+  --tr-key:      .08em;     /* claves dentro de filas de datos, mas densas */
 
   /* --- espacio ---------------------------------------------------------- */
+  /*  La barra cambiaba de alto segun tuviera boton de volver o no (64 en la
+   *  portada, 88 en las preguntas), y la vista de debajo se descolgaba 24px
+   *  al pasar de una a otra. Se fija al estado alto: el boton mide 2.5rem
+   *  y el relleno es el mismo arriba y abajo. */
+  --topbar-h: 5rem;         /* 40 del boton + 2x20 */
   /*  Multiplos de 4, los mismos que usa el resultado: 8 12 16 20 24 32 40. */
   --gutter:  1.5rem;
   --s-1:  .5rem;    /*  8 */
@@ -98,6 +109,7 @@
 /* Tableta: la escala sube pero todavia no llega a la del lienzo. */
 @media (min-width: 768px) {
   :root {
+    --topbar-h:   5.5rem;   /* 40 del boton + 2x24 */
     --gutter:     4rem;
     --fs-eyebrow: 1.125rem;   /* 18 */
     --fs-body:    1.25rem;    /* 20 */
