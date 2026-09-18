@@ -2092,8 +2092,8 @@ body.on-result .topbar { display: none; }
      arranca en 338 y el nombre acaba en 340. No hay hueco, se encabalgan. */
   .match-score  { margin-top: 0; gap: var(--s5); }
   .advice       { margin-top: 0; }
-  .notas        { margin-top: var(--s6); margin-left: calc(44 * var(--u));
-                  gap: calc(56 * var(--u)); }
+  .acordes      { margin-top: var(--s6); }
+  .notas        { margin-left: calc(44 * var(--u)); gap: calc(56 * var(--u)); }
   .nota-k       { margin-top: var(--s1); font-size: var(--t-label); }
   .nota + .nota::before { left: calc(-28 * var(--u)); }
   .rate         { margin-top: var(--s6); }   /* 671 - 643 = 28 -> 32 */
@@ -2211,6 +2211,94 @@ body.on-result .topbar { display: none; }
  *  Lo unico que cambia es el hueco: 120 entre tres piezas era aire de sobra,
  *  pero con veinte notas obligaba a arrastrar media pantalla por nota.
  */
+/* ---- el rotulo de los acordes -------------------------------------------
+ *
+ *  Los circulos salian sin nombrar, y "acorde" no es una palabra que la
+ *  gente traiga puesta: la pregunta que llego fue justo esa, en que se
+ *  diferencian de las notas de la tarjeta. El rotulo lo dice y el `?` lo
+ *  explica al pasar por encima.
+ *
+ *  El globo aparece con `:hover` sobre el rotulo entero —es un blanco mas
+ *  facil que un circulo de 24px— y tambien con `:focus` del boton, que es
+ *  lo que hace que funcione al tocarlo en el movil, donde no hay hover.
+ */
+.acordes-k {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-3);
+  font-size: var(--fs-eyebrow);
+  font-weight: 400;
+  letter-spacing: var(--tr-wide);
+  text-transform: uppercase;
+  color: var(--suave);
+}
+
+.acordes-ayuda {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  padding: 0;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-faint);
+  font: 400 .8em/1 var(--font);
+  letter-spacing: 0;
+  cursor: help;
+  opacity: .75;
+  transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+              opacity var(--t-fast) var(--ease);
+}
+.acordes-k:hover .acordes-ayuda,
+.acordes-ayuda:focus { opacity: 1; border-color: var(--ink); color: var(--ink); }
+.acordes-ayuda:focus-visible { outline: 2px solid var(--vino); outline-offset: 3px; }
+
+/*  Va ENCIMA del rotulo: debajo taparia los circulos, que es justo lo que
+ *  se esta explicando. Flota, asi que no empuja nada al aparecer. */
+.acordes-tip {
+  position: absolute;
+  bottom: calc(100% + var(--s-1));
+  left: 0;
+  z-index: 3;
+  width: max-content;
+  max-width: min(34ch, 100%);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--lift);
+  color: var(--ink-soft);
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(.25rem);
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease),
+              visibility var(--t-fast);
+}
+@media (hover: hover) {
+  .acordes-k:hover .acordes-tip { opacity: 1; visibility: visible; transform: none; }
+}
+.acordes-ayuda:focus ~ .acordes-tip { opacity: 1; visibility: visible; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .acordes-tip { transition: none; transform: none; }
+}
+
+/*  Las medidas del lienzo van aqui y no en el bloque de arriba: las reglas
+ *  base de `.acordes-k` estan mas abajo en el archivo y, como una media query
+ *  no suma especificidad, decide el orden de fuente y se las comia. */
+@media (min-width: 960px) {
+  .acordes-k {
+    font-size: var(--t-eyebrow);
+    margin: 0 0 var(--s3) calc(44 * var(--u));   /* alineado con los circulos */
+  }
+}
+
 .notas {
   display: flex;
   align-items: flex-start;
@@ -2261,7 +2349,8 @@ body.on-result .topbar { display: none; }
 
 /* --- la tira en pantallas pequeñas: misma ley, medida en rem --- */
 @media (max-width: 959px) {
-  .notas   { margin-top: var(--s-5); gap: 1.25rem; }
+  .acordes { margin-top: var(--s-5); }
+  .notas   { gap: 1.25rem; }
   .nota    { min-width: 3.75rem; }
   .nota-img { width: 3.75rem; height: 3.75rem; }
   .nota-k  { margin-top: var(--s-1); font-size: var(--fs-micro); }

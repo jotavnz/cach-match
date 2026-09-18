@@ -1192,7 +1192,12 @@ function renderResult(orden, opts = {}) {
                  La tira se desliza por si los nombres son largos, y cada
                  circulo lleva su imagen si la hay, y si no el color de su
                  familia olfativa. Ver notas.js. -->
-            ${top.accords?.length ? `<div class="notas" tabindex="0" role="group"
+            ${top.accords?.length ? `<div class="acordes">
+              <p class="acordes-k">Acordes<button class="acordes-ayuda" type="button"
+                    aria-describedby="acordesTip">?</button><span class="acordes-tip"
+                    id="acordesTip" role="note">A qué huele en conjunto, no sus ingredientes
+                    sueltos. Van del que más se nota al que menos.</span></p>
+              <div class="notas" tabindex="0" role="group"
                  aria-label="Lo que más se nota de ${esc(cleanName(top))}">
               ${top.accords.map(n => {
                 const img = imagenDeNota(n);
@@ -1203,6 +1208,7 @@ function renderResult(orden, opts = {}) {
                           onerror="this.remove()">` : ''}</span>
                 <span class="nota-k">${esc(etiquetaDeNota(n))}</span>
               </span>`; }).join('')}
+              </div>
             </div>` : ''}
 
             <div class="rate">
