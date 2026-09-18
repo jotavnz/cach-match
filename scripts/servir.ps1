@@ -6,17 +6,31 @@
 #
 # Uso:  powershell -File scripts\servir.ps1      (o el .bat de la raiz)
 
-$port = 8000
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 
-$listener = New-Object System.Net.HttpListener
-$listener.Prefixes.Add("http://+:$port/")
-try { $listener.Start() }
-catch {
-  # Escuchar en todas las interfaces necesita permisos de administrador.
-  $listener = New-Object System.Net.HttpListener
-  $listener.Prefixes.Add("http://localhost:$port/")
-  $listener.Start()
+# Se prueban varios puertos porque http.sys (el driver del kernel que usa
+# HttpListener) a veces se queda con una reserva huerfana cuando el proceso
+# anterior murio sin cerrar. Esa reserva la tiene el PID 4 (System) y no se
+# puede matar: lo unico que queda es usar otro puerto.
+$port = $null
+$listener = $null
+foreach ($p in 8000, 8010, 8020, 8080, 8090) {
+  foreach ($prefijo in "http://+:$p/", "http://localhost:$p/") {
+    # "+" escucha en toda la red (hace falta administrador); localhost no.
+    try {
+      $l = New-Object System.Net.HttpListener
+      $l.Prefixes.Add($prefijo)
+      $l.Start()
+      $listener = $l; $port = $p
+      break
+    } catch { }
+  }
+  if ($listener) { break }
+}
+
+if (-not $listener) {
+  Write-Host "No se pudo abrir ningun puerto (8000, 8010, 8020, 8080, 8090)."
+  exit 1
 }
 
 Write-Host ""

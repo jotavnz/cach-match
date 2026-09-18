@@ -7,7 +7,8 @@ import { QUESTIONS, LABELS, DIMENSION_LABELS } from './questions.js';
 import * as engine from './engine.js';
 import { cleanName, money, initials, sigPair } from './format.js';
 import { buildShareCard } from './share-card.js';
-import { trackEvent, trackMatch, trackNewSession, trackSetTester } from './track.js';
+import { trackEvent, trackMatch, trackNewSession, trackSetTester,
+         trackVote, trackId } from './track.js';
 import { colorDeNota, imagenDeNota, etiquetaDeNota } from './notas.js';
 
 /* ------------------------------------------------------------- paleta ---- */
@@ -37,6 +38,8 @@ const el = {};
    y cuantos resultados lleva vistos esta pasada. */
 let quizT0 = null;
 let intento = 0;
+let matchClientId = null;   // ata el resultado en pantalla con su voto
+let resultadoT0 = null;     // cuando se pinto, para medir lo que tarda el voto
 
 function cache() {
   ['bloom', 'topbar', 'backBtn', 'skipBtn', 'trackFill',
@@ -495,6 +498,8 @@ function reset() {
   trackNewSession();
   quizT0 = null;
   intento = 0;
+  matchClientId = null;
+  resultadoT0 = null;
   state.answers = {};
   state.shown = [];
   state.editing = false;
@@ -1071,7 +1076,14 @@ function renderResult(orden, opts = {}) {
      de cuando llega Fragrantica tarde: es la misma pantalla, no otro intento. */
   if (opts.track !== false) {
     intento++;
+    /* El puente entre un resultado y su voto. La fila de cm_matches la escribe
+       el navegador sin poder leerla de vuelta, asi que su id de Postgres nunca
+       llega hasta aqui: este uuid lo generamos nosotros y viaja en las dos
+       tablas, para saber que estrellas corresponden a que recomendacion. */
+    matchClientId = trackId();
+    resultadoT0 = Date.now();
     trackMatch({
+      client_id: matchClientId,
       attempt_no: intento,
       trigger: opts.track || 'initial',
       universe: 'cache',
@@ -1609,7 +1621,29 @@ function bind() {
       el.resultBody.querySelectorAll('.star-btn').forEach((s, i) =>
         s.classList.toggle('is-on', i < n));
       el.resultBody.querySelector('.stars')?.classList.add('is-rated');
-      trackEvent('rating', { option_value: state.shown?.[0]?.sku ?? null, value: n });
+
+      const top = state.shown?.[0];
+      /* El numero de estrellas iba en un campo `value` que trackEvent no
+         conoce, asi que se descartaba en silencio: la valoracion se veia en
+         pantalla y no llegaba a ninguna parte. Ahora va en payload, y ademas
+         a su propia tabla. */
+      trackEvent('rating', {
+        option_value: top?.sku ?? null,
+        option_label: top ? cleanName(top) : null,
+        payload: { estrellas: n, afinidad: top?.score ?? null }
+      });
+
+      trackVote({
+        match_client_id: matchClientId,
+        stars: n,
+        top_sku: top?.sku ?? null,
+        top_name: top ? cleanName(top) : null,
+        top_brand: top?.brand ?? null,
+        top_score: top?.score ?? null,
+        top_price: top?.salePrice ?? null,
+        answers: { ...state.answers },
+        ms_to_vote: resultadoT0 ? Date.now() - resultadoT0 : null
+      });
     }
     if (b.dataset.act === 'expand') {
       // Abrir una alternativa no la elige: solo muestra su ficha. Elegirla es

@@ -86,12 +86,17 @@ const TRACKER = (() => {
         return r.text().then(t => {
           errs++; badge();
           console.warn('[track] ' + table + ' ' + r.status, t);
+          return { ok: false, status: r.status, body: t };
         });
       }
       sent += Array.isArray(rows) ? rows.length : 1;
       badge();
       if (DEBUG) console.log('[track] ' + table + ' OK', rows);
-    }).catch(e => { errs++; badge(); console.warn('[track] red', e); });
+      return { ok: true, status: r.status };
+    }).catch(e => {
+      errs++; badge(); console.warn('[track] red', e);
+      return { ok: false, status: 0, body: String(e) };
+    });
   }
 
   /* La sesion va primero: events y matches tienen FK contra ella, asi que
@@ -163,10 +168,58 @@ const TRACKER = (() => {
     return ready.then(() => post('cm_events', batch, keepalive));
   }
 
+  /**
+   * El resultado mostrado.
+   *
+   * Si la columna client_id todavia no existe, Postgres rechaza la fila
+   * ENTERA con un 400 y el match se pierde. Eso pasa en la ventana entre
+   * desplegar esta version y correr supabase/03_votos_y_admin.sql. Reintentar
+   * sin esa columna cuesta una peticion y evita quedarse sin datos: perder el
+   * enlace con el voto es mucho menos grave que perder el match.
+   */
   function match(row) {
     try {
-      return ready.then(() => post('cm_matches', { session_id: sid, ...row }));
+      return ready.then(async () => {
+        const r = await post('cm_matches', { session_id: sid, ...row });
+        if (r && !r.ok && r.status === 400 && /client_id/.test(r.body || '')) {
+          console.warn('[track] falta correr supabase/03_votos_y_admin.sql: '
+            + 'el match se guarda, pero sin enlace con su voto');
+          const sinEnlace = { ...row };
+          delete sinEnlace.client_id;
+          return post('cm_matches', { session_id: sid, ...sinEnlace });
+        }
+        return r;
+      });
     } catch (e) { console.warn('[track] match', e); }
+  }
+
+  /**
+   * El voto de las estrellas.
+   *
+   * Va con upsert sobre match_client_id en vez de un INSERT normal: si alguien
+   * toca 3 estrellas y despues 5, tiene que quedar UN voto de 5, no dos votos
+   * que se promedian entre si y ensucian la metrica.
+   */
+  function vote(row) {
+    try {
+      return ready.then(() => {
+        if (!ENABLED) return;
+        return fetch(SUPABASE_URL + '/rest/v1/cm_votes?on_conflict=match_client_id', {
+          method: 'POST',
+          headers: { ...HEAD, Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({ session_id: sid, ...row })
+        }).then(r => {
+          if (!r.ok) {
+            return r.text().then(t => {
+              errs++; badge();
+              console.warn('[track] cm_votes ' + r.status, t);
+            });
+          }
+          sent++; badge();
+          if (DEBUG) console.log('[track] cm_votes OK', row);
+        }).catch(e => { errs++; badge(); console.warn('[track] red', e); });
+      });
+    } catch (e) { console.warn('[track] vote', e); }
   }
 
   addEventListener('visibilitychange', () => {
@@ -194,7 +247,8 @@ const TRACKER = (() => {
   newSession();
   if (DEBUG) addEventListener('DOMContentLoaded', badge);
 
-  return { ev, match, newSession, setTester, get sid() { return sid; },
+  return { ev, match, vote, newSession, setTester, uuid,
+           get sid() { return sid; },
            get tester() { return tester; }, enabled: ENABLED };
 })();
 
@@ -206,6 +260,21 @@ export function trackEvent(type, data) {
 /** Registra un resultado mostrado, con el titular y sus alternativas. */
 export function trackMatch(row) {
   TRACKER.match(row);
+}
+
+/**
+ * Guarda la valoracion en estrellas del resultado.
+ *
+ * Es un upsert por `match_client_id`: cambiar de opinion reescribe el voto en
+ * vez de sumar otro.
+ */
+export function trackVote(row) {
+  TRACKER.vote(row);
+}
+
+/** Un identificador para atar un resultado con su voto. */
+export function trackId() {
+  return TRACKER.uuid();
 }
 
 /** Cierra la pasada actual y abre otra: entra la siguiente persona. */

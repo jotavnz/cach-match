@@ -37,9 +37,14 @@ if [ -z "$TOKEN" ]; then
   exit 1
 fi
 
-FILES=$(find index.html vercel.json assets/css assets/js assets/img \
-             assets/compartir.jpg data/catalog.json data/fragrantica.json \
-             -type f | sort)
+# Todo assets/ MENOS las fuentes de datos pesadas. Antes esto listaba carpetas
+# una por una y se dejo fuera assets/fondo.jpg: la textura del fondo daba 404
+# en produccion y nadie lo noto. Una lista de exclusiones falla en seguro —
+# olvidar una exclusion sube peso de mas, olvidar una inclusion rompe la
+# pagina en silencio.
+FILES=$(find index.html admin.html vercel.json assets \
+             data/catalog.json data/fragrantica.json \
+             -type f ! -name '*.csv' ! -name '*.pdf' ! -name '*.md' | sort)
 
 echo "== subiendo =="
 JSON=""
