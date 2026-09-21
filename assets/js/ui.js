@@ -8,7 +8,7 @@ import * as engine from './engine.js';
 import { cleanName, money, initials, sigPair } from './format.js';
 import { buildShareCard } from './share-card.js';
 import { trackEvent, trackMatch, trackNewSession, trackSetTester,
-         trackVote, trackId } from './track.js';
+         trackVote, trackId, trackSid } from './track.js';
 import { colorDeNota, imagenDeNota, etiquetaDeNota } from './notas.js';
 
 /* ------------------------------------------------------------- paleta ---- */
@@ -1539,6 +1539,7 @@ function renderResult(orden, opts = {}) {
     if (face) [...face.children].forEach(n => replay(n, 'swap-in'));
   }
 
+  anotarMatch(top);
   restaurarVoto(top);
 
   const scoreNode = document.getElementById('scoreNum');
@@ -1682,21 +1683,56 @@ let votoUltimo = null;
  *
  * En sessionStorage para que aguante una recarga: la pasada es la pestaña.
  */
+/**
+ * Lo que esta persona ya vio y voto, por PERFUME: sku -> { matchId, estrellas }.
+ *
+ * `matchId` se apunta al PINTAR el resultado, no al votar. Esa es la parte
+ * que fallaba: se apuntaba al votar, asi que si el mapa se perdia por lo que
+ * fuera, el siguiente voto del MISMO perfume salia con un match nuevo y
+ * entraba como una fila mas. De ahi los tres votos del mismo perfume en el
+ * panel. Apuntandolo al pintar, todos los votos de un perfume dentro de una
+ * pasada van contra el mismo match, y el indice unico de cm_votes obliga a
+ * que sean uno solo: el primer POST lo crea y los demas devuelven 23505 y se
+ * convierten en UPDATE.
+ *
+ * Va por perfume y no por resultado porque la pantalla se monta entera cada
+ * vez que se cambia una respuesta o se asciende una alternativa.
+ *
+ * En localStorage, colgado del id de sesion: si la sesion caduca —10 minutos
+ * quieta— o entra otra persona, estos votos ya no son suyos y se tiran solos.
+ */
 const VOTOS_LLAVE = 'cm_votos';
 const votos = new Map();
 
 function cargarVotos() {
   votos.clear();
   try {
-    const g = JSON.parse(sessionStorage.getItem(VOTOS_LLAVE) || '{}');
-    for (const [sku, v] of Object.entries(g)) votos.set(sku, v);
+    const g = JSON.parse(localStorage.getItem(VOTOS_LLAVE) || 'null');
+    if (!g || g.sid !== trackSid()) return;      // otra pasada: no son suyos
+    for (const [sku, v] of Object.entries(g.votos || {})) votos.set(sku, v);
   } catch { /* modo privado: los votos no sobreviven a la recarga */ }
 }
 
 function guardarVotos() {
   try {
-    sessionStorage.setItem(VOTOS_LLAVE, JSON.stringify(Object.fromEntries(votos)));
+    localStorage.setItem(VOTOS_LLAVE, JSON.stringify({
+      sid: trackSid(), votos: Object.fromEntries(votos)
+    }));
   } catch { /* modo privado */ }
+}
+
+/**
+ * Ata este perfume al match con el que se esta pintando, si no lo estaba ya.
+ *
+ * Solo la PRIMERA vez: si se vuelve a el mas tarde, conserva el match del
+ * principio, que es contra el que ya se voto.
+ */
+function anotarMatch(top) {
+  if (!top?.sku || !matchClientId) return;
+  const v = votos.get(top.sku);
+  if (v?.matchId) return;
+  votos.set(top.sku, { matchId: matchClientId, estrellas: v?.estrellas ?? null });
+  guardarVotos();
 }
 
 /**
@@ -1738,8 +1774,8 @@ function votar(n) {
     payload: { estrellas: n, afinidad: top?.score ?? null }
   });
 
-  /* Si este perfume ya se voto en esta pasada, el voto va contra AQUEL
-     match: asi el PATCH reescribe la fila que ya existe. */
+  /* Contra el match que se anoto al pintar este perfume, no contra el de
+     ahora: es lo que hace que el segundo voto sea un UPDATE y no otra fila. */
   const previo = top?.sku ? votos.get(top.sku) : null;
   votoUltimo = {
     match_client_id: previo?.matchId || matchClientId,
@@ -1753,7 +1789,7 @@ function votar(n) {
     ms_to_vote: resultadoT0 ? Date.now() - resultadoT0 : null
   };
   if (top?.sku) {
-    votos.set(top.sku, { estrellas: n, matchId: votoUltimo.match_client_id });
+    votos.set(top.sku, { matchId: votoUltimo.match_client_id, estrellas: n });
     guardarVotos();
   }
   enviarVoto();
@@ -1765,7 +1801,7 @@ function votar(n) {
  */
 function restaurarVoto(top) {
   const v = top?.sku ? votos.get(top.sku) : null;
-  if (!v) { votoUltimo = null; return; }
+  if (!v || v.estrellas == null) { votoUltimo = null; return; }
   el.resultBody.querySelectorAll('.star-btn')
     .forEach((s, i) => s.classList.toggle('is-on', i < v.estrellas));
   estadoVoto('guardado');

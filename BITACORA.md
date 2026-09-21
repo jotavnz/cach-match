@@ -747,9 +747,29 @@ matchId }`. Al pintar un resultado, `restaurarVoto()` deja la fila como estaba
 para ese perfume. Y como se guarda el `match_client_id` con el que se voto, la
 revisita **reescribe aquel voto** en vez de abrir otro.
 
-Todo va en `sessionStorage`, no en `localStorage`: la pasada es la pestaña y
-se va al cerrarla. En modo privado los `try/catch` lo dejan en memoria y lo
-unico que se pierde es aguantar la recarga.
+**4. Y aun asi se colaban votos repetidos.** El `match_client_id` se apuntaba
+**al votar**. Si el mapa se perdia por lo que fuera —otra pestaña, pasados los
+minutos, modo privado— el siguiente voto del mismo perfume salia con un match
+nuevo y entraba como una fila mas. De ahi los tres votos del mismo perfume en
+el panel.
+
+Ahora se apunta **al pintar** (`anotarMatch()`), y solo la primera vez. Todos
+los votos de un perfume dentro de una pasada van contra el mismo match, asi
+que el indice unico de `cm_votes` obliga a que sean uno: el primer POST lo
+crea y los demas devuelven `23505` y se vuelven UPDATE. No depende de que la
+pantalla se acuerde de nada.
+
+**Donde se guarda: `localStorage`, con ventana de 10 minutos que se renueva
+sola.** Estaba en `sessionStorage`, que es **por pestaña**: abrir el resultado
+en otra pestaña abria sesion nueva y el voto salia en blanco. Con
+`localStorage` la misma persona lo es en todas sus pestañas. La ventana se
+renueva con cada cosa que se graba; si el equipo se queda quieto diez minutos,
+el siguiente que llegue empieza limpio, que es lo que hace falta en la tienda
+cuando se pasa el mismo telefono de mano en mano. Los votos cuelgan del id de
+sesion, asi que al caducar se van solos.
+
+En modo privado los `try/catch` lo dejan todo en memoria: se pierde aguantar
+la recarga, nada mas.
 
 **Probado con Chrome headless, recorriendo el test de verdad:**
 
@@ -759,10 +779,17 @@ unico que se pierde es aguantar la recarga.
 | una pasada completa | 2 sesiones, una en blanco | **1 sesion** |
 | votar 5, ascender otro, volver | 0 estrellas | **5 estrellas** |
 | recargar | 0 estrellas | **5 estrellas** |
-| cambiar de opinion tras recargar | voto nuevo | `PATCH`, un solo voto |
+| abrir la misma URL en otra pestaña | 0 estrellas, sesion nueva | **5 estrellas**, misma sesion |
+| votar el mismo perfume 4 veces | 4 filas | **1 fila**, 1 INSERT y 3 UPDATE |
+| 11 minutos quieta y recargar | seguia la misma | sesion nueva y fila en blanco |
 
-En la base quedan dos votos, uno por perfume, con el primero actualizado de 5
-a 3. Ni duplicados ni huerfanos.
+Al final quedan dos filas de voto, una por perfume, y ni duplicados ni
+huerfanos.
+
+**Cuidado al medir esto con un arnes:** los eventos salen en lotes de 1,5 s y
+cada envio renueva la ventana. Envejecer el `ts` a mano sin esperar antes a
+que salga el lote da un falso negativo — me paso, y la caducidad parecia rota
+cuando funcionaba.
 
 ## 6. Pendiente
 

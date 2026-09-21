@@ -107,20 +107,36 @@ const TRACKER = (() => {
 
   /* La sesion va primero: events y matches tienen FK contra ella, asi que
      todo lo demas espera a esta promesa. */
-  /* Donde se guarda la sesion para que sobreviva a una recarga. Va en
-     sessionStorage y no en localStorage a proposito: vale para esta pestaña
-     y se va al cerrarla, que es justo lo que dura una pasada por el test. */
+  /*  Donde se guarda la sesion para que aguante recargar, ir y volver, y
+   *  abrir el resultado en otra pestaña.
+   *
+   *  En localStorage y NO en sessionStorage: sessionStorage es por pestaña,
+   *  asi que abrir el enlace en otra abria una sesion nueva y el voto salia
+   *  en blanco. Con localStorage la misma persona es la misma persona en
+   *  todas sus pestañas.
+   *
+   *  Y con ventana de 10 minutos que se renueva sola: mientras siga tocando
+   *  algo sigue siendo la misma pasada, y si deja el equipo quieto diez
+   *  minutos el siguiente que llegue empieza limpio. Esto ultimo importa en
+   *  la tienda, donde se pasa el mismo telefono de mano en mano. */
   const LLAVE = 'cm_sesion';
+  const VENTANA = 10 * 60 * 1000;
 
   function recordar() {
     try {
-      sessionStorage.setItem(LLAVE, JSON.stringify({ sid, escrita, seq }));
+      localStorage.setItem(LLAVE, JSON.stringify({ sid, escrita, seq, ts: Date.now() }));
     } catch { /* modo privado: la sesion no sobrevivira a la recarga */ }
   }
 
   function recordada() {
-    try { return JSON.parse(sessionStorage.getItem(LLAVE) || 'null'); }
-    catch { return null; }
+    try {
+      const g = JSON.parse(localStorage.getItem(LLAVE) || 'null');
+      if (!g || !g.sid) return null;
+      // Caducada: no se reusa, pero tampoco se borra a lo bruto; la pisa la
+      // que se abra ahora.
+      if (Date.now() - (g.ts || 0) > VENTANA) return null;
+      return g;
+    } catch { return null; }
   }
 
   function newSession() {
@@ -161,6 +177,7 @@ const TRACKER = (() => {
    * esto no hace nada: seguimos en la misma pasada.
    */
   function abrirSesion() {
+    recordar();                  // cada cosa que se graba renueva los 10 min
     if (ready) return ready;
     if (escrita) return (ready = Promise.resolve());
     escrita = true;
@@ -401,6 +418,11 @@ export function trackVote(row) {
 }
 
 /** Un identificador para atar un resultado con su voto. */
+/** El id de la pasada en curso. La pantalla cuelga de el lo que recuerda. */
+export function trackSid() {
+  return TRACKER.sid;
+}
+
 export function trackId() {
   return TRACKER.uuid();
 }
