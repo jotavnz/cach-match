@@ -42,13 +42,20 @@ fi
 # en produccion y nadie lo noto. Una lista de exclusiones falla en seguro —
 # olvidar una exclusion sube peso de mas, olvidar una inclusion rompe la
 # pagina en silencio.
-FILES=$(find index.html admin.html vercel.json assets \
-             data/catalog.json data/fragrantica.json \
-             -type f ! -name '*.csv' ! -name '*.pdf' ! -name '*.md' | sort)
+# La lista va en un array y se recorre con read, no con `for f in $FILES`: en
+# cuanto entro "assets/Logo Cache.svg" el espacio partia el nombre en dos y el
+# despliegue moria a medias. Los nombres con espacio son normales en assets.
+FILES=()
+while IFS= read -r -d '' f; do FILES+=("$f"); done < <(
+  find index.html admin.html vercel.json assets \
+       data/catalog.json data/fragrantica.json \
+       -type f ! -name '*.csv' ! -name '*.pdf' ! -name '*.md' -print0 |
+  sort -z
+)
 
 echo "== subiendo =="
 JSON=""
-for f in $FILES; do
+for f in "${FILES[@]}"; do
   sha=$(sha1sum "$f" | cut -d' ' -f1)
   size=$(stat -c%s "$f")
   code=$(curl -s -o "$TMP/up" -w "%{http_code}" -X POST \
