@@ -7,11 +7,15 @@
  * pagina la tiene. Un candado en JavaScript se salta abriendo las
  * herramientas de desarrollo, y con esa llave se leerian los datos igual.
  *
- * Asi que la contraseña no abre una pantalla: abre una SESION de Supabase.
- * El rol `anon` no tiene permiso de lectura sobre las vistas; el rol
- * `authenticated` puede leer las nueve vistas cm_admin_ y nada mas. Sin la
- * contraseña correcta no hay token, y sin token la base no devuelve una fila
- * aunque se pidan a mano.
+ * Asi que la contraseña no abre una pantalla: abre una SESION de Supabase, y
+ * todo lo que lee el panel pasa por la funcion cm_admin, que comprueba el
+ * correo de quien pregunta antes de devolver nada.
+ *
+ * Esa comprobacion por correo no es de mas. Este proyecto tiene el registro
+ * publico abierto, asi que cualquiera con la llave anon —que esta aqui mismo—
+ * puede crearse una cuenta y llegar como `authenticated`. Si el permiso
+ * dependiera solo del rol, ese alguien leeria exactamente lo mismo que el
+ * admin; dependiendo del correo, no lee ni una fila.
  *
  * Quien cambie la contraseña: se cambia en Supabase (Authentication → Users),
  * no aqui. Aqui no hay ninguna contraseña escrita.
@@ -54,33 +58,35 @@ function salir() {
 /* ----------------------------------------------------------------- datos */
 
 /**
- * Lee una vista entera, en tandas.
+ * Lee una vista del panel.
  *
- * PostgREST corta en 1.000 filas por peticion y no avisa: pedir `limit=2000`
- * devuelve 1.000 y parece el total. Con 1.104 matches el panel mostraba los
- * primeros 1.000 y el contador decia "1000", que es peor que un error porque
- * se lee como un dato. Se pagina con la cabecera Range hasta que una tanda
- * venga incompleta.
+ * No se leen las vistas directamente sino a traves de la funcion cm_admin,
+ * por dos motivos que se descubrieron probando:
+ *
+ *  1. Las vistas se ejecutan con los permisos de quien consulta, asi que
+ *     leerlas exigia abrir tambien las tablas crudas. Justo las que no
+ *     queremos abrir.
+ *  2. El registro publico de este proyecto esta abierto. Dar permiso al rol
+ *     `authenticated` habria bastado con que alguien se creara una cuenta.
+ *
+ * La funcion corre con los permisos de su dueno y comprueba el correo de quien
+ * pregunta, asi que registrarse no sirve de nada. De paso devuelve la vista
+ * entera de una vez: el tope de 1.000 filas por peticion no aplica a una
+ * llamada de funcion, asi que tampoco hace falta pedirla por tandas.
  */
-const TANDA = 1000;
-
-async function leer(vista, query = '', tope = 20000) {
-  let filas = [];
-  for (let desde = 0; desde < tope; desde += TANDA) {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/${vista}?${query}`, {
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: 'Bearer ' + token,
-        Range: `${desde}-${desde + TANDA - 1}`
-      }
-    });
-    if (r.status === 401 || r.status === 403) { salir(); throw new Error('sesión caducada'); }
-    if (!r.ok) throw new Error(vista + ': ' + r.status + ' ' + await r.text());
-    const lote = await r.json();
-    filas = filas.concat(lote);
-    if (lote.length < TANDA) break;
-  }
-  return filas;
+async function leer(vista) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cm_admin`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ vista })
+  });
+  if (r.status === 401 || r.status === 403) { salir(); throw new Error('sesión caducada'); }
+  if (!r.ok) throw new Error(vista + ': ' + r.status + ' ' + await r.text());
+  return r.json();
 }
 
 /**
@@ -93,9 +99,9 @@ async function leer(vista, query = '', tope = 20000) {
  */
 const faltan = new Set();
 
-async function leerOpcional(vista, query = '') {
+async function leerOpcional(vista) {
   try {
-    const filas = await leer(vista, query);
+    const filas = await leer(vista);
     faltan.delete(vista);
     return filas;
   } catch (e) {
@@ -110,15 +116,15 @@ async function leerOpcional(vista, query = '') {
 async function cargar() {
   const [resumen, embudo, personas, perfumes, respuestas, flojos, matches,
          sesiones, abandono] = await Promise.all([
-    leer('cm_admin_resumen'),
-    leer('cm_admin_embudo'),
-    leer('cm_admin_personas'),
-    leer('cm_admin_perfumes'),
-    leer('cm_admin_respuestas'),
-    leer('cm_admin_flojos'),
-    leer('cm_admin_matches'),
-    leerOpcional('cm_admin_sesiones'),
-    leerOpcional('cm_admin_abandono')
+    leer('resumen'),
+    leer('embudo'),
+    leer('personas'),
+    leer('perfumes'),
+    leer('respuestas'),
+    leer('flojos'),
+    leer('matches'),
+    leerOpcional('sesiones'),
+    leerOpcional('abandono')
   ]);
   datos = {
     resumen: resumen[0] || {}, embudo: embudo[0] || {},
@@ -382,7 +388,7 @@ function pintar() {
       (${[...faltan].join(', ')}). Hay que correr
       <b>supabase/03_votos_y_admin.sql</b> en el SQL Editor.</p>`;
     $('sesionesWrap').insertAdjacentHTML('beforebegin', aviso);
-    if (faltan.has('cm_admin_abandono')) $('abandono').insertAdjacentHTML('beforebegin', aviso);
+    if (faltan.has('abandono')) $('abandono').insertAdjacentHTML('beforebegin', aviso);
   }
 }
 
@@ -456,7 +462,7 @@ $('gateForm').addEventListener('submit', async e => {
     err.textContent = /credential/i.test(ex.message)
       ? 'Contraseña incorrecta.'
       : /PGRST|does not exist|schema cache/i.test(ex.message)
-        ? 'Entraste bien, pero faltan vistas: hay que correr supabase/03_votos_y_admin.sql.'
+        ? 'Entraste bien, pero faltan vistas: hay que correr supabase/03_votos_y_admin.sql y 04_panel_seguro.sql.'
         : 'No se pudo entrar: ' + ex.message;
     err.hidden = false;
   } finally {
