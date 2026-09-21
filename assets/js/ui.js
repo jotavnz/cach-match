@@ -1230,27 +1230,27 @@ function distingue(p, ganador, yaDichos = new Set()) {
 }
 
 /**
- * Las cuatro piezas de la tira: nota con foto primero, acorde rellenando.
+ * Las cuatro piezas de la tira: NOTAS con foto, y nada mas.
  *
  * Una nota concreta —vainilla, bergamota, cuero— dice mucho mas que un
- * acorde abstracto, asi que van delante las notas de las que SI tenemos
- * imagen. Como la mayoria de los perfumes tiene solo tres acordes, sin las
- * notas apenas se llegaba a cuatro piezas; con 20 imagenes de nota se llega
- * en el 99% de los casos.
+ * acorde abstracto. Antes los acordes rellenaban el hueco porque habia
+ * pocas fotos de nota; ahora hay 228 y ya no hace falta: con solo notas,
+ * 121 de los 122 perfumes llegan a tres piezas y 112 a cuatro.
  *
- * Los acordes cierran el hueco y nunca faltan, asi que la tira sale completa
- * por pocas fotos que haya subidas.
+ * Solo entra lo que tiene foto de verdad. Antes se colaba cualquier cosa,
+ * porque imagenDeNota() devolvia una imagen de respaldo en vez de null y
+ * este filtro no descartaba nada.
  */
 function piezasDeLaTira(p, cuantas = 4) {
   const vistos = new Set();
   const out = [];
-  const meter = t => {
-    const k = String(t).toLowerCase();
-    if (!vistos.has(k) && out.length < cuantas) { vistos.add(k); out.push(t); }
-  };
-  (p.notes || []).filter(n => imagenDeNota(n)).forEach(meter);
-  (p.accords || []).forEach(meter);
-  (p.notes || []).forEach(meter);          // ultimo recurso: nota sin foto
+  for (const n of p.notes || []) {
+    const k = String(n).toLowerCase();
+    if (vistos.has(k) || !imagenDeNota(n)) continue;
+    vistos.add(k);
+    out.push(n);
+    if (out.length === cuantas) break;
+  }
   return out;
 }
 
@@ -1410,8 +1410,9 @@ function renderResult(orden, opts = {}) {
                  medido. Se pintan TODOS —suelen ser tres o cuatro, cinco
                  como mucho— asi que aqui no hay ningun recorte a ojo.
                  La tira se desliza por si los nombres son largos, y cada
-                 circulo lleva su imagen si la hay, y si no el color de su
-                 familia olfativa. Ver notas.js. -->
+                 circulo lleva el color de su familia olfativa, nunca una
+                 foto: un acorde es una abstraccion y ponerle una imagen
+                 concreta es mentir sobre lo que significa. Ver notas.js. -->
             ${top.accords?.length ? `<div class="acordes">
               <p class="acordes-k">Acordes<button class="acordes-ayuda" type="button"
                     aria-describedby="acordesTip">?</button><span class="acordes-tip"
@@ -1419,15 +1420,11 @@ function renderResult(orden, opts = {}) {
                     sueltos. Van del que más se nota al que menos.</span></p>
               <div class="notas" tabindex="0" role="group"
                  aria-label="Lo que más se nota de ${esc(cleanName(top))}">
-              ${top.accords.map(n => {
-                const img = imagenDeNota(n);
-                return `
+              ${top.accords.map(n => `
               <span class="nota">
-                <span class="nota-img" style="--nota-bg:${colorDeNota(n)}">${
-                  img ? `<img src="${esc(img)}" alt="" loading="lazy"
-                          onerror="this.remove()">` : ''}</span>
+                <span class="nota-img" style="--nota-bg:${colorDeNota(n)}"></span>
                 <span class="nota-k">${esc(etiquetaDeNota(n))}</span>
-              </span>`; }).join('')}
+              </span>`).join('')}
               </div>
             </div>` : ''}
 

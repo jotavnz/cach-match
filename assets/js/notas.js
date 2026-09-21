@@ -341,30 +341,6 @@ export const IMAGENES = {
 
 };
 
-/**
- * La red de abajo: una imagen por FAMILIA olfativa.
- *
- * Va en su PROPIO mapa y no junto a las notas. Estaban mezcladas, y como
- * 'ambar' es a la vez el nombre de una nota y el de una familia, la entrada
- * de familia pisaba a la de nota: `ambar.jpg` estaba en el repositorio y no
- * se veia nunca, en las 47 menciones que tiene el catalogo. Separadas, cada
- * una responde a lo suyo y el choque no puede repetirse con la siguiente
- * familia que se llame como una nota.
- */
-export const IMAGENES_FAMILIA = {
-  'citrico':       'assets/img/notas/f-citrico.webp',
-  'floral':        'assets/img/notas/f-floral.webp',
-  'frutal':        'assets/img/notas/f-frutal.webp',
-  'dulce':         'assets/img/notas/f-dulce.webp',
-  'ambar':         'assets/img/notas/f-ambar.webp',
-  'amaderado':     'assets/img/notas/f-amaderado.webp',
-  'animal':        'assets/img/notas/f-animal.webp',
-  'verde':         'assets/img/notas/f-verde.webp',
-  'especiado':     'assets/img/notas/f-especiado.webp',
-  'marino':        'assets/img/notas/f-marino.webp',
-  'limpio':        'assets/img/notas/f-limpio.webp',
-  'neutra':        'assets/img/notas/f-neutra.webp',
-};
 
 
 /**
@@ -390,25 +366,21 @@ export function etiquetaDeNota(nombre) {
 }
 
 /**
- * La foto de una nota o de un acorde, si la tenemos.
+ * La foto de una NOTA, o null.
  *
- *  Las imagenes viven en assets/img/notas/<nombre-pelado>.jpg y se declaran
- *  en IMAGENES. El plan es en dos tiempos, medido sobre el catalogo:
+ * Solo notas. Los acordes no llevan foto: son abstracciones —"cítrico",
+ * "amaderado", "dulce"— y ponerles una imagen concreta es mentir sobre lo
+ * que significan. Ademas salia desigual: catorce acordes se llamaban igual
+ * que una nota, asi que 54 de los 420 circulos del catalogo pescaban su
+ * foto y el resto quedaban en color plano. El circulo de acorde lleva el
+ * color de su familia y ya esta.
  *
- *    32 imagenes de ACORDE  -> todos los perfumes muestran 3 piezas
- *    + 20 imagenes de NOTA  -> el 99% muestra 4, y las mas concretas
- *
- *  Por eso el acorde hace de red: si una nota no tiene foto, la pieza cae al
- *  acorde de esa familia, y si tampoco lo hay, al color. Nunca queda un
- *  hueco vacio, asi que se pueden ir subiendo imagenes de una en una sin que
- *  la pantalla se rompa en ningun momento.
+ * Devuelve null y no un respaldo: antes caia en una imagen de familia y al
+ * final en una neutra, asi que NUNCA devolvia nada falso y los
+ * `.filter(n => imagenDeNota(n))` que hay en ui.js no filtraban nada. La
+ * tira de la imagen compartible se llenaba de manchas grises creyendo que
+ * eran fotos.
  */
 export function imagenDeNota(nombre) {
-  const p = pelado(nombre);
-  if (IMAGENES[p]) return IMAGENES[p];
-  const fam = familiaDeNota(nombre);
-  if (fam && IMAGENES_FAMILIA[fam]) return IMAGENES_FAMILIA[fam];
-  // "elegante" e "intenso" figuran como acordes sin ser familias olfativas:
-  // no tienen a donde caer, y una pieza en blanco se lee como un fallo.
-  return IMAGENES_FAMILIA.neutra || null;
+  return IMAGENES[pelado(nombre)] || null;
 }

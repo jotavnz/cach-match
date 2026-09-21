@@ -655,16 +655,33 @@ lista de notas: ya caen en la imagen de familia, que es la misma idea. Las
 cinco de verdad son **ahumado (2), elegante (2), resinas (1), cremoso (1) y
 fresco (1)**.
 
-**Las dos tiras no pintan lo mismo, y conviene no confundirlas:**
+**Los acordes no llevan foto.** Un acorde es una abstraccion —"cítrico",
+"amaderado", "dulce"— y ponerle una imagen concreta es mentir sobre lo que
+significa. Ademas salia desigual: catorce acordes se llaman igual que una
+nota, asi que **54 de los 420 circulos** del catalogo pescaban la foto de la
+nota y los otros 366 quedaban en color plano. Ahora el circulo de acorde lleva
+el color de su familia y nada mas.
 
-| donde | que pinta | de donde sale la imagen |
-|---|---|---|
-| `.shot-notas`, en la imagen compartible | NOTAS con foto primero | `IMAGENES` — fotos reales |
-| `.acordes`, en el frente de la tarjeta | los `accords` del perfume | `IMAGENES_FAMILIA` — **degradados planos** |
+Con eso se fueron tambien `IMAGENES_FAMILIA` y las doce `f-*.webp`, que solo
+existian para rellenar esos circulos y eran manchas de color generadas, no
+fotografias.
 
-O sea que los circulos del frente NO son fotografias: son las doce imagenes
-`f-*.webp`, que son manchas de color generadas. Cambiarlas por fotos es lo
-unico que queda para que el frente deje de verse generico, y son doce.
+**`imagenDeNota()` devuelve null cuando no hay foto.** Antes caia en la imagen
+de familia y al final en una neutra, asi que NUNCA devolvia null — y los dos
+`.filter(n => imagenDeNota(n))` de `ui.js` no filtraban nada. La tira de la
+imagen compartible se llenaba de manchas grises creyendo que eran fotos.
+
+**Las dos tiras:**
+
+| donde | que pinta |
+|---|---|
+| `.shot-notas`, en la imagen compartible | NOTAS con foto, y nada mas |
+| `.acordes`, en el frente de la tarjeta | los `accords`, en color plano |
+
+`piezasDeLaTira()` ya no rellena con acordes: con las 228 fotos de nota, 121
+de los 122 perfumes llegan a tres piezas y 112 a cuatro. El unico que se queda
+corto —y por tanto sin tira, que es como estaba pensado que degradara— es el
+set mini de Valentino Born In Roma, que trae una sola nota con foto.
 
 ## 6. Pendiente
 
