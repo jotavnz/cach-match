@@ -3,7 +3,7 @@
  * Estado del flujo, render, transiciones y URLs compartibles.
  */
 
-import { QUESTIONS, LABELS, DIMENSION_LABELS } from './questions.js';
+import { QUESTIONS, LABELS, PLURALES, DIMENSION_LABELS } from './questions.js';
 import * as engine from './engine.js';
 import { cleanName, money, initials, sigPair } from './format.js';
 import { buildShareCard } from './share-card.js';
@@ -611,6 +611,61 @@ function hash(t) {
  * "clima"): quien contesto se acuerda de lo que toco, no de como lo llamamos
  * nosotros por dentro.
  */
+/** Version corta de una respuesta, para meterla en una frase. */
+function dicho(k) {
+  const v = state.answers[k];
+  if (LABELS[v]) return LABELS[v];
+  const q = QUESTIONS.find(x => x.key === k);
+  const o = q && q.options.find(x => x.value === v);
+  return (o ? o.label : k).toLowerCase();
+}
+
+/**
+ * El motivo, en cristiano.
+ *
+ * Decir "pediste floral y este no lo es" deja al cliente pensando que el
+ * motor se equivoco o que no le hicimos caso. Decirle que tenemos 21
+ * florales pero que cruzados con la estela que pidio quedan dos, y que
+ * ninguno cuadraba con lo demas, es otra conversacion: ya no es un fallo
+ * nuestro, es el inventario, y ademas lo puede comprobar.
+ *
+ * Solo se explica UNA, la que mas pesa. Tres motivos encadenados no los lee
+ * nadie y convierten el resultado en una lista de excusas.
+ */
+function motivoDe(key) {
+  const por = engine.porQueNo(key, state.answers);
+  if (!por) return '';
+  const plural = k => PLURALES[state.answers[k]] || dicho(k);
+
+  if (por.hay === 0) {
+    return `Ahora mismo no tenemos ninguno <b>${esc(plural(key))}</b>
+      entre los ${esc(plural('person'))}.`;
+  }
+  const c = por.choque;
+  if (!c) return '';
+
+  /*  Si el cruce todavia deja de sobra, el cuello de botella no es ese: no
+   *  se inventa una explicacion, se calla. Mejor sin motivo que con uno
+   *  falso, que es peor que no decir nada. */
+  if (c.quedan > 4) return '';
+
+  /*  Con uno solo no se repite el sustantivo: la frase anterior acaba de
+   *  decir que pediste floral, asi que "solo tenemos uno" se entiende y
+   *  evita el "Tenemos uno florales" que salia al concordar mal. */
+  if (por.hay === 1) {
+    return c.quedan === 0
+      ? `Solo tenemos uno, y no encaja con <b>${esc(dicho(c.clave))}</b>.`
+      : 'Solo tenemos uno, y no encajaba con el resto de lo que pediste.';
+  }
+  const cuantos = `Tenemos ${por.hay} <b>${esc(plural(key))}</b>`;
+  if (c.quedan === 0) {
+    return `${cuantos}, pero ninguno encaja con <b>${esc(dicho(c.clave))}</b>.`;
+  }
+  const quedan = c.quedan === 1 ? 'queda uno' : `quedan ${c.quedan}`;
+  return `${cuantos}, pero cruzados con <b>${esc(dicho(c.clave))}</b>
+    ${quedan}, y no encajaban con el resto.`;
+}
+
 function loQueNoCumple(top) {
   const fallos = engine.unmet(top, state.answers);
   if (!fallos.length) return '';
@@ -618,13 +673,7 @@ function loQueNoCumple(top) {
   // Se prefiere la version CORTA de la respuesta: la etiqueta de la opcion
   // puede ser una frase entera ("Que te pregunten qué traes") y encadenar
   // tres de esas no hay quien lo lea.
-  const dichos = fallos.map(k => {
-    const v = state.answers[k];
-    if (LABELS[v]) return LABELS[v];
-    const q = QUESTIONS.find(x => x.key === k);
-    const o = q && q.options.find(x => x.value === v);
-    return (o ? o.label : k).toLowerCase();
-  });
+  const dichos = fallos.map(dicho);
 
   const lista = dichos.length === 1 ? dichos[0]
     : dichos.slice(0, -1).join(', ') + ' y ' + dichos[dichos.length - 1];
@@ -635,7 +684,13 @@ function loQueNoCumple(top) {
       ? 'Este no cumple ninguna de las dos, pero acierta en el resto.'
       : 'Este no cumple esas, pero es lo más cercano que tenemos.';
 
-  return `<p class="ojo">Pediste <b>${esc(lista)}</b>. ${cola}</p>`;
+  /*  El motivo se da de la que MAS pesa de las que fallan: es la que mas le
+   *  va a doler y la que mas explicacion merece. */
+  const peor = [...fallos].sort((x, y) => engine.PESOS[y] - engine.PESOS[x])[0];
+  const motivo = motivoDe(peor);
+
+  return `<p class="ojo">Pediste <b>${esc(lista)}</b>. ${cola}</p>` +
+         (motivo ? `<p class="ojo-por">${motivo}</p>` : '');
 }
 
 function advice(top) {

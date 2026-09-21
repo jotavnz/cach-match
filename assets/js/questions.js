@@ -14,7 +14,10 @@
  * `multi: true` -> multi-seleccion.
  * `hint`        -> lo que el cliente ve al tocar el signo de interrogacion.
  *                  Dicen que va a recibir, en su idioma, no en el nuestro.
- *                  Solo se lo salta "Para quien": ahi no hay nada que aclarar.
+ *                  Las tienen TODAS las opciones: la que no la lleva es la
+ *                  que nadie revisa, y ahi es donde se cuela lo que promete
+ *                  de mas. Si una cifra aparece en un hint, tiene que salir
+ *                  de data/catalog.json y no de la cabeza de nadie.
  */
 export const QUESTIONS = [
   {
@@ -23,10 +26,20 @@ export const QUESTIONS = [
     eyebrow: 'Para quién',
     title: '¿Para quién es?',
     helper: 'Empezamos por aquí para no enseñarte lo que no va.',
+    /*  Esta pregunta no llevaba hints: "ahi no hay nada que aclarar", decia
+     *  el comentario. Si lo hay, y es lo que mas condiciona el resto.
+     *  Hombre y mujer abren su cajon MAS los unisex (71 y 56 perfumes de
+     *  111). "Unisex" es la unica que estrecha de verdad: deja 16, y los 16
+     *  son de perfumeria arabe, que es justo por lo que la opcion "de
+     *  diseñador" se apaga despues. Quien lo marca sin saberlo se queda con
+     *  un septimo del catalogo creyendo que amplia. */
     options: [
-      { value: 'men',    label: 'Hombre' },
-      { value: 'women',  label: 'Mujer' },
-      { value: 'unisex', label: 'Unisex' }
+      { value: 'men',    label: 'Hombre',
+        hint: 'Los de hombre y también los unisex, que sirven igual. Son 71 de los 111 que tenemos.' },
+      { value: 'women',  label: 'Mujer',
+        hint: 'Los de mujer y también los unisex, que sirven igual. Son 56 de los 111 que tenemos.' },
+      { value: 'unisex', label: 'Unisex',
+        hint: 'Solo los que no son ni de hombre ni de mujer: 16 perfumes, y los 16 son árabes. Es la opción que menos abanico deja. Si lo que quieres es ver más, marca hombre o mujer, que ahí los unisex también entran.' }
     ]
   },
   {
@@ -192,6 +205,26 @@ export const LABELS = {
   arabic: 'árabe', designer: 'de diseñador', none: 'sin preferencia',
   safe: 'a lo seguro', strong: 'que llame la atención',
   light: 'ligero y fresco', lasting: 'con presencia'
+};
+
+/**
+ * Cada respuesta dicha como sustantivo contable, para poder ponerle un
+ * numero delante: "Tenemos 2 florales".
+ *
+ * Hace falta aparte de LABELS porque LABELS es la respuesta tal cual se
+ * marco ("floral", "calor", "hombre") y eso detras de una cifra suena a
+ * telegrama: "Tenemos 2 floral", "Tenemos 21 calor". Es el mismo dato
+ * dicho para otro hueco de la frase.
+ */
+export const PLURALES = {
+  men: 'de hombre', women: 'de mujer', unisex: 'unisex',
+  casual: 'para el día a día', date: 'para una cita', party: 'para salir de noche',
+  heat: 'para el calor', warm: 'para tiempo templado', cool: 'para el frío',
+  fresh: 'frescos y limpios', sweet: 'dulces', floral: 'florales', woody: 'amaderados',
+  close: 'que se quedan cerca', statement: 'que se notan mucho',
+  arabic: 'árabes', designer: 'de diseñador',
+  safe: 'de apuesta segura', strong: 'que llaman la atención',
+  light: 'ligeros', lasting: 'con presencia'
 };
 
 /** Nombre de cada pregunta para el desglose del resultado. */

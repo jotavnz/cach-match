@@ -605,8 +605,38 @@ function singleValueCredit(p, key, v) {
  * cuesta lo mismo en estela, asi que 2 es donde para. Lo que cuesta: estela
  * 84% -> 77% y duracion 86% -> 83%.
  */
+/*
+ * La estela sube de 1 a 2.
+ *
+ * Con peso 1, "que te pregunten que traes" se cumplia el 45% de las veces:
+ * son 29 perfumes de 111 contra los 82 del otro lado, y cada vez que
+ * chocaba con el olor -- que pesa 2 -- perdia la estela. O sea que el motor
+ * le quitaba en silencio lo que habia marcado.
+ *
+ * Medido sobre los 2.304 perfiles alcanzables, al pasar a 2:
+ *   - cumplimiento de la estela      45% -> 66%
+ *   - influencia de la pregunta      41% -> 66%
+ *   - solape entre sus dos opciones  59% -> 34%
+ *   - fallos medios del ganador    1,17 -> 1,17   (no sube)
+ *
+ * Lo que cuesta: 88 perfiles pierden el olor pedido. Los 88 ganan a cambio
+ * la estela: nadie lo pierde gratis, y otros 225 ganan la estela sin pagar
+ * nada. Y esta concentrado donde debe -- quien pidio "que se note de cerca"
+ * pasa de 97,7% a 96,2% en olor; el precio lo paga quien pidio proyeccion,
+ * a cambio de proyeccion.
+ *
+ * A 3 llegaria al 83%, pero el olor cae al 85% y el olor es lo que decide
+ * si le va a gustar. Ahi no se va.
+ *
+ * Donde sigue doliendo y no es cosa del peso: floral baja de 92% a 83%,
+ * porque de los 21 florales del inventario SOLO DOS proyectan. Eso se
+ * arregla comprando, no ponderando.
+ */
 const WEIGHTS = { person: 1, school: 2, concentration: 1,
-                  occasion: 1, climate: 1, sillage: 1, style: 2, risk: 1 };
+                  occasion: 1, climate: 1, sillage: 2, style: 2, risk: 1 };
+
+/** Los mismos pesos, para que la pantalla sepa cual falla mas grave. */
+export const PESOS = WEIGHTS;
 
 const SINGLE_VALUE = ['person', 'school', 'concentration', 'risk'];
 
@@ -664,6 +694,42 @@ export function unmet(p, a) {
     if (!claims(p, key).includes(v)) out.push(key);
   }
   return out;
+}
+
+/**
+ * Por que no pudimos darte esto.
+ *
+ * `unmet()` dice QUE falla; esto dice POR QUE, y la diferencia importa: un
+ * "no lo cumple" a secas se lee como que el motor se equivoco. Con el motivo
+ * delante -- tenemos 21 florales pero solo 2 proyectan -- se entiende que es
+ * el inventario y no un capricho, y ademas es comprobable.
+ *
+ * Devuelve:
+ *   { hay, total }                      cuantos cumplen esa respuesta y de cuantos
+ *   { hay: 0 }                          no tenemos ninguno, punto
+ *   { choque: { clave, quedan } }       los hay, pero otra respuesta los deja en `quedan`
+ *
+ * El choque es la OTRA respuesta que mas estrangula: si pediste floral y que
+ * se note, no sirve decir "no hay florales" (hay 21), sirve decir que
+ * cruzados con la estela quedan dos.
+ */
+export function porQueNo(key, a) {
+  const v = a[key];
+  if (isNeutral(key, v)) return null;
+
+  const pool = PRODUCTS.filter(p => personEligible(p, a));
+  const honra = (p, k) => !unmet(p, { [k]: a[k] }).includes(k);
+  const cumplen = pool.filter(p => honra(p, key));
+
+  if (!cumplen.length) return { hay: 0, total: pool.length };
+
+  let choque = null;
+  for (const otra of Object.keys(WEIGHTS)) {
+    if (otra === key || isNeutral(otra, a[otra])) continue;
+    const quedan = cumplen.filter(p => honra(p, otra)).length;
+    if (!choque || quedan < choque.quedan) choque = { clave: otra, quedan };
+  }
+  return { hay: cumplen.length, total: pool.length, choque };
 }
 
 /* ------------------------------------------------------------- ranking ---- */

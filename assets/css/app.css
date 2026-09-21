@@ -2545,6 +2545,24 @@ body.on-result .topbar { display: none; }
   .ojo { font-size: 1rem; margin-top: var(--s-2); }
 }
 
+/*  El motivo, debajo del aviso. Va mas apagado y con una linea al lado: es
+    la letra pequeña de lo de arriba, no otra noticia. */
+.ojo-por {
+  margin: var(--s-1) 0 0;
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--hairline-mid);
+  font-family: 'Inter', var(--font);
+  font-size: var(--t-eyebrow);
+  line-height: 1.45;
+  color: var(--ink-faint, var(--suave));
+  max-width: 38ch;
+  opacity: .9;
+}
+.ojo-por b { color: var(--suave); font-weight: 600; }
+@media (max-width: 959px) {
+  .ojo-por { font-size: .9375rem; }
+}
+
 /* ============ la imagen central, armada por piezas ====================== */
 
 /*  Componer una foto por producto —el frasco entre peras, entre manzanas—
