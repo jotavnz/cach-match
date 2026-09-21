@@ -1036,35 +1036,40 @@ export function reasons(p, a) {
     return v[hashString(semilla + '|' + clave) % v.length];
   };
 
+  /**
+   * Una razon NUNCA puede presumir de algo que unmet() da por incumplido.
+   *
+   * Esto salio de una pantalla real: 87% de afinidad, el parrafo decia
+   * "aguanta una jornada de oficina sin cansar" y dos lineas mas abajo
+   * "Pediste dia a dia. Este no lo cumple". El perfume se llevaba el elogio
+   * de justo lo que le acababan de negar.
+   *
+   * Pasaba porque cada clausula traia su propia prueba casera en vez de
+   * preguntarle al motor: la de momento se disparaba si el perfume tenia
+   * CUALQUIER etiqueta de ocasion (uno de noche recibia el elogio de
+   * diario), la de clima miraba a que huele y no su etiqueta de clima, y la
+   * de concentracion leia `conc` —lo que dice el frasco— mientras unmet()
+   * lee `lasts`, que es la duracion medida. Medido: el parrafo contradecia
+   * al aviso en el 21% de los perfiles.
+   *
+   * Ahora la condicion es la misma que usa el ranking y el aviso. Si algun
+   * dia se añade una clausula, va detras de este mismo `cumple()`.
+   */
+  const falla = new Set(unmet(p, a));
+  const cumple = dim => a[dim] && !falla.has(dim);
+
   /*  A que huele, con sus propias palabras. Los acordes vienen de Fragrantica
    *  ordenados por dominancia, asi que los dos primeros son lo que se huele.
    *  `etiquetaDeNota` les pone la tilde que el catalogo no trae. */
-  if (a.occasion && hasAny(p, ['daily', 'office', 'date', 'party'])) {
-    const m = { casual: 'casual', date: 'date', party: 'party' };
-    if (m[a.occasion]) out.push(di(m[a.occasion]));
-  }
-  if (a.climate === 'heat' && hasAny(p, ['fresh', 'fresco', 'citrus', 'cítrico', 'aquatic', 'acuático'])) {
-    out.push(di('heat'));
-  }
-  if (a.climate === 'cool' && hasAny(p, ['ámbar', 'gourmand', 'vainilla', 'oud', 'madera'])) {
-    out.push(di('cool'));
-  }
-  if (a.sillage === 'close' && hasAny(p, ['soft', 'musk', 'almizcle', 'limpio'])) {
-    out.push(di('close'));
-  }
-  if (a.sillage === 'statement' && hasAny(p, ['intense', 'intenso', 'oud', 'cuero'])) {
-    out.push(di('proyecta'));
-  }
+  if (cumple('occasion') && DICHOS[a.occasion])  out.push(di(a.occasion));
+  if (cumple('climate') && DICHOS[a.climate])   out.push(di(a.climate));
+  if (cumple('sillage')) out.push(di(a.sillage === 'statement' ? 'proyecta' : 'close'));
   /*  Se dice que es de la escuela que pidio, y nada mas. Antes ponia "dura
    *  mas por ser de perfumeria arabe" y "es un clasico de diseñador de los
    *  que nunca fallan": las dos atribuyen a la procedencia una cualidad que
    *  el catalogo no respalda. Si dura, ya lo dice la clausula de cuerpo. */
-  if (a.school === 'arabic' && p.school === 'arabic')     out.push(di('arabic'));
-  if (a.school === 'designer' && p.school === 'designer') out.push(di('designer'));
-
-  if (a.concentration && a.concentration !== 'any' && p.conc === a.concentration) {
-    if (DICHOS[p.conc]) out.push(di(p.conc));
-  }
+  if (cumple('school') && DICHOS[a.school])     out.push(di(a.school));
+  if (cumple('concentration') && DICHOS[a.concentration]) out.push(di(a.concentration));
 
   /*  La clausula del acorde se antepone AL FINAL del armado, no al principio,
    *  para poder mirar cual va a ir detras: de sus tres formas se descarta la

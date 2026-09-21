@@ -319,6 +319,22 @@ Y dos cosas del párrafo en sí:
   de 3 cláusulas a 2 (media de 130 caracteres), porque debajo hay ahora otros
   dos párrafos.
 
+> **Ninguna razón puede presumir de algo que el aviso da por incumplido.**
+> Salió de una pantalla real: 87% de afinidad, el párrafo decía «aguanta una
+> jornada de oficina sin cansar» y dos líneas más abajo «Pediste día a día.
+> Este no lo cumple». El perfume se llevaba el elogio de justo lo que le
+> acababan de negar.
+>
+> Pasaba porque cada cláusula traía su propia prueba casera en vez de
+> preguntarle al motor: la de momento se disparaba si el perfume tenía
+> **cualquier** etiqueta de ocasión (uno de noche recibía el elogio de
+> diario), la de clima miraba a qué huele y no su etiqueta de clima, y la de
+> concentración leía `conc` —lo que dice el frasco— mientras `unmet()` lee
+> `lasts`, que es la duración medida. **Medido: se contradecían en el 21% de
+> los perfiles.** Ahora todas van detrás del mismo `cumple(dim)`, que es
+> `unmet()`. Cero contradicciones, y solo 1 párrafo de 2.304 pierde su
+> segunda cláusula.
+
 > Regla que se rompió y hubo que reponer: **ninguna cláusula lleva «y», comas
 > ni dos puntos dentro.** Se cosen con «y», así que una conjunción dentro
 > produce «abre fresco Y se asienta en limpio Y se lleva bien todos los
