@@ -1018,6 +1018,26 @@ body.on-result { background: transparent; }
    barra de la tienda. */
 body.on-result .topbar { display: none; }
 
+/*  Esa barra que se quita era lo unico que separaba el contenido del borde de
+ *  arriba, asi que al llegar al resultado la tarjeta quedaba en top:0. En
+ *  escritorio no se nota porque la vista centra; en un telefono queda debajo
+ *  de la barra del navegador y del notch, y la cabecera de la publicacion se
+ *  lee cortada.
+ *
+ *  No se devuelven los 5rem enteros de la barra —en un telefono eso es
+ *  pantalla desperdiciada—, sino el MISMO margen que ya tiene a los lados:
+ *  asi la tarjeta queda dentro de un marco parejo y el espacio se lee como
+ *  decidido y no como un numero suelto. Si algun dia cambia --gutter, esto
+ *  cambia con el.
+ *
+ *  El env() se apoya en el viewport-fit=cover que ya trae index.html; donde
+ *  no haya notch, el 0px de reserva lo deja igual. */
+@media (max-width: 959px) {
+  body.on-result #resultView {
+    padding-top: calc(var(--gutter) + env(safe-area-inset-top, 0px));
+  }
+}
+
 /* --- barra de la tienda --- */
 
 .site-nav {
