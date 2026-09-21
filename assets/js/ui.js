@@ -1907,21 +1907,30 @@ async function boot() {
   cache();
   bind();
 
+  /*  El numero de preguntas sale de QUESTIONS, que ya esta cargado: se
+   *  escribe ANTES del fetch. Puesto despues, la portada se pintaba con el
+   *  numero del HTML y saltaba al de verdad cuando volvia la red -- el
+   *  parpadeo se veia siempre, porque el HTML solo acierta mientras nadie
+   *  agregue ni quite una pregunta. El HTML lleva el valor correcto igual,
+   *  para que el primer pintado ya sea el bueno. */
+  const word = NUMBER_WORDS[QUESTIONS.length] || String(QUESTIONS.length);
+  document.querySelectorAll('[data-question-word]').forEach(n => {
+    const val = n.hasAttribute('data-cap')
+      ? word[0].toUpperCase() + word.slice(1)
+      : word;
+    if (n.textContent !== val) n.textContent = val;
+  });
+
   const res = await fetch('data/catalog.json');
   const data = await res.json();
   engine.loadCatalog(data.products);
 
+  /*  Este si depende del catalogo, asi que no puede subir del fetch. El
+   *  HTML lo trae sellado por build-catalog.py, y solo se reescribe si
+   *  cambio: si no, tocar el nodo repinta y se ve el salto. */
+  const total = data.count.toLocaleString('es-MX');
   document.querySelectorAll('[data-catalog-count]')
-    .forEach(n => { n.textContent = data.count.toLocaleString('es-MX'); });
-
-  // El copy del hero se rellena desde QUESTIONS para que no se desincronice
-  // del flujo real si se agrega o quita una pregunta.
-  const word = NUMBER_WORDS[QUESTIONS.length] || String(QUESTIONS.length);
-  document.querySelectorAll('[data-question-word]').forEach(n => {
-    n.textContent = n.hasAttribute('data-cap')
-      ? word[0].toUpperCase() + word.slice(1)
-      : word;
-  });
+    .forEach(n => { if (n.textContent !== total) n.textContent = total; });
 
   // Un enlace compartido reconstruye el resultado sin pasar por el flujo.
   const m = location.hash.match(/^#\/m\/(.+)$/);

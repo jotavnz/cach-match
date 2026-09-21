@@ -23,6 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INVENTORY = os.path.join(ROOT, "data", "venezuela-inventory.tsv")
 SOURCE = os.path.join(ROOT, "reference", "deck-v3.html")
 OUT = os.path.join(ROOT, "data", "catalog.json")
+PORTADA = os.path.join(ROOT, "index.html")
 
 CONC_PATTERNS = [
     ("max",   r"\b(?:extrait|elixir|parfum\s+intense)\b"),
@@ -293,6 +294,34 @@ def read_source(path):
     raise SystemExit("No se encontro const PRODUCTS en " + path)
 
 
+def sellar_portada(total):
+    """Escribe el total de perfumes dentro del index.html.
+
+    La portada lo pintaba vacio y lo rellenaba el JS al volver el fetch:
+    se veia el hueco y luego el salto del parrafo. Con el numero ya en el
+    HTML el primer pintado es el definitivo, y sellarlo aqui evita que se
+    quede viejo cuando cambia el inventario.
+    """
+    with open(PORTADA, encoding="utf-8") as fh:
+        html = fh.read()
+
+    # El separador de millar es el de toLocaleString("es-MX") -- coma --,
+    # no el del espanol de Espana. Si no coincide, pasando de mil el JS
+    # reescribe el nodo al cargar y vuelve el parpadeo.
+    nuevo = f'<strong data-catalog-count>{total:,}</strong>'
+    patron = r"<strong data-catalog-count>.*?</strong>"
+    sellado, n = re.subn(patron, nuevo, html, flags=re.S)
+
+    if n != 1:
+        print(f"  AVISO: data-catalog-count aparece {n} veces en index.html, "
+              f"no se sello")
+        return
+    if sellado != html:
+        with open(PORTADA, "w", encoding="utf-8") as fh:
+            fh.write(sellado)
+        print(f"  index.html: portada sellada en {total} perfumes")
+
+
 def main():
     inv = read_inventory(INVENTORY)
     raw = read_source(SOURCE)
@@ -362,6 +391,8 @@ def main():
     }
     with open(OUT, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+
+    sellar_portada(len(out))
 
     print(f"{os.path.relpath(OUT, ROOT)}: {len(out)} de {len(inv)} SKUs, "
           f"{os.path.getsize(OUT)/1024:.0f} KB")

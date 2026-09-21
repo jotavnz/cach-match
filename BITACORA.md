@@ -626,6 +626,16 @@ Dos que la auditoría del 21 de septiembre concreta:
   opción que estaba hace un momento se lee como un fallo de la página. Y la
   pregunta de si hay catálogo se la hace al inventario (`catalogoDe`), nunca a
   una lista de casos escrita a mano.
+- **El HTML de la portada tiene que traer ya los valores finales.** El `<h1>`
+  decía «Nueve preguntas» y el total de perfumes iba vacío; el JS los corregía
+  al terminar el fetch de `catalog.json`, así que se veía el número viejo y el
+  salto. Regla: lo que dependa solo de `questions.js` se escribe **antes** del
+  `await` (no hace falta la red), lo que dependa del catálogo se sella en
+  `index.html` desde `build-catalog.py` — `sellar_portada()` — y el JS solo
+  reescribe el nodo **si cambió**. Tocar el nodo con el mismo texto también
+  repinta. El separador de millar del sello es el de `toLocaleString('es-MX')`,
+  que es **coma**: con punto volvería el parpadeo pasando de mil perfumes.
+
 - **Antes de quitar o reordenar opciones de una pregunta, mirar `legacy`.** El
   enlace compartido codifica la posición, no el valor.
 
@@ -634,6 +644,16 @@ Dos que la auditoría del 21 de septiembre concreta:
 ```
 node --check assets/js/engine.js assets/js/questions.js assets/js/ui.js
 python3 scripts/build-catalog.py          # reconstruye y reporta repartos
+```
+
+Y que la portada no parpadee — el HTML servido y el DOM ya cargado tienen que
+decir lo mismo; si difieren, eso es exactamente lo que ve el usuario:
+
+```
+curl -s localhost:8000/index.html | grep data-catalog-count
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless \
+  --virtual-time-budget=6000 --dump-dom http://localhost:8000/index.html \
+  | grep data-catalog-count
 ```
 
 Y que las 22 opciones siguen completas y **sin cifras**:
