@@ -375,11 +375,19 @@ Y dos cosas del párrafo en sí:
   —el frasco entre peras— no escala a miles de referencias. Ahora se junta la
   foto plana del frasco, que ya tenemos de los 111, con las fotos de sus notas,
   que se reutilizan en decenas de productos.
-- **Las fotos de nota ya están**: 207 reales, y el **99%** de las menciones del
-  catálogo (1.048 de 1.057) tiene su propia imagen. Las 20 que siguen siendo
-  marcador generado son las notas **más repetidas** —almizcle 57 veces,
-  vainilla 47, ámbar 47, sándalo 37—, así que son las que más se ganarían
-  sustituyendo. Más las 12 de familia.
+- **Las fotos de nota ya están**: 207 reales, y el **99,8%** de las menciones
+  del catálogo (1.055 de 1.057) tiene su propia imagen.
+  - Las **20** que siguen siendo marcador generado son exactamente las que ya
+    tenían uno cuando se encargaron las fotos, así que la tanda que llegó era
+    el hueco, no la lista entera. Y son las notas **más repetidas**: almizcle
+    57 veces, vainilla 47, ámbar 47, sándalo 37, pachulí 35. **Juntas, 519 de
+    las 1.057 menciones: una de cada dos piezas que se ven en pantalla sigue
+    siendo un marcador.** Son, con diferencia, las que más se ganarían.
+  - Más las **12 de familia**, que salen en los círculos de acorde de todos
+    los resultados.
+  - El catálogo escribe una nota de dos formas, «cítrico» (7 veces) y
+    «cítricos» (1). Las dos apuntan a la misma foto; sin ese alias la singular
+    caía al marcador.
   - La cadena de respaldo es **nota → familia → color**, así que se pueden
     subir de una en una sin que la pantalla se rompa.
 - **Las burbujas salen de los datos del perfume**, no son frases fijas. Regla

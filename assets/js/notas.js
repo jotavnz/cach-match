@@ -226,6 +226,10 @@ export const IMAGENES = {
   'chocolate negro':       'assets/img/notas/chocolate-negro.webp',
   'comino':                'assets/img/notas/comino.webp',
   'crema batida':          'assets/img/notas/crema-batida.webp',
+  //  El catalogo escribe esta nota de las dos formas: "cítrico" 7 veces y
+  //  "cítricos" 1. Es la misma cosa y la misma foto; sin esta linea la
+  //  singular caia al marcador de familia.
+  'citrico':                       'assets/img/notas/citricos.webp',
   'citricos':              'assets/img/notas/citricos.webp',
   'davana':                'assets/img/notas/davana.webp',
   'dulce de leche':        'assets/img/notas/dulce-de-leche.webp',
