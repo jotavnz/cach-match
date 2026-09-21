@@ -1,4 +1,4 @@
-# Bitácora — 18 de septiembre de 2026
+# Bitácora — 21 de septiembre de 2026
 
 Dónde está el proyecto, qué cambió y qué queda pendiente. Escrito para quien
 se incorpore o vuelva después de unos días.
@@ -24,13 +24,91 @@ ese nombre en la URL, que es lo que luego aparece en la telemetría.
 
 ## 2. El motor: lo que cambió y por qué
 
-Antes de esta tanda el cumplimiento era **21%** — o sea, solo uno de cada cinco
-perfiles recibía un perfume que honrara todas sus respuestas. Ahora es **29%**,
-y los fallos que quedan son de catálogo, no de código.
+Con ocho preguntas hay **2.304 perfiles alcanzables** desde la interfaz (de los
+2.592 combinatorios; los 288 que faltan son `unisex + de diseñador`, que ahora
+se bloquea — ver §3). Todo lo que sigue sale de ejecutar el motor sobre ese
+banco completo, y sobre los 7.541 de `data/fragrantica.json` para ver cómo se
+comporta al escalar.
 
-Todo lo de abajo salió de ejecutar el motor sobre el banco exhaustivo de 4.860
-perfiles y, en paralelo, sobre los 7.541 de `data/fragrantica.json` para ver
-cómo se comporta al escalar.
+### El número que hay que mirar, y por qué bajó
+
+El **21%** de los perfiles recibe un perfume que honra las ocho respuestas, con
+**1,17** respuestas incumplidas de media. Antes de la auditoría del 21 de
+septiembre era 25% y 1,06.
+
+**Eso es una mejora, aunque el número baje.** El 25% estaba inflado por «La
+elección»: sus tres opciones se apoyaban en tres etiquetas que se pisaban —47
+perfumes de 122 llevaban `safe` y `premium` a la vez— así que casi cualquier
+perfume cumplía casi cualquier respuesta. Cumplir algo que no excluye nada no
+vale nada. Al convertirla en un eje que sí excluye, la pregunta empezó a
+poderse fallar, y el número refleja la realidad.
+
+La atribución es limpia: los 0,11 puntos de diferencia son todos de esa
+pregunta (su cumplimiento pasa de 83% a 73%, o sea +9 puntos de fallo). El
+segundo cambio del día —subir el peso de la estela— costó **cero**: 1,17 antes
+y 1,17 después.
+
+### Qué aporta cada pregunta
+
+Medido sobre los 2.304. «Cumple» es cuántas veces el ganador honra esa
+respuesta; «influye» es cuántas veces cambia el ganador si cambias solo esa
+respuesta. Una pregunta con influencia baja se puede quitar sin que nadie lo
+note, y por tanto no debería estar.
+
+| pregunta | cumple | influye | antes (cumple / influye) |
+|---|---|---|---|
+| Para quién | 96% | 96% | 97% / 97% |
+| Momento | 79% | 47% | 79% / 46% |
+| Clima | 86% | 40% | 87% / 39% |
+| El olor | 93% | 86% | 96% / 88% |
+| **Cuánto se nota** | **82%** | **66%** | 74% / 51% |
+| De dónde viene | 100% | 58% | 100% / 58% |
+| **La elección** | **73%** | **47%** | 83% / 38% |
+| Presencia | 75% | 54% | 79% / 60% |
+
+Las dos en negrita son las que se tocaron. El olor baja 3 puntos y es el precio
+pactado de la estela (ver abajo). El clima es hoy la más floja de las ocho:
+influye un 40% y solapa un 74% con la pregunta del olor. Es la candidata si
+algún día hay que bajar a siete preguntas.
+
+### La estela pesa 2, como el olor y la escuela
+
+Cada perfume trae **una sola** etiqueta de estela, medida de Fragrantica una a
+una: 17 suaves, 65 medios, 29 fuertes. Eso deja «que te pregunten qué traes»
+con 29 perfumes de 111 contra los 82 del otro lado. Pesando 1 contra un olor
+que pesa 2, perdía todos los choques: el motor le quitaba en silencio lo que la
+persona había marcado. Se cumplía el 45%.
+
+Con peso 2: cumplimiento 66%, influencia 66%, y el solape entre sus dos
+opciones baja del 59% al 34%. **Los fallos medios no suben.** Lo que cuesta:
+88 perfiles pierden el olor pedido, y los 88 ganan la estela a cambio — nadie
+lo pierde gratis, y otros 225 la ganan sin pagar nada.
+
+A peso 3 llegaría al 83%, pero el olor caería al 85%, y el olor es la única
+pregunta que decide si le va a gustar. Ahí no se va.
+
+### El riesgo es un eje, no tres banderas
+
+«¿Vas a lo seguro o te arriesgas?» es una sola escala, y el dato eran tres
+etiquetas sueltas que se contradecían entre sí. Ahora `build-catalog.py` ordena
+el catálogo por consenso (`safe` + `viral` − `bold` − `strong/intense`) y lo
+parte por la mediana, en `p.risk`. Cada perfume cae en un lado y solo uno.
+
+La pregunta pasó de tres opciones a dos: «algo menos visto» vivía en medio de
+un eje, y en medio de un eje no hay nada que elegir. Con tres opciones tampoco
+se arreglaba —partir 122 perfumes en tres deja 40 por opción y el motor ya no
+puede honrarla a la vez que las otras siete, cumplimiento 66%—. Partido en dos
+aguanta en 73%, con la influencia subiendo del 38% al 47% y el solape entre
+opciones cayendo del 63% al 43%.
+
+Los tags originales **no se tocaron**: `premium` sigue alimentando la burbuja
+de «Huele carísimo». El eje viaja aparte, igual que `school` y `lasts`.
+
+De paso murió `riskSignal`, que puntuaba `rotation` y `high-stock` —niveles del
+almacén de Miami, que no dicen nada de lo que hay aquí— y una lista de marcas
+de la que **ocho de nueve no existen en este inventario** (Tom Ford, Versace,
+Dior, Chanel, Prada, Mancera, Creed, Carolina Herrera), además de premiar como
+«menos visto» justo a las marcas más vistas del mundo.
 
 ### El orden lo decide cuántas respuestas cumple
 
@@ -44,13 +122,13 @@ ninguna. **Pasaba en el 17% de los perfiles; ahora es 0%.**
 Era un ratio comprimido en la banda 61-97: nunca bajaba de 73 y la mediana era
 87. Un perfume que fallaba dos de tres cosas salía con un 84% igual de
 convincente que uno perfecto. Ahora el grueso del número son las respuestas que
-cumple de verdad y el encaje fino mueve los últimos quince puntos. **Ya baja a
-49% y uno de cada cinco resultados sale por debajo de 80.**
+cumple de verdad y el encaje fino mueve los últimos quince puntos. **Baja
+hasta 31%, la mediana es 85 y el 44% de los resultados sale por debajo de 80.**
 
 > Esto es un cambio visible. Los porcentajes bajos van a aparecer, y después de
 > meses viendo 80-90 se leen como un fallo. No lo son.
 
-### El resultado dice lo que NO cumple
+### El resultado dice lo que NO cumple, y por qué
 
 Existía ese aviso, pero vivía en el reverso detrás de «¿Por qué este?», así que
 nadie lo veía. Ahora va en la cara de delante y nombra **la opción que la
@@ -59,13 +137,40 @@ persona tocó**, no la dimensión interna:
 > **Pediste de diseñador, que se note mucho y floral.** Este no cumple esas,
 > pero es lo más cercano que tenemos.
 
+Debajo va el motivo, que es lo que evita que se lea como un fallo del motor:
+
+> Tenemos 2 florales, pero ninguno encaja con «hombre».
+>
+> Tenemos 18 para el día a día, pero cruzados con «que se note mucho» quedan 4,
+> y no encajaban con el resto.
+
+Lo calcula `engine.porQueNo(clave, respuestas)`: cuenta cuántos perfumes
+cumplen esa respuesta y busca **cuál de las otras** estrangula el pool. No
+sirve decir «no hay florales» cuando hay 21; sirve decir que cruzados con la
+estela quedan dos. No hay ni una frase cableada: si dice 2, es que hay 2 en
+`catalog.json` ahora mismo.
+
+Dos reglas de la implementación, las dos aprendidas rompiéndolas:
+
+- **Se explica solo UNA**, la que más pesa de las que fallan. Tres motivos
+  encadenados dejan de ser una explicación y son una lista de excusas.
+- **Cuando no hay cuello de botella claro, se calla.** Si el cruce más
+  estrecho todavía deja más de 4 candidatos, no se inventa una razón. Cubre
+  el **94%** de los fallos; el 6% restante se queda sin motivo a propósito,
+  porque un motivo falso es peor que ninguno.
+
 ### La escuela filtra, no puntúa
 
 Es una elección categórica que se verifica de un vistazo, igual que el género.
 Como dimensión blanda fallaba el 10% de las veces. Ahora filtra, con repliegue
-si dejara menos de 12 candidatos. **Cinco de las seis combinaciones de
-escuela×género están al 100%.** La sexta, `unisex + diseñador`, al 0%: no hay
-ni un perfume unisex de diseñador en el catálogo.
+si dejara menos de 12 candidatos. **Las seis combinaciones de escuela×género
+están al 100%**, porque la única que no podía estarlo —`unisex + diseñador`, de
+la que no hay ni un perfume— ya no se puede contestar: la interfaz la apaga.
+
+> Este repliegue de 12 candidatos es el que hacía fallar la escuela sin avisar.
+> Con `unisex` no llegaba a 12 de diseñador (había 0), así que el filtro se
+> caía y salía un árabe. Si algún día se toca `MINIMO_ESCUELA`, comprobar que
+> no reabre ese agujero por otro lado.
 
 ### Los unisex entran en las búsquedas de hombre y de mujer
 
@@ -100,7 +205,9 @@ Todo esto salió de una ronda de pruebas con clientes reales.
 | De marca conocida | **De diseñador** | idem |
 | Ni idea | *(eliminada)* | idem |
 | Me da igual | **No tengo preferencia** | sonaba brusco |
-| ¿Cuánto quieres que te dure? | **¿Ligero o con cuerpo?** | ver abajo |
+| ¿Cuánto quieres que te dure? | **¿Ligero o con presencia?** | ver abajo |
+| A lo seguro / Algo menos visto / Que llame la atención | **A lo seguro / Que llame la atención** | las tres se pisaban (§2) |
+| *(sin hints en «Para quién»)* | **hint en las 22 opciones** | ver abajo |
 
 **La de duración era una pregunta trampa.** Nadie contesta «quiero que se me
 vaya rápido», así que todo el mundo marcaba «todo el día» y los 47 perfumes
@@ -109,6 +216,51 @@ se calcula contando notas de fondo contra notas volátiles, o sea que quiere
 decir **más fresco y menos denso**, no «peor». Ahora la pregunta es sobre cuánto
 pesa, y el ligero se presenta por lo que gana —se puede repetir sin que se
 acumule— y no por lo que pierde.
+
+### Ninguna opción promete lo que no hay (21 de septiembre)
+
+Auditando las ocho preguntas contra el inventario aparecieron tres cosas que
+prometían de más. Las tres están arregladas.
+
+**«De diseñador» era imposible al pedir unisex.** Los 21 unisex del catálogo
+son todos árabes, así que el 100% de las veces llegaba un árabe con un «pediste
+de diseñador» tachado debajo. Ahora la opción se apaga y se dice por qué.
+
+No hay una lista de casos prohibidos: `engine.catalogoDe(clave, valor,
+respuestas)` le pregunta al inventario cuántos perfumes podrían cumplir esa
+opción con lo ya contestado, y si da cero la interfaz la desactiva. **El día
+que entre un unisex de diseñador, la opción se enciende sola.** Si cambias de
+idea y vuelves atrás, `limpiarSinCatalogo()` borra la respuesta que se quedó
+sin catálogo, para que no siga guardada e invisible.
+
+**El hint de «salir de noche» prometía «oud, cuero, tabaco, café».** Esos cuatro
+acordes son dominantes en **nueve perfumes de 122**, y solo el 8% de quien pedía
+noche recibía alguno. Lo grave no era prometer de más: quien no quiere cuero
+leía eso y no marcaba «noche» aunque fuera su respuesta. El hint no describía
+mal la salida, **corrompía la entrada**. Lo que la opción mueve de verdad es la
+presencia (proyecta fuerte 29% → 39%, con cuerpo 59% → 71%), no las notas.
+Reescrito desde lo que llega: del 8% al 67%.
+
+**Faltaban hints en «Para quién».** El comentario del archivo decía que ahí no
+había nada que aclarar. Sí lo había, y era lo que más condiciona el resto:
+quien marca «Unisex» cree que amplía y se queda con **16 perfumes de 111**, los
+16 árabes — que es por lo que «de diseñador» se apaga después. Hombre abre 71 y
+mujer 56, porque en los dos entran los unisex. Ahora lo dicen.
+
+> **Las 22 opciones tienen hint, `LABELS` y `PLURALES`.** La opción sin hint es
+> la que nadie revisa, y ahí es donde se cuela lo que promete de más. Hay una
+> comprobación de esto en el cierre de §7.
+
+### Los enlaces compartidos sobreviven a quitar una opción
+
+El código de la URL es la **posición** de la opción, así que pasar «La elección»
+de tres opciones a dos habría cambiado en silencio lo que reconstruye cada
+enlace ya enviado: el índice 1 (que era «algo menos visto») habría pasado a
+significar otra cosa, y el 2 no existiría.
+
+Por eso una pregunta puede declarar `legacy`, una tabla de índices antiguos.
+«La elección» lleva `['safe', 'strong', 'strong']`. **Si alguna vez quitas o
+reordenas opciones de una pregunta, esto no es opcional.**
 
 **Y se quitaron las generalizaciones sobre escuelas.** El texto decía que los
 árabes son más dulces y fuertes y los de diseñador más discretos. Medido sobre
@@ -151,8 +303,38 @@ tenemos → migas**, con un aviso fijo al pie que invita a bajar.
 - **Un perfume sin foto**: Flavia Ampario.
 - `stock: 1` en los 122. Es una bandera de «está en el inventario», **no una
   cantidad**. Si se vende el último, este archivo no se entera.
-- **Cero perfumes unisex de diseñador.** Es el hueco que hace fallar una de las
-  seis combinaciones.
+- **Cero perfumes unisex de diseñador.** Los 21 unisex son todos árabes. Ya no
+  hace fallar nada porque la opción se apaga, pero sigue siendo un hueco real
+  del inventario.
+
+### Campos derivados que calcula `build-catalog.py`
+
+No están en la fuente: se calculan al construir y viajan en cada producto. El
+motor no debe recalcularlos ni llevar listas que se desactualizan solas.
+
+| campo | qué es | reparto actual |
+|---|---|---|
+| `school` | árabe o de diseñador, por marca | 71 / 51 |
+| `conc` | lo que dice el frasco | 81 lasting, 35 light, 6 max |
+| `lasts` | duración medida (fondo + estela + concentración) | se prefiere a `conc` |
+| `kind` | perfume, set o body spray | 111 / 11 |
+| `risk` | mitad de más consenso / mitad de menos | 61 / 61 |
+
+### Los cuellos de botella, medidos
+
+De los 111 que compiten, cuántos cumplen dos cosas a la vez. Esto es lo que
+decide qué respuestas se pueden servir y cuáles no:
+
+| huelen a… | son | y además proyectan |
+|---|---|---|
+| fresco | 45 | 11 |
+| dulce | 57 | 17 |
+| amaderado | 28 | 7 |
+| **floral** | **21** | **2** |
+
+**Dos frascos.** Esa es la única razón de que «floral» esté en 83% y no en 95%,
+y no se arregla tocando el motor: quien pide floral y que se note está pidiendo
+uno de dos. Si entran dos o tres florales con presencia, ese número sube solo.
 - Sin arreglar: los dos sets de Armaf tienen acordes idénticos copiados; el
   mismo término convive con y sin tilde (`citrico`/`cítrico`), corregido al
   pintar y no en los datos; `elegante` e `intenso` figuran como acordes sin ser
@@ -192,6 +374,25 @@ acertó **11 de 12** nombres mal escritos, sin coste ni latencia.
 atender), de diseñador (81%), ligero (80%), floral (79%), arriesgado (75%),
 para calor (74%).
 
+Dos que la auditoría del 21 de septiembre concreta:
+
+- **Florales con presencia.** Hay 21 florales y solo 2 proyectan. Es el cuello
+  de botella más estrecho del catálogo (§5).
+- **Unisex de diseñador.** Cero. Mientras sean cero, esa opción sigue apagada.
+
+**Lo siguiente de las preguntas**, por lo que dan:
+
+1. **«A lo seguro» está en 63% y «ligero» en 60%.** Son ahora las dos
+   respuestas que más se piden y menos se dan. Sin mirar a fondo todavía.
+2. **El clima no elige nada.** Influye un 40%, sus opciones «calor» y «ni frío
+   ni calor» devuelven el mismo #1 el 69% de las veces, y solapa un 74% con la
+   pregunta del olor: estás preguntando dos veces lo mismo. **Es la que hay que
+   quitar si alguna vez se baja de ocho preguntas a siete.**
+3. **La estela sigue siendo la más cara de servir.** Está en 82% global pero
+   «que te pregunten qué traes» en 66%, y el techo está cerca: forzando que el
+   ganador proyecte, los fallos en el resto suben de 1,43 a 1,67. No es un
+   error del motor, es que son 29 perfumes de 111.
+
 ---
 
 ## 7. Convenciones que conviene no romper
@@ -207,3 +408,33 @@ para calor (74%).
 - **Verificar antes de dar algo por bueno.** Las medidas salen de ejecutar el
   motor sobre bancos exhaustivos y de medir el DOM con Chrome headless, no de
   estimar mirando capturas.
+- **Ninguna cifra que vea el cliente se escribe a mano.** Los hints y los
+  motivos del resultado salen de `catalog.json` en vivo, así que cambian solos
+  al reconstruir. Si aparece un número literal en un texto de `questions.js`
+  que no venga del catálogo, es deuda: ese es el mecanismo exacto por el que el
+  hint de «salir de noche» acabó prometiendo cuatro acordes que casi no
+  tenemos.
+- **Una opción sin catálogo detrás se apaga, no se esconde.** Desaparecer una
+  opción que estaba hace un momento se lee como un fallo de la página. Y la
+  pregunta de si hay catálogo se la hace al inventario (`catalogoDe`), nunca a
+  una lista de casos escrita a mano.
+- **Antes de quitar o reordenar opciones de una pregunta, mirar `legacy`.** El
+  enlace compartido codifica la posición, no el valor.
+
+### Comprobación rápida de que nada se descuajeringó
+
+```
+node --check assets/js/engine.js assets/js/questions.js assets/js/ui.js
+python3 scripts/build-catalog.py          # reconstruye y reporta repartos
+```
+
+Y que las 22 opciones siguen completas:
+
+```js
+// node -e, importando questions.js
+for (const q of QUESTIONS) for (const o of q.options) {
+  if (!o.hint)                              faltan.push('sin hint: '  + o.value);
+  if (o.value !== 'none' && !LABELS[o.value])   faltan.push('sin label: ' + o.value);
+  if (o.value !== 'none' && !PLURALES[o.value]) faltan.push('sin plural: '+ o.value);
+}
+```

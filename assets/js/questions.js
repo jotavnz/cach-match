@@ -60,9 +60,13 @@ export const QUESTIONS = [
        *  salida, corrompia la entrada.
        *
        *  Lo que la opcion mueve de verdad, comparada con "dia a dia": la
-       *  presencia (proyecta fuerte 23% -> 35%, con cuerpo 58% -> 69%), no
-       *  las notas. Y lo que llega son maderas (31%), dulces (21%) y
-       *  ambarados (12%), que de esos si hay: 28, 36 y 6. */
+       *  presencia (proyecta fuerte 29% -> 39%, con cuerpo 59% -> 71%), no
+       *  las notas. Y lo que llega son maderas, dulces y ambarados, que de
+       *  esos si hay: 28, 36 y 6. Este hint se cumple el 67% de las veces;
+       *  el que prometia oud y cuero, el 8%.
+       *
+       *  Las cifras son de despues de subir la estela a peso 2. Si se
+       *  vuelve a tocar un peso, hay que remedirlas. */
       { value: 'party',  label: 'Para salir de noche',
         hint: 'Tu versión de noche: con más cuerpo y que se note más. Maderas, ámbar y dulces densos.' }
     ]
