@@ -517,6 +517,17 @@ falta: la pieza más grande de la tira mide **97×112 CSS** y los círculos de
 acorde **73×73**, medido sobre la interfaz real, así que 340 cubre una
 pantalla 3x (291) con margen.
 
+**Antes de escalar corta el 12% de abajo.** Las fotos vienen con el nombre de
+la nota quemado en la imagen, en blanco sobre la esquina inferior izquierda, y
+la tarjeta pinta encima su propia etiqueta: el nombre salía dos veces, una
+torcida respecto a la otra. Medido sobre las 207, el texto empieza siempre
+entre el **91,2% y el 91,7%** de la altura —salen de la misma plantilla—, así
+que el 12% se lo lleva entero con unos 40 px de margen y el encuadre no se
+resiente: lo que se pierde es el borde de abajo, donde nunca está el motivo.
+
+> Si la próxima tanda de fotos viene **sin** el texto quemado, hay que bajar
+> `RECORTE_INFERIOR` a 0 o se estará tirando un 12% de imagen buena.
+
 **Los masters no van al repositorio** (`.gitignore`) ni al deploy
 (`.vercelignore`): son 37 MB que nadie descarga. Guárdalos aparte.
 
