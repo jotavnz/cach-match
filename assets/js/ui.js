@@ -708,10 +708,42 @@ function loQueNoCumple(top) {
   const fallos = engine.unmet(top, state.answers);
   if (!fallos.length) return '';
 
+  /*  El genero no es un fallo, es un matiz.
+   *
+   *  Cuando "para quien" sale incumplido, el ganador es SIEMPRE un unisex:
+   *  eligibleGenders() solo deja competir a los del genero pedido y a los
+   *  unisex, asi que no hay otra forma de fallarlo. Comprobado sobre los
+   *  2.304 perfiles: 87 fallan genero y en los 87 el ganador es unisex.
+   *
+   *  Decirle "pediste hombre y este no lo cumple" es delatar un detalle de
+   *  implementacion y, peor, desaconsejar un perfume que le hemos enseñado a
+   *  proposito. Se le dice lo que es y se le deja decidir.
+   *
+   *  "Te puede servir" y no "te sirve igual": los unisex de este catalogo
+   *  incluyen perfumes que tiran claramente a un lado, y eso ya salio en
+   *  pruebas con personas (ver el comentario de eligibleGenders).
+   */
+  const esUnisex = fallos.includes('person');
+  const reales = fallos.filter(k => k !== 'person');
+
+  const nota = esUnisex
+    ? `<p class="ojo">Pediste <b>${esc(dicho('person'))}</b> y este es
+        <b>unisex</b>, así que también te puede servir.</p>`
+    : '';
+
+  if (!reales.length) return nota;
+
   // Se prefiere la version CORTA de la respuesta: la etiqueta de la opcion
   // puede ser una frase entera ("Que te pregunten qué traes") y encadenar
   // tres de esas no hay quien lo lea.
-  const dichos = fallos.map(dicho);
+  /*  Cada respuesta va en su propia negrita, no la lista entera en una.
+   *
+   *  Dos etiquetas llevan "y" dentro -- "fresco y limpio" y "ligero y
+   *  fresco" -- asi que al unirlas con otra "y" salia "Pediste ligero y
+   *  fresco y calor", que se lee como tres cosas. En negrita por separado
+   *  se ve donde acaba cada una sin tocar las etiquetas, que tienen que
+   *  seguir diciendo lo mismo que la opcion de la pregunta. */
+  const dichos = reales.map(k => `<b>${esc(dicho(k))}</b>`);
 
   const lista = dichos.length === 1 ? dichos[0]
     : dichos.slice(0, -1).join(', ') + ' y ' + dichos[dichos.length - 1];
@@ -723,17 +755,23 @@ function loQueNoCumple(top) {
       : 'Este no cumple esas, pero es lo más cercano que tenemos.';
 
   /*  El motivo se da de la que MAS pesa de las que fallan: es la que mas le
-   *  va a doler y la que mas explicacion merece. */
-  const peor = [...fallos].sort((x, y) => engine.PESOS[y] - engine.PESOS[x])[0];
+   *  va a doler y la que mas explicacion merece. El genero no entra, por lo
+   *  mismo que no entra arriba. */
+  const peor = [...reales].sort((x, y) => engine.PESOS[y] - engine.PESOS[x])[0];
   const motivo = motivoDe(peor);
 
-  return `<p class="ojo">Pediste <b>${esc(lista)}</b>. ${cola}</p>` +
+  return nota +
+         `<p class="ojo">Pediste ${lista}. ${cola}</p>` +
          (motivo ? `<p class="ojo-por">${motivo}</p>` : '');
 }
 
 function advice(top) {
   const rs = engine.reasons(top, state.answers);
-  const pool = APERTURAS[BANDA(engine.unmet(top, state.answers).length)];
+  /*  El genero no cuenta como fallo para elegir la apertura, igual que no
+   *  cuenta abajo: un unisex para quien pidio hombre no es un incumplimiento,
+   *  y abrir con "se deja una cosa" por eso seria darle la razon al reves. */
+  const fallan = engine.unmet(top, state.answers).filter(k => k !== 'person');
+  const pool = APERTURAS[BANDA(fallan.length)];
   // La eleccion depende del perfume y de las respuestas, no del azar: al
   // volver a la misma URL o al recargar, el texto es el mismo. Un consejo que
   // cambia solo al repintar la pantalla se nota falso.

@@ -161,6 +161,21 @@ cabe en una línea.
 > notan mucho») que existía solo para sostener la frase larga; al acortarla se
 > quedó sin uso y se borró.
 
+**El género no es un fallo, es un matiz.** Cuando «para quién» sale
+incumplido, el ganador es **siempre** un unisex: `eligibleGenders()` solo deja
+competir a los del género pedido y a los unisex, así que no hay otra forma de
+fallarlo (comprobado: 87 perfiles fallan género y en los 87 el ganador es
+unisex). Decirle *«pediste hombre y este no lo cumple»* es delatar un detalle
+de implementación y, peor, desaconsejar un perfume que le hemos enseñado a
+propósito. Ahora dice:
+
+> Pediste **hombre** y este es **unisex**, así que también te puede servir.
+
+«Te puede servir» y no «te sirve igual»: los unisex de este catálogo incluyen
+perfumes que tiran claramente a un lado, y eso ya salió en pruebas con
+personas. El género tampoco cuenta para elegir la frase de apertura, o abrir
+con «se deja una cosa» le daría la razón al revés.
+
 Dos reglas de la implementación, las dos aprendidas rompiéndolas:
 
 - **Se explica solo UNA**, la que más pesa de las que fallan. Tres motivos
@@ -341,6 +356,13 @@ Y dos cosas del párrafo en sí:
 > los perfiles.** Ahora todas van detrás del mismo `cumple(dim)`, que es
 > `unmet()`. Cero contradicciones, y solo 1 párrafo de 2.304 pierde su
 > segunda cláusula.
+
+> **Cada respuesta va en su propia negrita, no la lista entera en una.** Dos
+> etiquetas llevan «y» dentro —«fresco y limpio» y «ligero y fresco»— así que
+> al unirlas con otra «y» salía *«Pediste ligero y fresco y calor»*, que se lee
+> como tres cosas. En negrita por separado se ve dónde acaba cada una, sin
+> tocar las etiquetas: tienen que seguir diciendo lo mismo que la opción de la
+> pregunta.
 
 > Regla que se rompió y hubo que reponer: **ninguna cláusula lleva «y», comas
 > ni dos puntos dentro.** Se cosen con «y», así que una conjunción dentro
