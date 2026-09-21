@@ -570,9 +570,38 @@ Falta la politica de INSERT sobre `cm_votes`. La tabla y los permisos si estan
 solo falta esa politica. Se creaba en `03_votos_y_admin.sql` y se volvia a
 crear en `05_arreglo.sql`, asi que aquella corrida no llego o algo la deshizo.
 
-**Arreglo: correr `supabase/06_voto_rechazado.sql`** en el SQL Editor del
-proyecto `jxdisdkaduzpzqtcpgiv`. Imprime las politicas antes y despues, para
-que quede visto que quedaron las dos.
+Se corrio `supabase/06_voto_rechazado.sql` y eso quedo arreglado. **Pero el
+voto seguia dando 401**, y la causa era otra encima de la primera.
+
+### El upsert no funciona con RLS y sin politica de SELECT
+
+Medido contra produccion con el mismo cuerpo, cambiando solo la forma:
+
+| lo que se manda | respuesta |
+|---|---|
+| INSERT pelado | **409** clave foranea — o sea, la RLS deja pasar |
+| INSERT + `merge-duplicates` | 401 |
+| `on_conflict` + `ignore-duplicates` (DO NOTHING) | 401 |
+| `on_conflict` + `merge-duplicates` (DO UPDATE) | 401 |
+| PATCH a ciegas | **204** — tambien deja pasar |
+
+Con RLS activa y sin politica de SELECT, PostgREST responde 401 a **cualquier**
+`on_conflict`, hasta al DO NOTHING. Darle esa politica abriria la tabla de
+votos a la llave anon, que es publica y esta a la vista en `track.js`.
+
+**Asi que se rodea: nada de upsert.** `track.js` hace INSERT y, si el indice
+unico devuelve `23505`, UPDATE por `match_client_id`. Sigue habiendo un voto
+por resultado —lo garantiza el indice, igual que antes— y no hay que abrir
+nada ni correr mas SQL.
+
+Probado con Chrome headless contra un servidor que imita a la base de verdad
+(indice unico, y 401 a cualquier `on_conflict`):
+
+| caso | llamadas | queda en la base |
+|---|---|---|
+| votar 4 y cambiar a 2 | `POST 4` → `PATCH 2` | un voto de 2 |
+| ya habia voto de otra carga | `POST`→23505 → `PATCH 4` | un voto de 4 |
+| la base rechaza | `POST`→401, y «Reintentar» reintenta | nada |
 
 ### Como comprobarlo sin ensuciar la base
 
@@ -583,6 +612,9 @@ escribe ninguna fila** en ninguno:
 - **401 `new row violates row-level security policy`** → falta la politica.
 - **409 clave foranea** → la politica esta bien; la sesion es la que no existe,
   que es lo esperado en una prueba.
+
+Hay que mandarlo **sin** `on_conflict` y **sin** `Prefer: resolution=`, o el
+401 dira lo mismo por el otro motivo y no se distingue nada.
 
 ```
 curl -i -X POST "$URL/rest/v1/cm_votes?on_conflict=match_client_id" \

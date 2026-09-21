@@ -193,36 +193,86 @@ const TRACKER = (() => {
     } catch (e) { console.warn('[track] match', e); }
   }
 
+  /* Los match_client_id que ya tienen voto insertado en esta pagina: el
+     siguiente cambio de opinion sobre el mismo resultado es un UPDATE. */
+  const votados = new Set();
+
   /**
-   * El voto de las estrellas.
+   * El voto de las estrellas: INSERT, y UPDATE si ya habia uno.
    *
-   * Va con upsert sobre match_client_id en vez de un INSERT normal: si alguien
-   * toca 3 estrellas y despues 5, tiene que quedar UN voto de 5, no dos votos
-   * que se promedian entre si y ensucian la metrica.
+   * NO va con upsert, aunque seria lo natural. Con RLS activa y sin politica
+   * de SELECT, PostgREST responde 401 "new row violates row-level security
+   * policy" a CUALQUIER `on_conflict`, incluso al DO NOTHING; el INSERT
+   * pelado pasa y el UPDATE a ciegas tambien. Comprobado contra produccion
+   * el 21/09/2026, las cuatro combinaciones. Darle la politica de SELECT que
+   * le falta abriria la tabla de votos a la llave anon, que es publica, asi
+   * que se rodea: el resultado es el mismo y no se abre nada.
+   *
+   * Sigue habiendo UN voto por resultado: lo garantiza el indice unico sobre
+   * match_client_id, y el 23505 que devuelve es justo la señal de que toca
+   * actualizar en vez de insertar.
    */
   function vote(row) {
     try {
       return ready.then(() => {
         // Con ?notrack=1 no hay nada que guardar ni nada que pueda fallar.
         if (!ENABLED) return true;
-        return fetch(SUPABASE_URL + '/rest/v1/cm_votes?on_conflict=match_client_id', {
-          method: 'POST',
-          headers: { ...HEAD, Prefer: 'resolution=merge-duplicates,return=minimal' },
-          body: JSON.stringify({ session_id: sid, ...row })
-        }).then(r => {
-          if (!r.ok) {
-            return r.text().then(t => {
-              errs++; badge();
-              console.warn('[track] cm_votes ' + r.status, t);
-              return false;
-            });
-          }
-          sent++; badge();
-          if (DEBUG) console.log('[track] cm_votes OK', row);
-          return true;
-        }).catch(e => { errs++; badge(); console.warn('[track] red', e); return false; });
+        const id = row.match_client_id;
+        if (id && votados.has(id)) return parchearVoto(id, row);
+        return insertarVoto(row).then(ok => {
+          if (ok === true) { if (id) votados.add(id); return true; }
+          // 23505 = ya hay un voto para este resultado (recarga, otra
+          // pestaña). Entonces cambiar de opinion es actualizar el suyo.
+          if (ok === 'duplicado' && id) return parchearVoto(id, row);
+          return false;
+        });
       });
     } catch (e) { console.warn('[track] vote', e); return Promise.resolve(false); }
+  }
+
+  /** Inserta el voto. Devuelve true, 'duplicado' o false. */
+  function insertarVoto(row) {
+    return fetch(SUPABASE_URL + '/rest/v1/cm_votes', {
+      method: 'POST',
+      headers: HEAD,
+      body: JSON.stringify({ session_id: sid, ...row })
+    }).then(r => {
+      if (r.ok) {
+        sent++; badge();
+        if (DEBUG) console.log('[track] cm_votes INSERT OK', row);
+        return true;
+      }
+      return r.text().then(t => {
+        let code = '';
+        try { code = JSON.parse(t).code || ''; } catch {}
+        if (code === '23505') return 'duplicado';
+        errs++; badge();
+        console.warn('[track] cm_votes ' + r.status, t);
+        return false;
+      });
+    }).catch(e => { errs++; badge(); console.warn('[track] red', e); return false; });
+  }
+
+  /** Reescribe el voto de un resultado. A ciegas: no lee, no devuelve nada. */
+  function parchearVoto(id, row) {
+    const { match_client_id, ...campos } = row;
+    return fetch(SUPABASE_URL + '/rest/v1/cm_votes?match_client_id=eq.'
+                 + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: HEAD,
+      body: JSON.stringify(campos)
+    }).then(r => {
+      if (!r.ok) {
+        return r.text().then(t => {
+          errs++; badge();
+          console.warn('[track] cm_votes PATCH ' + r.status, t);
+          return false;
+        });
+      }
+      sent++; badge();
+      if (DEBUG) console.log('[track] cm_votes UPDATE OK', campos);
+      return true;
+    }).catch(e => { errs++; badge(); console.warn('[track] red', e); return false; });
   }
 
   addEventListener('visibilitychange', () => {

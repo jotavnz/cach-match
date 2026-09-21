@@ -1,27 +1,43 @@
 -- ============================================================================
 -- CACHE MATCH · el voto se rechaza: "new row violates row-level security"
 --
--- CORRER ESTE ARCHIVO COMPLETO en el SQL Editor del proyecto
--- jxdisdkaduzpzqtcpgiv. Es idempotente: se puede repetir sin romper nada.
+-- YA SE CORRIO, el 21/09/2026, y arreglo lo suyo. Se deja como registro.
+-- Es idempotente: se puede repetir sin romper nada.
 --
 --
--- QUE PASA
+-- QUE PASABA
 --
--- Cada estrella que alguien toca sale del navegador y vuelve con un 401:
+-- Cada estrella salia del navegador y volvia con un 401:
 --
 --   {"code":"42501","message":"new row violates row-level security policy
 --     for table \"cm_votes\""}
 --
--- Comprobado el 21/09/2026 contra la API de produccion, mandando un voto con
--- un session_id inexistente: si la RLS dejara pasar, el error seria de clave
--- foranea (409) y no de politica (401). O sea que ninguna estrella se ha
--- guardado nunca, y por eso el panel no muestra satisfaccion.
+-- Faltaba la politica de INSERT sobre cm_votes. Se creaba en 03 y se volvia a
+-- crear en 05; en la base no estaba.
 --
--- La tabla y los permisos SI estan: `select` sobre cm_votes con la llave anon
--- devuelve 200 con cero filas, que es exactamente lo que tiene que hacer. Lo
--- unico que falta es la politica de INSERT. Ya se creaba en 03 y se volvia a
--- crear en 05; en la base no esta, asi que aquella corrida no llego o algo la
--- deshizo despues.
+--
+-- LO QUE ESTE ARCHIVO **NO** ARREGLO, Y NO HACIA FALTA QUE ARREGLARA
+--
+-- Despues de correrlo, el INSERT pelado pasa —responde 409 de clave foranea,
+-- que es llegar hasta el final— pero el UPSERT seguia dando 401. Medido
+-- contra produccion, las cuatro combinaciones con el mismo cuerpo:
+--
+--   INSERT pelado .......................... 409  (RLS OK)
+--   INSERT + merge-duplicates .............. 401
+--   on_conflict + ignore-duplicates ........ 401   <- hasta el DO NOTHING
+--   on_conflict + merge-duplicates ......... 401
+--   PATCH a ciegas ......................... 204  (RLS OK)
+--
+-- O sea: con RLS activa y SIN politica de SELECT, PostgREST responde 401 a
+-- CUALQUIER `on_conflict`. El comentario de mas abajo dice que el GRANT basta
+-- para el upsert; eso es lo unico de este archivo que resulto ser falso.
+--
+-- La salida NO es darle la politica de SELECT que le falta: la llave anon es
+-- publica y esta a la vista en track.js, asi que eso abriria la tabla de votos
+-- a cualquiera. La salida es no usar upsert. Desde el commit que acompaña a
+-- esta nota, track.js hace INSERT y, si el indice unico devuelve 23505,
+-- UPDATE por match_client_id. Mismo resultado —un voto por match— sin abrir
+-- nada y sin mas SQL que correr.
 -- ============================================================================
 
 
@@ -50,11 +66,12 @@ create policy cm_votes_insert on public.cm_votes
 create policy cm_votes_update on public.cm_votes
   for update to anon, authenticated using (true) with check (true);
 
--- El SELECT de aqui NO abre la tabla, aunque lo parezca. PostgREST implementa
--- el upsert como INSERT ... ON CONFLICT DO UPDATE, y Postgres exige SELECT
--- para esa forma aunque no devuelva ninguna fila. El GRANT deja pasar la
--- sentencia; la RLS decide que filas se ven, y como no hay ninguna politica de
--- SELECT, leer con la llave anon sigue devolviendo cero filas.
+-- El GRANT de SELECT no abre la tabla: el privilegio deja pasar la sentencia y
+-- la RLS decide que filas se ven, y como no hay ninguna politica de SELECT,
+-- leer con la llave anon devuelve cero filas. Comprobado.
+--
+-- Lo que SI resulto falso es que con esto bastara para el upsert: no basta.
+-- Ver la cabecera. El GRANT se queda porque no sobra y no abre nada.
 grant select, insert, update on public.cm_votes to anon, authenticated;
 
 
