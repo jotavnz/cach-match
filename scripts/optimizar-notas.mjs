@@ -49,14 +49,34 @@ const RECORTE_INFERIOR = 0.12;
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-const fuentes = fs.readdirSync(ORIGEN)
+const todas = fs.readdirSync(ORIGEN)
   .filter(f => /\.(jpe?g|png|webp)$/i.test(f))
   .sort();
 
+/*  Dos archivos distintos pueden dar el mismo slug —'ámbar.jpg' y
+ *  'ambar.jpg', 'nuez moscada.jpg' y 'nuez-moscada.jpg'—, y antes el segundo
+ *  pisaba al primero sin decir nada. Paso: se quedaron cinco fotos viejas de
+ *  66 KB sobre las nuevas de 230. Ahora gana la mas reciente y se avisa. */
+const porSlug = new Map();
+const choques = [];
+for (const f of todas) {
+  const k = slug(path.parse(f).name);
+  const previo = porSlug.get(k);
+  if (!previo) { porSlug.set(k, f); continue; }
+  const mtime = x => fs.statSync(path.join(ORIGEN, x)).mtimeMs;
+  const gana = mtime(f) > mtime(previo) ? f : previo;
+  choques.push({ k, pierde: gana === f ? previo : f, gana });
+  porSlug.set(k, gana);
+}
+
+const fuentes = [...porSlug.values()].sort();
+
 let antes = 0, despues = 0;
+const escritas = [];
 for (const f of fuentes) {
   const entrada = path.join(ORIGEN, f);
   const salida = path.join(DESTINO, slug(path.parse(f).name) + '.webp');
+  const previo = fs.existsSync(salida) ? fs.readFileSync(salida) : null;
   antes += fs.statSync(entrada).size;
   const { width, height } = await sharp(entrada).metadata();
   await sharp(entrada)
@@ -64,10 +84,23 @@ for (const f of fuentes) {
     .resize(ANCHO, ALTO, { fit: 'cover', position: 'centre' })
     .webp({ quality: CALIDAD })
     .toFile(salida);
-  despues += fs.statSync(salida).size;
+  const ahora = fs.readFileSync(salida);
+  if (!previo) escritas.push(['nueva', f]);
+  else if (!previo.equals(ahora)) escritas.push(['cambia', f]);
+  despues += ahora.length;
 }
 
 const mb = b => (b / 1024 / 1024).toFixed(1);
 console.log(`${fuentes.length} imagenes -> corte del ${RECORTE_INFERIOR * 100}% por abajo, ${ANCHO}x${ALTO} webp q${CALIDAD}`);
 console.log(`  ${mb(antes)} MB  ->  ${mb(despues)} MB   (${(100 - 100 * despues / antes).toFixed(0)}% menos)`);
 console.log(`  media por imagen: ${Math.round(despues / fuentes.length / 1024)} KB`);
+
+if (choques.length) {
+  console.log(`\n  MISMO NOMBRE, DOS ARCHIVOS (${choques.length}) -- gana el mas reciente:`);
+  for (const c of choques) console.log(`    ${c.k}: ${c.gana}  (se ignora ${c.pierde})`);
+}
+const nuevas  = escritas.filter(e => e[0] === 'nueva');
+const cambian = escritas.filter(e => e[0] === 'cambia');
+console.log(`\n  nuevas: ${nuevas.length}   ·   redibujadas: ${cambian.length}   ·   iguales: ${fuentes.length - escritas.length}`);
+for (const [, f] of nuevas)  console.log(`    + ${f}`);
+for (const [, f] of cambian) console.log(`    ~ ${f}`);

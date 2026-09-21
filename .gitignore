@@ -27,3 +27,10 @@ desktop.ini
 # con `node scripts/optimizar-notas.mjs`. Los originales conviene guardarlos
 # fuera del repositorio; en git son 36 MB que nadie descarga para nada.
 assets/notas/
+
+# sharp, que solo usa scripts/optimizar-notas.mjs. Se instala cuando hace
+# falta (`npm i sharp`) y se borra sin pena: la web no tiene build, no
+# depende de node para nada y no debe empezar a depender.
+node_modules/
+package.json
+package-lock.json

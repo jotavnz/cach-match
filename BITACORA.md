@@ -622,6 +622,50 @@ el reintento.
 proyecto de Caché Match (`jxdisdkaduzpzqtcpgiv`). Cualquier migracion aplicada
 por ahi va a la base equivocada.
 
+### Las fotos de nota: como van y que falta
+
+`assets/notas/` son los masters (900x1125, fuera de git). `assets/img/notas/`
+es lo que sirve el navegador, y sale de correr:
+
+```
+npm i sharp && node scripts/optimizar-notas.mjs
+```
+
+El script dice ahora, al terminar, cuantas salieron **nuevas**, cuantas
+**redibujadas** (mismo nombre, master distinto) y cuantas quedaron iguales.
+Sin eso no habia forma de saber que habia cambiado en una carpeta de 254.
+
+**Dos archivos con el mismo nombre.** `ámbar.jpg` y `ambar.jpg` dan el mismo
+slug, igual que `nuez moscada.jpg` y `nuez-moscada.jpg`. Antes el segundo
+pisaba al primero en silencio y se quedaron cinco fotos de 66 KB del 17/09
+encima de las nuevas de 230 KB. Ahora gana **la mas reciente** y se avisa en
+pantalla. Conviene borrar el duplicado viejo del master cuando salga el aviso.
+
+**Cobertura hoy: 228 fotos para 239 notas distintas, el 98,6% de las 1.104
+menciones.** Se mide con el modulo de verdad, no con una copia de sus reglas:
+
+```js
+import { IMAGENES, IMAGENES_FAMILIA } from './assets/js/notas.js';
+// una nota esta cubierta si IMAGENES[pelado(nota)] existe
+```
+
+Las 11 que faltan son 16 menciones, y seis de ellas —dulce, amaderado,
+limpio, verde, floral, frutal— son palabras de ACORDE que se colaron en la
+lista de notas: ya caen en la imagen de familia, que es la misma idea. Las
+cinco de verdad son **ahumado (2), elegante (2), resinas (1), cremoso (1) y
+fresco (1)**.
+
+**Las dos tiras no pintan lo mismo, y conviene no confundirlas:**
+
+| donde | que pinta | de donde sale la imagen |
+|---|---|---|
+| `.shot-notas`, en la imagen compartible | NOTAS con foto primero | `IMAGENES` — fotos reales |
+| `.acordes`, en el frente de la tarjeta | los `accords` del perfume | `IMAGENES_FAMILIA` — **degradados planos** |
+
+O sea que los circulos del frente NO son fotografias: son las doce imagenes
+`f-*.webp`, que son manchas de color generadas. Cambiarlas por fotos es lo
+unico que queda para que el frente deje de verse generico, y son doce.
+
 ## 6. Pendiente
 
 **Antes de producción**
