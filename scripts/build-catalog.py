@@ -159,6 +159,42 @@ def read_corrections(path):
     return fixes
 
 
+# -------------------------------------------------------------- riesgo ---
+# "¿Vas a lo seguro o te arriesgas?" es UN eje, y hasta ahora el dato eran
+# tres banderas sueltas: `safe` (90 productos), `premium` (82) y `bold` (55)
+# sobre 122. Se pisaban -- 47 perfumes llevaban `safe` y `premium` a la vez,
+# que es una contradiccion -- y el resultado era una pregunta que no elegia
+# nada: medido sobre los 3.888 perfiles, sus tres opciones devolvian el mismo
+# #1 el 62-64% de las veces.
+#
+# Aqui se convierte en lo que la pregunta dice que es: un orden, de mas
+# consenso a menos, partido por la mitad. Cada perfume cae en un lado y solo
+# uno. Medido: la influencia de la pregunta sube del 37% al 57% y el solape
+# entre opciones baja del 63% al 43%.
+#
+# Los tags originales no se tocan: `premium` sigue alimentando la burbuja de
+# "Huele carisimo" y los demas siguen puntuando. Esto viaja aparte, en
+# `p["risk"]`, igual que `school` y `lasts`.
+
+def consenso(p):
+    """Cuanta gente lo lleva sin pensarlo, menos cuanto se sale de la norma."""
+    t = set(p.get("tags") or [])
+    return ((1 if "safe" in t else 0)
+            + (1 if "viral" in t else 0)
+            - (1 if "bold" in t else 0)
+            - (1 if t & {"strong", "intense"} else 0))
+
+
+def assign_risk(products):
+    """Parte el catalogo por la mediana del consenso. Relativo a proposito:
+    "menos visto" solo significa algo comparado con el resto de lo que hay."""
+    orden = sorted(products, key=lambda p: (-consenso(p), p["sku"]))
+    mitad = len(orden) // 2
+    for i, p in enumerate(orden):
+        p["risk"] = "safe" if i < mitad else "strong"
+    return Counter(p["risk"] for p in products)
+
+
 def apply_presence(tags, presence):
     """Deja una sola etiqueta de presencia, la revisada."""
     kept = [t for t in tags if t not in PRESENCE_TAGS]
@@ -313,6 +349,8 @@ def main():
             con_frag += 1
         out.append(producto)
 
+    reparto_riesgo = assign_risk(out)
+
     out.sort(key=lambda p: (p["brand"].lower(), p["model"].lower()))
 
     payload = {
@@ -333,6 +371,7 @@ def main():
     aplicadas = sum(1 for p in out if p["part"] in fixes)
     print(f"  correcciones de presencia aplicadas: {aplicadas} de {len(fixes)}")
     print(f"  genero:   {dict(Counter(p['gender'] for p in out))}")
+    print(f"  riesgo:   {dict(reparto_riesgo)}")
     print(f"  con datos reales de Fragrantica: {con_frag}")
     if regendered_list:
         print(f"  genero corregido por tags ({len(regendered_list)}):")

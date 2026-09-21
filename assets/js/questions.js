@@ -5,6 +5,11 @@
  * Cada opcion declara el `value` que consume su señal correspondiente.
  *
  * `hard: true`  -> filtro duro, descarta candidatos.
+ * `agotada`     -> texto que se enseña cuando el catalogo no tiene ni un
+ *                  perfume capaz de cumplir esa opcion con lo ya contestado.
+ *                  La opcion se desactiva; quien pregunta ve por que.
+ * `legacy`      -> indices de opcion de versiones anteriores, para que un
+ *                  enlace compartido entonces siga reconstruyendo lo mismo.
  * `skippable`   -> muestra "Skip" en la barra superior.
  * `multi: true` -> multi-seleccion.
  * `hint`        -> lo que el cliente ve al tocar el signo de interrogacion.
@@ -34,8 +39,19 @@ export const QUESTIONS = [
         hint: 'El trabajo entra aquí. Algo cómodo, que no moleste en un sitio cerrado ni te canse a media tarde.' },
       { value: 'date',   label: 'Para una cita',
         hint: 'Cálido y cercano. De los que se notan cuando alguien se te acerca, no desde la puerta.' },
+      /*  El hint decia "Oud, cuero, tabaco, cafe". Esos cuatro acordes son
+       *  dominantes en NUEVE perfumes de 122, y medido sobre los 1.296
+       *  perfiles que piden noche solo el 8% recibia alguno. El daño no era
+       *  solo prometer de mas: quien no quiere cuero leia eso y no marcaba
+       *  "noche" aunque fuera su respuesta. El hint no describia mal la
+       *  salida, corrompia la entrada.
+       *
+       *  Lo que la opcion mueve de verdad, comparada con "dia a dia": la
+       *  presencia (proyecta fuerte 23% -> 35%, con cuerpo 58% -> 69%), no
+       *  las notas. Y lo que llega son maderas (31%), dulces (21%) y
+       *  ambarados (12%), que de esos si hay: 28, 36 y 6. */
       { value: 'party',  label: 'Para salir de noche',
-        hint: 'Tu versión de noche: más oscuro y más rico. Oud, cuero, tabaco, café.' }
+        hint: 'Tu versión de noche: con más cuerpo y que se note más. Maderas, ámbar y dulces densos.' }
     ]
   },
   {
@@ -95,7 +111,13 @@ export const QUESTIONS = [
       { value: 'arabic',   label: 'Árabe',
         hint: 'Casas de Oriente Medio: Lattafa, Armaf, Afnan, Rasasi. Suelen tener más cuerpo, aunque también las hay frescas y ligeras.' },
       { value: 'designer', label: 'De diseñador',
-        hint: 'Las casas de siempre: Armani, Givenchy, Calvin Klein, Paco Rabanne. Aquí encuentras más frescos y florales donde elegir.' },
+        hint: 'Las casas de siempre: Armani, Givenchy, Calvin Klein, Paco Rabanne. Aquí encuentras más frescos y florales donde elegir.',
+        /*  Se apaga sola cuando no hay catalogo detras. Hoy pasa al pedir
+         *  unisex: los 21 unisex del inventario son todos arabes, y dejar
+         *  la opcion viva significaba prometer algo que el 100% de las
+         *  veces acababa en un arabe. El texto lo dice y no se esconde.
+         *  `{person}` lo rellena la UI con la respuesta anterior. */
+        agotada: 'Ahora mismo no tenemos perfumes {person} de diseñador.' },
       { value: 'none',     label: 'No tengo preferencia',
         hint: 'Te mostramos lo mejor de las dos. Es la opción que más abanico te deja.' }
     ]
@@ -103,15 +125,33 @@ export const QUESTIONS = [
   {
     key: 'risk',
     eyebrow: 'La elección',
+    /*  Eran tres opciones y ahora son dos.
+     *
+     *  "Algo menos visto" vivia en medio de "a lo seguro" y "que llame la
+     *  atencion", y en medio de un eje no hay nada que elegir: medido sobre
+     *  los 3.888 perfiles, las tres opciones devolvian el mismo #1 el 62-64%
+     *  de las veces. El dato tenia la culpa -- eran tres etiquetas sueltas y
+     *  47 perfumes llevaban dos a la vez -- pero con tres opciones tampoco
+     *  se arreglaba: partir 122 perfumes en tres deja 40 por opcion y el
+     *  motor ya no puede honrarla a la vez que las otras siete (cumplimiento
+     *  66%). Partido en dos: influencia 37% -> 57%, solape 63% -> 43% y el
+     *  cumplimiento aguanta en 78%.
+     *
+     *  Los que pedian "menos visto" caen en "que llame la atencion": es el
+     *  lado del catalogo que menos gente lleva, que es lo que pedian. */
     title: '¿Vas a lo seguro o te arriesgas?',
     helper: 'Para regalar conviene algo que le guste a todos. Si es para ti, arriésgate.',
+    /*  Enlaces compartidos antes de pasar a dos opciones: el codigo de la
+     *  URL es la POSICION de la opcion, asi que al quitar una, el 1 y el 2
+     *  viejos apuntarian a otra cosa. Esta tabla traduce los indices de
+     *  entonces (0 seguro, 1 menos visto, 2 llama la atencion) y sigue
+     *  valiendo para los de ahora. */
+    legacy: ['safe', 'strong', 'strong'],
     options: [
       { value: 'safe',    label: 'A lo seguro',
-        hint: 'De los que le gustan a todo el mundo. Una apuesta segura.' },
-      { value: 'premium', label: 'Algo menos visto',
-        hint: 'Para no oler igual que los demás, pero sin pasarte.' },
+        hint: 'De los que le gustan a todo el mundo. Una apuesta segura, y la mitad del catálogo está aquí.' },
       { value: 'strong',  label: 'Que llame la atención',
-        hint: 'De los que o encantan o no. No hay término medio.' }
+        hint: 'La otra mitad: los que menos gente lleva. O encantan o no, no hay término medio.' }
     ]
   },
   {
@@ -150,7 +190,7 @@ export const LABELS = {
   fresh: 'fresco y limpio', sweet: 'dulce', floral: 'floral', woody: 'a madera',
   close: 'que se note de cerca', statement: 'que se note mucho',
   arabic: 'árabe', designer: 'de diseñador', none: 'sin preferencia',
-  safe: 'a lo seguro', premium: 'menos visto', strong: 'que llame la atención',
+  safe: 'a lo seguro', strong: 'que llame la atención',
   light: 'ligero y fresco', lasting: 'con presencia'
 };
 

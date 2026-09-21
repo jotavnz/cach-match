@@ -201,6 +201,43 @@ function toggleHint(badge) {
   badge.setAttribute('aria-expanded', 'true');
 }
 
+/**
+ * Por que esta opcion no se puede elegir ahora mismo, o '' si si se puede.
+ *
+ * No hay lista de casos prohibidos: se le pregunta al catalogo. Si con lo
+ * que ya contesto no queda NI UN perfume capaz de cumplir esa opcion,
+ * ofrecerla es pedirle que elija algo que no podemos servir — y peor, el
+ * resultado le llegaria luego marcado como incumplido. Hoy solo salta en
+ * "unisex + de diseñador" (los 21 unisex del inventario son arabes); si
+ * entra inventario que lo tape, la opcion se enciende sola.
+ */
+function sinCatalogo(q, o) {
+  if (!o.agotada) return '';
+  if (engine.catalogoDe(q.key, o.value, state.answers) > 0) return '';
+  return o.agotada.replace('{person}', LABELS[state.answers.person] || '');
+}
+
+/**
+ * Borra las respuestas que dejaron de tener catalogo al cambiar otra.
+ *
+ * Hace falta porque se puede volver atras: alguien marca "de diseñador" y
+ * luego retrocede y cambia el genero a unisex. Sin esto la respuesta
+ * imposible se quedaba guardada, invisible, y el resultado le echaba en
+ * cara un "pediste de diseñador" que ya no podia elegir.
+ *
+ * Devuelve las claves que se borraron, para poder contarlas.
+ */
+function limpiarSinCatalogo() {
+  const fuera = [];
+  for (const q of QUESTIONS) {
+    const v = state.answers[q.key];
+    if (v === undefined) continue;
+    const o = q.options.find(x => x.value === v);
+    if (o && sinCatalogo(q, o)) { delete state.answers[q.key]; fuera.push(q.key); }
+  }
+  return fuera;
+}
+
 function renderQuestion() {
   const q = QUESTIONS[state.step - 1];
   show('quiz');
@@ -238,18 +275,22 @@ function renderQuestion() {
     const on = q.multi
       ? Array.isArray(current) && current.includes(o.value)
       : current === o.value;
+    const motivo = sinCatalogo(q, o);
     // El badge vive FUERA de la pildora, como hermano: la pildora se queda
     // limpia y el signo no compite con la etiqueta por la atencion.
-    const hint = o.hint ? `<button class="hint-badge" type="button"
+    // Una opcion agotada no lleva badge: la explicacion ya esta debajo y
+    // dos textos compitiendo por lo mismo se leen peor que uno.
+    const hint = (o.hint && !motivo) ? `<button class="hint-badge" type="button"
               data-act="hint" data-hint="${esc(o.hint)}"
               aria-expanded="false"
               aria-label="Qué significa ${esc(o.label)}">?</button>` : '';
-    return `<div class="opt" style="--i:${i}">
+    return `<div class="opt${motivo ? ' is-agotada' : ''}" style="--i:${i}">
               <button class="pill" aria-pressed="${on}"
+                ${motivo ? 'disabled aria-disabled="true"' : ''}
                 data-key="${esc(q.key)}" data-value="${esc(o.value)}"
                 data-multi="${q.multi ? '1' : '0'}">${esc(o.label)}</button>
               ${hint}
-            </div>`;
+            </div>${motivo ? `<p class="agotada-nota">${esc(motivo)}</p>` : ''}`;
   }).join('');
   el.qCol.style.setProperty('--n', q.options.length);
 
@@ -339,6 +380,13 @@ function pick(key, value, multi) {
   }
 
   state.answers[key] = value;
+
+  /*  Cambiar esta respuesta puede dejar otra sin catalogo detras (pasa al
+   *  volver atras y poner "unisex" con "de diseñador" ya marcado). Se borra
+   *  y se anota: si esto se dispara mucho, es que el orden de las preguntas
+   *  esta mal, no que el usuario se equivoque. */
+  const borradas = limpiarSinCatalogo();
+  if (borradas.length) trackEvent('respuesta_sin_catalogo', { payload: { borradas, por: key, valor: value } });
 
   trackEvent('answer', {
     step: state.step,
@@ -1468,8 +1516,11 @@ function decodeInto(code, requirePerson) {
   single.forEach((q, i) => {
     const ch = digits[i];
     if (!ch || ch === '-') return;
-    const opt = q.options[Number(ch)];
-    if (opt) a[q.key] = opt.value;
+    /*  `legacy` traduce los indices de cuando la pregunta tenia otras
+     *  opciones. Sin esto, quitar una opcion cambia en silencio lo que
+     *  reconstruye cada enlace ya compartido. */
+    const v = q.legacy ? q.legacy[Number(ch)] : q.options[Number(ch)]?.value;
+    if (v) a[q.key] = v;
   });
 
   const mask = parseInt(maskStr || '0', 36) || 0;
@@ -1709,7 +1760,7 @@ async function boot() {
   const q = location.hash.match(/^#\/q\/(\d+)(?:\/(.+))?$/);
   if (q) {
     const step = Math.max(1, Math.min(QUESTIONS.length, Number(q[1])));
-    if (q[2]) decodePartial(q[2]);
+    if (q[2]) { decodePartial(q[2]); limpiarSinCatalogo(); }
     state.step = step;
     renderQuestion();
     return;

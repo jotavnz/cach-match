@@ -253,20 +253,23 @@ function styleSignal(p, a) {
   return s;
 }
 
+/**
+ * Riesgo. Un eje, no tres banderas.
+ *
+ * Antes leia keywords: `safe` puntuaba `rotation` y `high-stock`, que son
+ * niveles del almacen de Miami y no dicen nada de aqui; y `premium`
+ * puntuaba una lista de marcas de la que OCHO DE NUEVE no existen en este
+ * inventario (tom ford, versace, dior, chanel, prada, mancera, creed,
+ * carolina) -- ademas de premiar como "menos visto" justo a las marcas mas
+ * vistas del mundo, que es al reves de lo que dice la opcion.
+ *
+ * Ahora lo resuelve `p.risk`, que build-catalog.py calcula partiendo el
+ * catalogo por la mediana del consenso. El signo se queda en la escala de
+ * las demas señales.
+ */
 function riskSignal(p, a) {
-  let s = 0;
-  if (a.risk === 'safe') {
-    s += addFor(p, ['safe', 'daily', 'soft', 'medium', 'rotation', 'high-stock', 'clean', 'fresh', 'floral'], 4.8);
-    s -= subFor(p, ['strong', 'intense', 'oud', 'leather', 'smoky', 'tobacco'], 5.1);
-  }
-  if (a.risk === 'premium') {
-    s += addFor(p, ['premium', 'designer', 'woody', 'amber', 'oud', 'tom ford', 'versace', 'carolina', 'dior', 'chanel', 'prada', 'armani', 'mancera', 'creed'], 5.9);
-    s -= subFor(p, ['body mist', 'splash'], 6);
-  }
-  if (a.risk === 'strong') {
-    s += addFor(p, ['strong', 'intense', 'party', 'night', 'oud', 'leather', 'smoky', 'gourmand', 'amber', 'tobacco'], 6.2);
-  }
-  return s;
+  if (!a.risk || !p.risk) return 0;
+  return p.risk === a.risk ? 12 : -9;
 }
 
 /* ------------------------------------------------------ señales nuevas ---- */
@@ -451,16 +454,14 @@ const VOCAB = {
     floral: ['floral'],
     woody:  ['woody', 'amber']
   },
-  /**
-   * `strong` apuntaba a las etiquetas de presencia, las mismas que usa la
-   * pregunta de estela: dos preguntas midiendo lo mismo. Ahora cada opcion
-   * lee una etiqueta propia derivada del perfil olfativo real.
+  /*
+   * El riesgo ya no vive aqui. Era `safe:['safe']`, `premium:['premium']`,
+   * `strong:['bold']`, tres etiquetas que se pisaban -- 47 perfumes de 122
+   * llevaban `safe` y `premium` a la vez -- y por eso las tres opciones
+   * devolvian el mismo #1 el 62-64% de las veces. Ahora es un campo unico,
+   * `p.risk`, y se resuelve en singleValueCredit como el genero o la
+   * escuela: o esta de ese lado del catalogo o no lo esta.
    */
-  risk: {
-    safe:    ['safe'],
-    premium: ['premium'],
-    strong:  ['bold']
-  }
 };
 
 /**
@@ -580,6 +581,7 @@ function dimensionCredit(p, dim, v) {
 function singleValueCredit(p, key, v) {
   if (key === 'person') return productGender(p) === v ? 1 : 0;
   if (key === 'school') return p.school === v ? 1 : 0;
+  if (key === 'risk')   return p.risk === v ? 1 : 0;
   if (key === 'concentration') {
     // `lasts` es la duracion derivada del perfume (fondo + estela +
     // concentracion), no la etiqueta del frasco. Ver frag_merge.duracion().
@@ -606,7 +608,7 @@ function singleValueCredit(p, key, v) {
 const WEIGHTS = { person: 1, school: 2, concentration: 1,
                   occasion: 1, climate: 1, sillage: 1, style: 2, risk: 1 };
 
-const SINGLE_VALUE = ['person', 'school', 'concentration'];
+const SINGLE_VALUE = ['person', 'school', 'concentration', 'risk'];
 
 /** Encaje total, ya ponderado. Es lo que ordena el ranking. */
 export function fitCount(p, a) {
@@ -736,6 +738,26 @@ function displayScore(fit, max, cumplidas, pedidas) {
   }
   const ratio = max > 0 ? fit / max : 0;
   return Math.max(SCORE_MIN, Math.min(97, Math.round(SCORE_MIN + ratio * SCORE_SPAN)));
+}
+
+/**
+ * Cuantos perfumes podrian cumplir `key = value` con lo ya contestado.
+ *
+ * Cero significa que la opcion no tiene catalogo detras: preguntarla es
+ * hacer elegir algo que no podemos servir. Sale de aqui y no de una lista
+ * fija de casos porque el inventario cambia: hoy no hay ningun unisex de
+ * diseñador (los 21 unisex son arabes), y el dia que entre uno la opcion
+ * se enciende sola.
+ */
+export function catalogoDe(key, value, a = {}) {
+  const base = { ...a, [key]: value };
+  let n = 0;
+  for (const p of PRODUCTS) {
+    if (!baseEligible(p, base)) continue;
+    if (key === 'person') { n++; continue; }
+    if (!unmet(p, { [key]: value }).includes(key)) n++;
+  }
+  return n;
 }
 
 export function candidateCount(a) {

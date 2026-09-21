@@ -711,6 +711,29 @@ img { display: block; max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .hint-bubble { animation: none; } }
 
+/* Una opcion sin catalogo detras. No se esconde: se apaga y se explica,
+   porque desaparecer una opcion que estaba hace un momento se lee como un
+   fallo de la pagina. */
+.opt.is-agotada .pill {
+  opacity: .42;
+  cursor: not-allowed;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--hairline-mid);
+}
+@media (hover: hover) {
+  .opt.is-agotada .pill:hover { transform: none; }
+}
+.agotada-nota {
+  max-width: 38ch;
+  margin: calc(var(--s-1) * -1) 0 var(--s-1) var(--s-4);
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--hairline-mid);
+  color: var(--ink-soft);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
 /* --- breadcrumb de respuestas --- */
 /* Sin cajas: filas separadas por una linea de 1px, que es lo que aguanta
    ocho elementos sin que el bloque parezca un enjambre de botones. */
