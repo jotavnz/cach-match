@@ -75,6 +75,27 @@ def canon(a):
     return CANON.get(a, a)
 
 
+def sin_repetir(acordes):
+    """Quita repetidos conservando el ORDEN, que es la dominancia.
+
+    Los repetidos no vienen de la fuente: los crea canon(). Bahamas trae
+    "acuático, frutal, fresco, marino" y marino -> acuatico, asi que acababa
+    con acuatico dos veces; Jovan trae "almizclado, limpio, atalcado" y
+    almizclado -> limpio. En pantalla salia el chip duplicado, y el parrafo
+    del resultado llego a decir "huele limpio sobre limpio".
+
+    Se queda la PRIMERA aparicion: los acordes vienen de Fragrantica
+    ordenados por dominancia y el primer puesto es el que se huele.
+    """
+    visto, fuera = set(), []
+    for a in acordes:
+        if a in visto:
+            continue
+        visto.add(a)
+        fuera.append(a)
+    return fuera
+
+
 def leer(path=DATA):
     filas = {}
     for line in open(path, encoding="utf-8"):
@@ -83,7 +104,7 @@ def leer(path=DATA):
         part, notas, acordes, estela, fuente = line.rstrip("\n").split("\t")
         filas[part] = {
             "notes":   [n.strip() for n in notas.split(",") if n.strip()],
-            "accords": [canon(a) for a in acordes.split(",") if a.strip()],
+            "accords": sin_repetir([canon(a) for a in acordes.split(",") if a.strip()]),
             "estela":  estela.strip(),
             "fuente":  fuente.strip(),
         }

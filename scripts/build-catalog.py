@@ -372,6 +372,20 @@ def main():
     print(f"  correcciones de presencia aplicadas: {aplicadas} de {len(fixes)}")
     print(f"  genero:   {dict(Counter(p['gender'] for p in out))}")
     print(f"  riesgo:   {dict(reparto_riesgo)}")
+
+    # Un perfume con menos de dos acordes NO compite (engine.baseEligible lo
+    # descarta: con un solo acorde el reparto de credito le da la
+    # especificidad maxima sin haberla ganado). Aqui se avisa, porque el caso
+    # se llega solo: frag_merge.canon() une acordes -- "marino" y "acuatico"
+    # son el mismo -- y al quitar el repetido un perfume de tres puede
+    # quedarse en dos, o uno de dos en uno, y desaparecer del match sin que
+    # nadie se entere.
+    pobres = [p for p in out
+              if p["kind"] == "perfume" and len(p.get("accords") or []) < 2]
+    if pobres:
+        print(f"  FUERA DEL MATCH por tener menos de 2 acordes ({len(pobres)}):")
+        for p in pobres[:8]:
+            print(f"    {p['brand']} {p['model'][:44]} -> {p.get('accords')}")
     print(f"  con datos reales de Fragrantica: {con_frag}")
     if regendered_list:
         print(f"  genero corregido por tags ({len(regendered_list)}):")

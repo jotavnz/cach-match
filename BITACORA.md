@@ -414,6 +414,23 @@ uno de dos. Si entran dos o tres florales con presencia, ese número sube solo.
   pintar y no en los datos; `elegante` e `intenso` figuran como acordes sin ser
   familias olfativas.
 
+### Los acordes repetidos los creaba la normalización
+
+`frag_merge.canon()` unifica sinónimos: `marino` → `acuatico`, `almizclado` →
+`limpio`. Cuando un perfume traía los dos términos, acababa con el mismo acorde
+dos veces. La fuente estaba bien; el duplicado nacía al canonizar.
+
+Se veía en pantalla: Odyssey Bahamas Tropical pintaba el chip «acuático» dos
+veces, y el párrafo de Jovan Black Musk llegó a decir **«huele limpio sobre
+limpio»**. Ahora `sin_repetir()` limpia justo después de `canon()`, conservando
+la **primera** aparición, que es la que manda porque los acordes vienen
+ordenados por dominancia.
+
+> Esto puede tirar un perfume fuera del match sin que nadie se entere: con
+> menos de dos acordes `baseEligible()` lo descarta, y al quitar un repetido
+> uno de tres se queda en dos y uno de dos en uno. `build-catalog.py` ahora
+> los lista al construir. Hoy no hay ninguno.
+
 ### Para añadir una imagen propia de producto
 
 Guardarla como `assets/img/<part>.png` y correr `python3 scripts/build-catalog.py`.
