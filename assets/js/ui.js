@@ -671,8 +671,18 @@ function motivoDe(key) {
   if (!por) return '';
   const plural = k => PLURALES[state.answers[k]] || dicho(k);
 
+  /*  Sin cifras. Decia "Tenemos 12 de apuesta segura, pero ninguno encaja
+   *  con que se note mucho", y el numero es un dato de almacen: al cliente
+   *  no le sirve para nada y le pone a pensar en nuestro stock en vez de en
+   *  su perfume. Lo que si le sirve es CON QUE choco su respuesta, que es lo
+   *  que se queda.
+   *
+   *  Todas las frases usan la misma forma, "De los perfumes <plural>, ...",
+   *  porque es la unica que aguanta las tres clases de plural que hay:
+   *  "florales", "para el dia a dia" y "que se notan mucho". Cualquier otra
+   *  se rompe con alguna ("no hay que se notan mucho"). */
   if (por.hay === 0) {
-    return `Ahora mismo no tenemos ninguno <b>${esc(plural(key))}</b>
+    return `Ahora mismo no tenemos perfumes <b>${esc(plural(key))}</b>
       entre los ${esc(plural('person'))}.`;
   }
   const c = por.choque;
@@ -683,21 +693,15 @@ function motivoDe(key) {
    *  falso, que es peor que no decir nada. */
   if (c.quedan > 4) return '';
 
-  /*  Con uno solo no se repite el sustantivo: la frase anterior acaba de
-   *  decir que pediste floral, asi que "solo tenemos uno" se entiende y
-   *  evita el "Tenemos uno florales" que salia al concordar mal. */
-  if (por.hay === 1) {
-    return c.quedan === 0
-      ? `Solo tenemos uno, y no encaja con <b>${esc(dicho(c.clave))}</b>.`
-      : 'Solo tenemos uno, y no encajaba con el resto de lo que pediste.';
-  }
-  const cuantos = `Tenemos ${por.hay} <b>${esc(plural(key))}</b>`;
   if (c.quedan === 0) {
-    return `${cuantos}, pero ninguno encaja con <b>${esc(dicho(c.clave))}</b>.`;
+    /*  "que tenemos" solo si el plural no empieza ya por "que": sin esto
+     *  salia "de los perfumes QUE se notan mucho QUE tenemos". */
+    const cola = plural(key).startsWith('que ') ? '' : ' que tenemos';
+    return `De los perfumes <b>${esc(plural(key))}</b>${cola}, ninguno
+      encaja con <b>${esc(dicho(c.clave))}</b>.`;
   }
-  const quedan = c.quedan === 1 ? 'queda uno' : `quedan ${c.quedan}`;
-  return `${cuantos}, pero cruzados con <b>${esc(dicho(c.clave))}</b>
-    ${quedan}, y no encajaban con el resto.`;
+  return `De los perfumes <b>${esc(plural(key))}</b>, los que además encajan
+    con <b>${esc(dicho(c.clave))}</b> no cuadraban con el resto.`;
 }
 
 function loQueNoCumple(top) {

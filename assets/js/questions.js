@@ -14,10 +14,15 @@
  * `multi: true` -> multi-seleccion.
  * `hint`        -> lo que el cliente ve al tocar el signo de interrogacion.
  *                  Dicen que va a recibir, en su idioma, no en el nuestro.
- *                  Las tienen TODAS las opciones: la que no la lleva es la
- *                  que nadie revisa, y ahi es donde se cuela lo que promete
- *                  de mas. Si una cifra aparece en un hint, tiene que salir
- *                  de data/catalog.json y no de la cabeza de nadie.
+ *
+ *                  NUNCA cifras de inventario. "De estos tenemos 22" es un
+ *                  dato de almacen: al cliente no le sirve para elegir y le
+ *                  pone a pensar en nuestro stock en vez de en su perfume.
+ *                  Un hint describe a que huele y para que sirve, y se acaba.
+ *
+ *                  Los lleva la opcion que necesita aclararse. "Para quien"
+ *                  no lleva ninguno: hombre, mujer y unisex se entienden
+ *                  solos, y todo lo que se podia añadir eran cuentas.
  */
 export const QUESTIONS = [
   {
@@ -26,20 +31,19 @@ export const QUESTIONS = [
     eyebrow: 'Para quién',
     title: '¿Para quién es?',
     helper: 'Empezamos por aquí para no enseñarte lo que no va.',
-    /*  Esta pregunta no llevaba hints: "ahi no hay nada que aclarar", decia
-     *  el comentario. Si lo hay, y es lo que mas condiciona el resto.
-     *  Hombre y mujer abren su cajon MAS los unisex (71 y 56 perfumes de
-     *  111). "Unisex" es la unica que estrecha de verdad: deja 16, y los 16
-     *  son de perfumeria arabe, que es justo por lo que la opcion "de
-     *  diseñador" se apaga despues. Quien lo marca sin saberlo se queda con
-     *  un septimo del catalogo creyendo que amplia. */
+    /*  Sin hints, a proposito. Se probaron y se quitaron: para explicar que
+     *  "unisex" estrecha el catalogo habia que contarle al cliente cuantos
+     *  perfumes hay de cada cosa, y eso es informacion nuestra, no suya.
+     *  Hombre, Mujer y Unisex se entienden sin glosario; lo que pasa por
+     *  dentro -- que hombre y mujer arrastran tambien los unisex -- es
+     *  problema del motor.
+     *
+     *  La consecuencia que SI le afecta se le dice cuando le afecta: al
+     *  llegar a la escuela, "de diseñador" aparece apagada con su motivo. */
     options: [
-      { value: 'men',    label: 'Hombre',
-        hint: 'Los de hombre y también los unisex, que sirven igual. Son 71 de los 111 que tenemos.' },
-      { value: 'women',  label: 'Mujer',
-        hint: 'Los de mujer y también los unisex, que sirven igual. Son 56 de los 111 que tenemos.' },
-      { value: 'unisex', label: 'Unisex',
-        hint: 'Solo los que no son ni de hombre ni de mujer: 16 perfumes, y los 16 son árabes. Es la opción que menos abanico deja. Si lo que quieres es ver más, marca hombre o mujer, que ahí los unisex también entran.' }
+      { value: 'men',    label: 'Hombre' },
+      { value: 'women',  label: 'Mujer' },
+      { value: 'unisex', label: 'Unisex' }
     ]
   },
   {
@@ -166,9 +170,9 @@ export const QUESTIONS = [
     legacy: ['safe', 'strong', 'strong'],
     options: [
       { value: 'safe',    label: 'A lo seguro',
-        hint: 'De los que le gustan a todo el mundo. Una apuesta segura, y la mitad del catálogo está aquí.' },
+        hint: 'De los que le gustan a todo el mundo. Los ponemos y nadie pregunta qué es, pero a nadie le molesta.' },
       { value: 'strong',  label: 'Que llame la atención',
-        hint: 'La otra mitad: los que menos gente lleva. O encantan o no, no hay término medio.' }
+        hint: 'De los que menos gente lleva. O encantan o no, no hay término medio.' }
     ]
   },
   {

@@ -207,7 +207,7 @@ Todo esto salió de una ronda de pruebas con clientes reales.
 | Me da igual | **No tengo preferencia** | sonaba brusco |
 | ¿Cuánto quieres que te dure? | **¿Ligero o con presencia?** | ver abajo |
 | A lo seguro / Algo menos visto / Que llame la atención | **A lo seguro / Que llame la atención** | las tres se pisaban (§2) |
-| *(sin hints en «Para quién»)* | **hint en las 22 opciones** | ver abajo |
+| hints con cifras de stock | **hints sin una sola cifra** | ver abajo |
 
 **La de duración era una pregunta trampa.** Nadie contesta «quiero que se me
 vaya rápido», así que todo el mundo marcaba «todo el día» y los 47 perfumes
@@ -241,15 +241,21 @@ mal la salida, **corrompía la entrada**. Lo que la opción mueve de verdad es l
 presencia (proyecta fuerte 29% → 39%, con cuerpo 59% → 71%), no las notas.
 Reescrito desde lo que llega: del 8% al 67%.
 
-**Faltaban hints en «Para quién».** El comentario del archivo decía que ahí no
-había nada que aclarar. Sí lo había, y era lo que más condiciona el resto:
-quien marca «Unisex» cree que amplía y se queda con **16 perfumes de 111**, los
-16 árabes — que es por lo que «de diseñador» se apaga después. Hombre abre 71 y
-mujer 56, porque en los dos entran los unisex. Ahora lo dicen.
+**Y ningún hint dice cuánto stock hay.** Se probó a explicar en «Para quién»
+que marcar «Unisex» estrecha el catálogo, y para decirlo había que soltar
+cifras: *«16 perfumes, y los 16 son árabes»*, *«son 71 de los 111 que
+tenemos»*. Eso es un dato de almacén. Al cliente no le sirve para elegir y le
+pone a pensar en nuestro inventario en vez de en su perfume.
 
-> **Las 22 opciones tienen hint, `LABELS` y `PLURALES`.** La opción sin hint es
-> la que nadie revisa, y ahí es donde se cuela lo que promete de más. Hay una
-> comprobación de esto en el cierre de §7.
+Así que «Para quién» se quedó **sin hints**: hombre, mujer y unisex se
+entienden solos, y todo lo que se podía añadir eran cuentas. Lo que pasa por
+dentro —que hombre y mujer arrastran también los unisex— es problema del
+motor. Y la consecuencia que sí le afecta se le dice cuando le afecta: al
+llegar a la escuela, «de diseñador» aparece apagada con su motivo.
+
+> **Regla: un hint nunca lleva cifras.** Describe a qué huele y para qué
+> sirve, y se acaba. Quedan 19 hints en 22 opciones, y las tres sin hint son
+> las de «Para quién». Hay una comprobación en el cierre de §7.
 
 ### Los enlaces compartidos sobreviven a quitar una opción
 
@@ -288,7 +294,15 @@ distinta. Se rehízo el 21 de septiembre porque se contradecían entre sí.
    baja, que cubría del 31% al 76% con el mismo texto. Ahora es 0 / 1 / 2 /
    3 o más, y las medianas salen ordenadas: 99%, 86%, 71%, 52%.
 2. **Qué falla** (`loQueNoCumple`), nombrando la opción que tocó.
-3. **Por qué** (`motivoDe`), con las cifras del inventario.
+3. **Por qué** (`motivoDe`), diciendo con qué chocó su respuesta.
+
+   Este también se quedó sin cifras. Decía *«Tenemos 12 de apuesta segura,
+   pero ninguno encaja con que se note mucho»*, y la cifra no le sirve de
+   nada: lo que le sirve es saber que lo seguro y lo llamativo no conviven en
+   lo que hay. Ahora todas las frases usan la misma forma, *«De los perfumes
+   X, …»*, porque es la única que aguanta las tres clases de plural del
+   catálogo — «florales», «para el día a día» y «que se notan mucho»—.
+   Cualquier otra se rompe con alguna: *«no hay que se notan mucho»*.
 
 Y dos cosas del párrafo en sí:
 
@@ -465,13 +479,16 @@ node --check assets/js/engine.js assets/js/questions.js assets/js/ui.js
 python3 scripts/build-catalog.py          # reconstruye y reporta repartos
 ```
 
-Y que las 22 opciones siguen completas:
+Y que las 22 opciones siguen completas y **sin cifras**:
 
 ```js
 // node -e, importando questions.js
 for (const q of QUESTIONS) for (const o of q.options) {
-  if (!o.hint)                              faltan.push('sin hint: '  + o.value);
-  if (o.value !== 'none' && !LABELS[o.value])   faltan.push('sin label: ' + o.value);
-  if (o.value !== 'none' && !PLURALES[o.value]) faltan.push('sin plural: '+ o.value);
+  if (o.hint && /\d/.test(o.hint))             faltan.push('hint con cifra: ' + o.value);
+  if (o.value !== 'none' && !LABELS[o.value])   faltan.push('sin label: '      + o.value);
+  if (o.value !== 'none' && !PLURALES[o.value]) faltan.push('sin plural: '     + o.value);
 }
 ```
+
+`LABELS` y `PLURALES` sí son obligatorios en todas; el `hint` no, porque
+«Para quién» no lleva.
