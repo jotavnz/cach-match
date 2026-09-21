@@ -885,7 +885,7 @@ function descomprimir(d) {
   // mismos textos 7.500 veces (de 5,5 MB a 900 KB). Aqui se rehidrata.
   const v = d.vocab;
   const campo = Object.fromEntries(d.campos.map((c, i) => [c, i]));
-  return d.rows.map(r => ({
+  const filas = d.rows.map(r => ({
     brand:   r[campo.brand],
     model:   r[campo.model],
     gender:  v.gender[r[campo.gender]],
@@ -908,6 +908,35 @@ function descomprimir(d) {
     stock:   1,
     externo: true
   }));
+
+  /**
+   * El eje de riesgo, que faltaba.
+   *
+   * Cuando la pregunta paso a resolverse con un campo propio (`p.risk`) en
+   * vez de con las etiquetas, estas filas se quedaron sin el: el motor
+   * preguntaba por `p.risk`, aqui nadie lo ponia, y los 7.532 perfumes de
+   * referencia fallaban la pregunta el 100% de las veces. O sea que la
+   * respuesta "a lo seguro" no ordenaba NADA en este panel, y eso es la
+   * mitad de por que salian siempre casas que nadie conoce.
+   *
+   * Aqui el eje sale de los VOTOS de Fragrantica, que es el mismo "cuanta
+   * gente lo lleva" que build-catalog.py calcula para el inventario propio
+   * —alli con `safe` + `viral` menos `bold`, porque no hay votos— solo que
+   * medido mucho mejor. Mitad mas votada, "a lo seguro"; el resto, "que
+   * llame la atencion", que es literalmente lo que esas dos opciones
+   * significan.
+   *
+   * Medido sobre una muestra de 160 perfiles: los fallos medios del #1 caen
+   * de 2,16 a 1,19, y la mediana de votos de lo que se recomienda al pedir
+   * "a lo seguro" sube de 677 a 1.489. Al pedir "que llame la atencion" baja
+   * a 362, que ahora es lo correcto: ahi se piden rarezas.
+   */
+  const porVotos = [...filas].sort((a, b) =>
+    (b.votos || 0) - (a.votos || 0) || String(a.sku).localeCompare(String(b.sku)));
+  const mitad = Math.floor(porVotos.length / 2);
+  porVotos.forEach((p, i) => { p.risk = i < mitad ? 'safe' : 'strong'; });
+
+  return filas;
 }
 
 async function cargarFragrantica() {

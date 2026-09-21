@@ -391,6 +391,49 @@ Y dos cosas del párrafo en sí:
 - **Segunda capa** (`faltantes()`): los 7.541 de Fragrantica, para «lo que pide
   tu perfil y no tenemos».
 
+### Por qué ese panel recomendaba perfumes que nadie conoce
+
+Dos causas, la primera nuestra.
+
+**Al pasar el riesgo a campo propio (`p.risk`), estas filas se quedaron sin
+él.** El motor preguntaba por `p.risk`, `descomprimir()` no lo ponía, y los
+7.532 perfumes de referencia fallaban esa pregunta el **100%** de las veces.
+O sea que «a lo seguro» no ordenaba nada en este panel. Arreglado: el eje sale
+de los **votos de Fragrantica**, que es el mismo «cuánta gente lo lleva» que
+`build-catalog.py` calcula para el inventario propio, solo que medido mucho
+mejor. Mitad más votada, «a lo seguro»; el resto, «que llame la atención».
+
+Medido sobre 160 perfiles: los fallos del #1 caen de **2,16 a 1,19**, y la
+mediana de votos de lo recomendado al pedir «a lo seguro» sube de **677 a
+1.489**. Al pedir «que llame la atención» baja a 362, que ahí es lo correcto.
+
+| pides | antes | ahora |
+|---|---|---|
+| a lo seguro | Jul Et Mad, The Different Company, Eisenberg | Moschino Uomo, Jimmy Choo Man Ice, A&F First Instinct |
+| que llame la atención | *lo mismo* | Bentley Silverlake, Franck Olivier, Azzaro Club |
+
+**Y el conjunto está dominado por lo desconocido**, así que sin señal de
+popularidad se cae ahí por construcción: de los 7.532, la mediana tiene **607
+votos** y solo el **2% pasa de 10.000**. El umbral de entrada son 250 votos
+(`minVotos` en el JSON).
+
+> Probé además usar los votos como último desempate en `rank()`. **No sirve
+> de nada**: entre `raw` y `microTieBreaker` casi nunca hay empates exactos,
+> así que el desempate no llega a dispararse. No se añadió.
+
+### Lo que sigue mal en esa capa
+
+`descomprimir()` aplana dos campos para las 7.532 filas:
+
+- **`school: 'designer'`** para todas. **225 perfumes son de casa árabe** y
+  están etiquetados como de diseñador: 75 de Lattafa, 31 de Armaf, 30 de
+  Rasasi, 19 de Al Haramain… Así que quien pide «árabe» falla esa pregunta
+  en todo el panel. Se arreglaría derivándolo de la marca con la misma lista
+  `ARABIC_HOUSES` de `build-catalog.py`, que habría que compartir entre los
+  dos scripts.
+- **`conc: 'lasting'`** para todas, pero esto es inofensivo: el motor prefiere
+  `lasts`, que sí viene real y reparte 4.379 ligeros y 3.153 con cuerpo.
+
 ---
 
 ## 5. Estado de los datos
