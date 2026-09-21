@@ -215,26 +215,6 @@ export const LABELS = {
   light: 'ligero y fresco', lasting: 'con presencia'
 };
 
-/**
- * Cada respuesta dicha como sustantivo contable, para poder ponerle un
- * numero delante: "Tenemos 2 florales".
- *
- * Hace falta aparte de LABELS porque LABELS es la respuesta tal cual se
- * marco ("floral", "calor", "hombre") y eso detras de una cifra suena a
- * telegrama: "Tenemos 2 floral", "Tenemos 21 calor". Es el mismo dato
- * dicho para otro hueco de la frase.
- */
-export const PLURALES = {
-  men: 'de hombre', women: 'de mujer', unisex: 'unisex',
-  casual: 'para el día a día', date: 'para una cita', party: 'para salir de noche',
-  heat: 'para el calor', warm: 'para tiempo templado', cool: 'para el frío',
-  fresh: 'frescos y limpios', sweet: 'dulces', floral: 'florales', woody: 'amaderados',
-  close: 'que se quedan cerca', statement: 'que se notan mucho',
-  arabic: 'árabes', designer: 'de diseñador',
-  safe: 'de apuesta segura', strong: 'que llaman la atención',
-  light: 'ligeros', lasting: 'con presencia'
-};
-
 /** Nombre de cada pregunta para el desglose del resultado. */
 export const DIMENSION_LABELS = {
   person: 'Para quién', occasion: 'Momento', climate: 'Clima',

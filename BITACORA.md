@@ -139,16 +139,27 @@ persona tocó**, no la dimensión interna:
 
 Debajo va el motivo, que es lo que evita que se lea como un fallo del motor:
 
-> Tenemos 2 florales, pero ninguno encaja con «hombre».
+> En lo que tenemos, **a lo seguro** y **que se note mucho** no van juntos.
 >
-> Tenemos 18 para el día a día, pero cruzados con «que se note mucho» quedan 4,
-> y no encajaban con el resto.
+> En lo que tenemos, **día a día** y **que se note mucho** casi nunca van juntos.
 
 Lo calcula `engine.porQueNo(clave, respuestas)`: cuenta cuántos perfumes
-cumplen esa respuesta y busca **cuál de las otras** estrangula el pool. No
-sirve decir «no hay florales» cuando hay 21; sirve decir que cruzados con la
-estela quedan dos. No hay ni una frase cableada: si dice 2, es que hay 2 en
-`catalog.json` ahora mismo.
+cumplen esa respuesta y busca **cuál de las otras** estrangula el pool. Esa
+otra es la que se nombra. No hay ni una frase cableada: la pareja sale del
+catálogo en vivo.
+
+**La frase dice una sola cosa y usa las palabras que él marcó.** Antes decía
+*«De los perfumes para el día a día, los que además encajan con que se note
+mucho no cuadraban con el resto»*: una subordinada metida dentro de una
+partitiva, tres cosas que sostener en la cabeza para llegar al final. Quien
+hace un test de perfumes en el móvil no está para eso. Lo único que hay que
+transmitir es que las dos cosas que pidió no conviven en el inventario, y eso
+cabe en una línea.
+
+> Se dice con `LABELS` —la respuesta tal como la tocó— y no con una forma
+> contable. Hubo un mapa `PLURALES` («florales», «para el día a día», «que se
+> notan mucho») que existía solo para sostener la frase larga; al acortarla se
+> quedó sin uso y se borró.
 
 Dos reglas de la implementación, las dos aprendidas rompiéndolas:
 
@@ -296,13 +307,9 @@ distinta. Se rehízo el 21 de septiembre porque se contradecían entre sí.
 2. **Qué falla** (`loQueNoCumple`), nombrando la opción que tocó.
 3. **Por qué** (`motivoDe`), diciendo con qué chocó su respuesta.
 
-   Este también se quedó sin cifras. Decía *«Tenemos 12 de apuesta segura,
-   pero ninguno encaja con que se note mucho»*, y la cifra no le sirve de
-   nada: lo que le sirve es saber que lo seguro y lo llamativo no conviven en
-   lo que hay. Ahora todas las frases usan la misma forma, *«De los perfumes
-   X, …»*, porque es la única que aguanta las tres clases de plural del
-   catálogo — «florales», «para el día a día» y «que se notan mucho»—.
-   Cualquier otra se rompe con alguna: *«no hay que se notan mucho»*.
+   Sin cifras y en una sola frase: *«En lo que tenemos, a lo seguro y que se
+   note mucho no van juntos»*. Ver §4 para las dos versiones que tuvo antes y
+   por qué ninguna servía.
 
 Y dos cosas del párrafo en sí:
 
@@ -502,9 +509,8 @@ Y que las 22 opciones siguen completas y **sin cifras**:
 for (const q of QUESTIONS) for (const o of q.options) {
   if (o.hint && /\d/.test(o.hint))             faltan.push('hint con cifra: ' + o.value);
   if (o.value !== 'none' && !LABELS[o.value])   faltan.push('sin label: '      + o.value);
-  if (o.value !== 'none' && !PLURALES[o.value]) faltan.push('sin plural: '     + o.value);
 }
 ```
 
-`LABELS` y `PLURALES` sí son obligatorios en todas; el `hint` no, porque
-«Para quién» no lleva.
+`LABELS` sí es obligatorio en todas: de ahí salen el resumen del perfil, el
+aviso y el motivo. El `hint` no, porque «Para quién» no lleva.

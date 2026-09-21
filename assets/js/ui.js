@@ -3,7 +3,7 @@
  * Estado del flujo, render, transiciones y URLs compartibles.
  */
 
-import { QUESTIONS, LABELS, PLURALES, DIMENSION_LABELS } from './questions.js';
+import { QUESTIONS, LABELS, DIMENSION_LABELS } from './questions.js';
 import * as engine from './engine.js';
 import { cleanName, money, initials, sigPair } from './format.js';
 import { buildShareCard } from './share-card.js';
@@ -669,21 +669,27 @@ function dicho(k) {
 function motivoDe(key) {
   const por = engine.porQueNo(key, state.answers);
   if (!por) return '';
-  const plural = k => PLURALES[state.answers[k]] || dicho(k);
 
-  /*  Sin cifras. Decia "Tenemos 12 de apuesta segura, pero ninguno encaja
-   *  con que se note mucho", y el numero es un dato de almacen: al cliente
-   *  no le sirve para nada y le pone a pensar en nuestro stock en vez de en
-   *  su perfume. Lo que si le sirve es CON QUE choco su respuesta, que es lo
-   *  que se queda.
+  /*  Una idea por frase, y con LAS PALABRAS QUE EL MARCO.
    *
-   *  Todas las frases usan la misma forma, "De los perfumes <plural>, ...",
-   *  porque es la unica que aguanta las tres clases de plural que hay:
-   *  "florales", "para el dia a dia" y "que se notan mucho". Cualquier otra
-   *  se rompe con alguna ("no hay que se notan mucho"). */
+   *  Decia: "De los perfumes para el dia a dia, los que ademas encajan con
+   *  que se note mucho no cuadraban con el resto". Eso es una subordinada
+   *  metida dentro de una partitiva: hay que sostener tres cosas en la
+   *  cabeza para llegar al final. Quien hace un test de perfumes en el movil
+   *  no esta para eso.
+   *
+   *  Lo que hay que transmitir es una sola cosa: las dos cosas que pediste
+   *  no conviven en lo que tenemos. Dicho asi cabe en una linea.
+   *
+   *  Se dice con LABELS: es la respuesta tal como la toco ("dia a dia",
+   *  "que se note mucho"), asi que la reconoce sin traducir. Habia un mapa
+   *  PLURALES con la forma contable de cada respuesta ("florales", "para el
+   *  dia a dia"), que existia solo para la frase larga; con esta ya no hace
+   *  falta y se borro.
+   */
   if (por.hay === 0) {
-    return `Ahora mismo no tenemos perfumes <b>${esc(plural(key))}</b>
-      entre los ${esc(plural('person'))}.`;
+    return `Ahora mismo no tenemos nada <b>${esc(dicho(key))}</b>
+      para <b>${esc(dicho('person'))}</b>.`;
   }
   const c = por.choque;
   if (!c) return '';
@@ -693,15 +699,9 @@ function motivoDe(key) {
    *  falso, que es peor que no decir nada. */
   if (c.quedan > 4) return '';
 
-  if (c.quedan === 0) {
-    /*  "que tenemos" solo si el plural no empieza ya por "que": sin esto
-     *  salia "de los perfumes QUE se notan mucho QUE tenemos". */
-    const cola = plural(key).startsWith('que ') ? '' : ' que tenemos';
-    return `De los perfumes <b>${esc(plural(key))}</b>${cola}, ninguno
-      encaja con <b>${esc(dicho(c.clave))}</b>.`;
-  }
-  return `De los perfumes <b>${esc(plural(key))}</b>, los que además encajan
-    con <b>${esc(dicho(c.clave))}</b> no cuadraban con el resto.`;
+  const casi = c.quedan === 0 ? 'no van' : 'casi nunca van';
+  return `En lo que tenemos, <b>${esc(dicho(key))}</b> y
+    <b>${esc(dicho(c.clave))}</b> ${casi} juntos.`;
 }
 
 function loQueNoCumple(top) {
