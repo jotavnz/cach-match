@@ -1111,6 +1111,32 @@ body.on-result .topbar { display: none; }
   font-family: var(--display);
   font-size: 1.125rem;
 }
+
+/*  El avatar lleva la marca, no una letra suelta.
+ *
+ *  Va como MASCARA y no como <img>: asi hereda el `color` del circulo en vez
+ *  de traer el tono quemado dentro del archivo. app.css no escribe colores
+ *  literales, y un SVG con el hex dentro es exactamente eso, solo que
+ *  escondido donde nadie lo busca al cambiar la direccion de arte.
+ *
+ *  El SVG es assets/img/marca.svg, recortado del logo original a solo
+ *  "CACHE": la linea "PERFUME" del logotipo completo mide, dentro de este
+ *  circulo, unos 4 px de alto. Ni se lee ni deja leer la de arriba.
+ *
+ *  El span va VACIO en el HTML. Antes llevaba una "C" de respaldo y no
+ *  funciono: el `font-size: 0` que la ocultaba lo pisaba el .post-ava de mas
+ *  abajo, asi que se veian las dos cosas a la vez. Con la letra fuera no hay
+ *  cascada que pelear.
+ */
+.post-ava::before {
+  content: '';
+  display: block;
+  width: 74%;
+  aspect-ratio: 466.1 / 111.8;
+  background: currentColor;
+  -webkit-mask: url('../img/marca.svg') no-repeat center / contain;
+          mask: url('../img/marca.svg') no-repeat center / contain;
+}
 .post-id b { display: block; font-size: .875rem; font-weight: 600; }
 .post-id small { display: block; font-size: .75rem; color: var(--suave); }
 .post-more { color: var(--suave); letter-spacing: var(--tr-wide); }
@@ -1564,6 +1590,11 @@ body.on-result .topbar { display: none; }
   background: var(--panel);
   color: var(--vino);
   font-size: 4cqw;
+  /*  La elipse tiene que verse. El diseño la puso blanca sobre una tarjeta
+   *  gris, pero la tarjeta paso a blanco calido y el circulo quedo del mismo
+   *  #fffdf9 que su fondo: invisible. El filo la devuelve sin inventar un
+   *  tono nuevo, que es lo que haria falta para distinguir dos blancos. */
+  box-shadow: inset 0 0 0 .15cqw var(--hairline);
 }
 .post-id b {
   font-family: 'Inter', var(--font);

@@ -1302,9 +1302,14 @@ function renderResult(orden, opts = {}) {
       <div class="col-left">
       <article class="post">
         <div class="post-head">
-          <span class="post-ava" aria-hidden="true">C</span>
+          <!-- El avatar lo pinta el CSS con la marca (assets/img/marca.svg),
+               no una letra: ver .post-ava en app.css. -->
+          <span class="post-ava" aria-hidden="true"></span>
           <span class="post-id">
-            <b>cacheperfumes</b>
+            <!-- El nombre de la cuenta, en singular: la tienda es
+                 cacheperfume.com y asi es como la busca la gente. Aqui
+                 ponia "cacheperfumes". -->
+            <b>cacheperfume</b>
             <small>Tu match</small>
           </span>
           <span class="post-more" aria-hidden="true"><i></i><i></i><i></i></span>
