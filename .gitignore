@@ -21,3 +21,9 @@ desktop.ini
 # Token de Vercel para scripts/deploy-vercel.sh — nunca al repositorio
 .vercel-token
 .vercel/
+
+# Masters de las fotos de nota: 900x1125 y 36 MB.
+# Lo que sirve el navegador son las de assets/img/notas/, que salen de aqui
+# con `node scripts/optimizar-notas.mjs`. Los originales conviene guardarlos
+# fuera del repositorio; en git son 36 MB que nadie descarga para nada.
+assets/notas/

@@ -8,6 +8,7 @@
 # assets/compartir.jpg, data/catalog.json y data/fragrantica.json.
 
 # Fuentes de datos: se usan para CONSTRUIR data/*.json, no en el navegador.
+assets/notas/
 assets/*.csv
 assets/*.md
 assets/*.pdf
