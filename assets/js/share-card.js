@@ -326,7 +326,12 @@ export async function buildShareCard({ top, alts = [], why = [] }) {
   ctx.font = `400 ${PARA_SIZE}px ${SANS}`;
   ctx.fillStyle = INK_SOFT;
   let py = paraBase;
-  const prose = why.join('. ') + (why.length ? '.' : '');
+  /*  Las clausulas vienen del motor en minuscula, porque en pantalla se
+   *  cosen en un parrafo con "y". Aqui se separan con punto, asi que hay que
+   *  levantar la inicial de cada una: sin esto salia "abre cuero sobre un
+   *  fondo amaderado. esta pensado para las horas...". */
+  const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const prose = why.map(mayus).join('. ') + (why.length ? '.' : '');
   for (const line of wrap(ctx, prose, PARA_W, maxLines)) {
     ctx.fillText(line, mid, py);
     py += PARA_PITCH;

@@ -14,6 +14,8 @@
  *      diversidad forzada de marca y familia olfativa.
  */
 
+import { etiquetaDeNota } from './notas.js';
+
 let PRODUCTS = [];
 
 export function loadCatalog(products) {
@@ -962,57 +964,134 @@ export function contributions(p, a) {
  * el "y" que une la ultima choca con el ("mas duradero y no se vuelve...") y
  * el parrafo acumulaba cuatro conjunciones seguidas.
  */
+/*  Cada clausula tiene mas de una forma de decirse.
+ *
+ *  Con una sola por motivo, el parrafo salia clonado entre perfiles
+ *  parecidos: "viene de perfumeria arabe, como querias" aparecia en el 38%
+ *  de los resultados con esas mismas seis palabras. Quien prueba el test dos
+ *  veces lo nota, y lo que nota es que hay una plantilla detras.
+ *
+ *  La variante se elige con un hash de (perfume + respuestas + clausula), asi
+ *  que es estable -- recargar da el mismo texto -- pero distinta entre
+ *  clausulas del mismo parrafo, que es lo que evitaba que salieran todas de
+ *  la misma "columna". */
+const DICHOS = {
+  casual: ['es ligero para llevarlo a diario',
+           'aguanta una jornada de oficina sin cansar',
+           'se lleva bien todos los días'],
+  date:   ['es de los que se quedan en la memoria',
+           'funciona de cerca, que es donde importa en una cita',
+           'tiene ese punto que se recuerda'],
+  party:  ['tiene presencia para una noche larga',
+           'no se apaga a mitad de la noche',
+           'está pensado para las horas en que todo sube de tono'],
+  heat:   ['no se vuelve pesado aunque haga calor',
+           'el calor no lo empalaga',
+           'se sostiene fresco cuando aprieta el sol'],
+  cool:   ['se abre mejor cuando baja la temperatura',
+           'con frío rinde más',
+           'el aire frío le sienta bien'],
+  close:  ['se queda cerca de la piel',
+           'lo huele quien se te acerca, no la sala entera',
+           'se mantiene en tu espacio'],
+  proyecta: ['deja estela cuando pasas',
+             'entra antes que tú en cualquier sitio',
+             'se nota desde lejos, que es lo que pediste'],
+  arabic: ['viene de perfumería árabe, como querías',
+           'es de casa árabe, como pediste',
+           'sale del lado árabe del catálogo, que es donde miraste'],
+  designer: ['es de una casa de diseñador, como querías',
+             'es de perfumería de diseñador, como pediste',
+             'viene del lado de diseñador, que es donde miraste'],
+  light:  ['lo puedes repetir a media tarde sin que se acumule',
+           'se deja refrescar a media tarde sin empalagar',
+           'no se te acumula encima por mucho que lo repitas'],
+  lasting: ['te acompaña toda la jornada',
+            'sigue puesto cuando acaba el día',
+            'no hay que reponerlo a media tarde']
+};
+
+/**
+ * Explica el match en lenguaje de cliente, no en nombres de variable.
+ *
+ * Cada razon es una clausula encadenable: en minuscula, y sin comas, dos
+ * puntos ni conjunciones dentro. Asi la capa de presentacion las cose en un
+ * parrafo en lugar de escupir una lista de vinetas, que se lee como ficha
+ * tecnica y no como un consejo.
+ *
+ * Lo de las conjunciones no es capricho: con un "y" dentro de una clausula,
+ * el "y" que une la ultima choca con el y el parrafo acumula conjunciones.
+ *
+ * La PRIMERA clausula habla siempre del perfume, no de la respuesta: dice a
+ * que huele. Antes todas las frases eran sobre lo que el cliente pidio
+ * ("como querias", "para llevarlo a diario") y se podian pegar igual a
+ * cualquier otro frasco que cumpliera lo mismo. Con el acorde delante, el
+ * parrafo dice algo que solo vale para ESTE.
+ */
 export function reasons(p, a) {
   const out = [];
-  const hay = fullText(p);
+  const semilla = (p.sku || p.model) + '|' + answerKey(a);
+  const di = clave => {
+    const v = DICHOS[clave];
+    return v[hashString(semilla + '|' + clave) % v.length];
+  };
 
+  /*  A que huele, con sus propias palabras. Los acordes vienen de Fragrantica
+   *  ordenados por dominancia, asi que los dos primeros son lo que se huele.
+   *  `etiquetaDeNota` les pone la tilde que el catalogo no trae. */
   if (a.occasion && hasAny(p, ['daily', 'office', 'date', 'party'])) {
-    const m = {
-      casual: 'es ligero para llevarlo a diario',
-      date:   'es de los que se quedan en la memoria',
-      party:  'tiene presencia para una noche larga'
-    };
-    if (m[a.occasion]) out.push(m[a.occasion]);
+    const m = { casual: 'casual', date: 'date', party: 'party' };
+    if (m[a.occasion]) out.push(di(m[a.occasion]));
   }
   if (a.climate === 'heat' && hasAny(p, ['fresh', 'fresco', 'citrus', 'cítrico', 'aquatic', 'acuático'])) {
-    out.push('no se vuelve pesado aunque haga calor');
+    out.push(di('heat'));
   }
   if (a.climate === 'cool' && hasAny(p, ['ámbar', 'gourmand', 'vainilla', 'oud', 'madera'])) {
-    out.push('se abre mejor cuando baja la temperatura');
+    out.push(di('cool'));
   }
   if (a.sillage === 'close' && hasAny(p, ['soft', 'musk', 'almizcle', 'limpio'])) {
-    out.push('se queda cerca de la piel');
+    out.push(di('close'));
   }
   if (a.sillage === 'statement' && hasAny(p, ['intense', 'intenso', 'oud', 'cuero'])) {
-    out.push('deja estela cuando pasas');
+    out.push(di('proyecta'));
   }
   /*  Se dice que es de la escuela que pidio, y nada mas. Antes ponia "dura
    *  mas por ser de perfumeria arabe" y "es un clasico de diseñador de los
    *  que nunca fallan": las dos atribuyen a la procedencia una cualidad que
    *  el catalogo no respalda. Si dura, ya lo dice la clausula de cuerpo. */
-  if (a.school === 'arabic' && p.school === 'arabic') {
-    out.push('viene de perfumería árabe, como querías');
-  }
-  if (a.school === 'designer' && p.school === 'designer') {
-    out.push('es de una casa de diseñador, como querías');
-  }
+  if (a.school === 'arabic' && p.school === 'arabic')     out.push(di('arabic'));
+  if (a.school === 'designer' && p.school === 'designer') out.push(di('designer'));
+
   if (a.concentration && a.concentration !== 'any' && p.conc === a.concentration) {
-    const m = {
-      light:   'lo puedes repetir a media tarde sin que se acumule',
-      lasting: 'te acompaña toda la jornada',
-    };
-    if (m[p.conc]) out.push(m[p.conc]);
+    if (DICHOS[p.conc]) out.push(di(p.conc));
   }
 
-  // Ningun resultado puede aparecer sin una explicacion. Cuando ninguna de
-  // las frases anteriores encaja -- pasa en 2 de los 5832 perfiles, con
-  // perfumes cuyo perfil se gana el puesto por el conjunto y no por una
-  // coincidencia concreta -- se dice la verdad: encaja por el total.
-  if (!out.length) {
-    const fam = (p.accords || []).slice(0, 2).join('-');
-    out.push(fam ? `encaja por ese perfil ${fam}`
-                 : 'encaja por el conjunto de tus respuestas');
+  /*  La clausula del acorde se antepone AL FINAL del armado, no al principio,
+   *  para poder mirar cual va a ir detras: de sus tres formas se descarta la
+   *  que empiece con el mismo verbo que la siguiente. Sin esto salia "Es
+   *  amaderado con aromatico debajo y ES ligero para llevarlo a diario" en el
+   *  8% de los parrafos. */
+  const ac = (p.accords || []).slice(0, 2).map(etiquetaDeNota);
+  if (ac.length >= 2) {
+    /*  Sin "y" ni comas dentro: es la regla de todas las clausulas y esta la
+     *  rompia. Salia "abre fresco Y se asienta en limpio Y se lleva bien
+     *  todos los dias", tres conjunciones en una linea. */
+    const formas = [
+      `abre ${ac[0]} sobre un fondo ${ac[1]}`,
+      `es ${ac[0]} con ${ac[1]} debajo`,
+      `huele ${ac[0]} sobre ${ac[1]}`
+    ];
+    const primeraPalabra = f => f.split(' ')[0];
+    const choca = out.length ? primeraPalabra(out[0]) : null;
+    const libres = formas.filter(f => primeraPalabra(f) !== choca);
+    const pool = libres.length ? libres : formas;
+    out.unshift(pool[hashString(semilla + '|acorde') % pool.length]);
+  } else if (ac.length === 1) {
+    out.unshift(`huele sobre todo ${ac[0]}`);
   }
+
+  // Ningun resultado puede aparecer sin una explicacion.
+  if (!out.length) out.push('encaja por el conjunto de tus respuestas');
 
   return out.slice(0, 4);
 }

@@ -569,28 +569,62 @@ function reset() {
  * vinetas se lee como una ficha tecnica. Aqui se encadenan en un parrafo y se
  * abre con el veredicto: primero si te sirve, despues por que.
  */
+/**
+ * La frase con la que se abre el resultado.
+ *
+ * Va por CUANTAS RESPUESTAS FALLA, no por el porcentaje. Iba por porcentaje
+ * y la banda media (82-91%) fallaba exactamente una respuesta de media, pero
+ * tres de sus cinco frases no lo reconocian: "Este es el que mejor te encaja
+ * ahora mismo" encabezaba un resultado que se dejaba algo por el camino, y
+ * justo debajo aparecia el aviso diciendo cual. Las dos frases se
+ * contradecian a dos centimetros una de otra.
+ *
+ * Peor era la banda baja: cubria del 31% al 76%, o sea desde un perfume que
+ * falla dos cosas hasta uno que falla cinco, con el mismo "este se acerca,
+ * aunque no en todo".
+ *
+ * Ahora el reparto es 0 / 1 / 2 / 3 o mas, que es lo que el aviso de debajo
+ * va a detallar. Cada frase prepara para lo que viene, en vez de desmentirlo.
+ *
+ * Y ninguna repite lo que dice el aviso. Aqui va el veredicto; abajo, que
+ * falla; y debajo, por que. Tres capas, sin solaparse.
+ */
 const APERTURAS = {
-  alto: [
-    'De todo lo que tenemos, este es el que más se acerca a lo que buscas.',
+  // No falla nada. Se puede afirmar sin reservas, y es el unico caso.
+  todo: [
     'Con lo que nos contaste, para nosotros no hay duda: es este.',
+    'Este cumple punto por punto lo que nos pediste.',
     'Si tuviéramos que apostar por uno para ti, sería este.',
-    'Este cumple casi punto por punto lo que nos pediste.',
-    'Lo que buscabas estaba claro, y este encaja.'
+    'Lo que buscabas estaba claro, y este lo cumple entero.',
+    'De todo lo que tenemos, este responde a todo lo que dijiste.'
   ],
-  medio: [
-    'Este es el que mejor te encaja ahora mismo.',
-    'De lo que tenemos en tienda, este es el que más va contigo.',
-    'Te vemos con este, aunque no cumpla todo al pie de la letra.',
-    'Este es el que te daríamos si vinieras a preguntarnos.',
-    'Va bastante contigo. No es perfecto, pero se acerca.'
+  // Falla una. La frase lo anuncia y el aviso de debajo la nombra.
+  casi: [
+    'Este es el que más va contigo, con una salvedad.',
+    'Es el que te daríamos si vinieras a preguntarnos, aunque se deja una cosa.',
+    'Va contigo en todo menos en un detalle.',
+    'De lo que hay en tienda este es el tuyo, con un pero.',
+    'Este es el que elegiríamos para ti. No lo cumple todo, casi.'
   ],
-  bajo: [
-    'No encaja del todo, pero es lo más cercano que tenemos a lo que nos pediste.',
-    'Pediste algo bastante concreto y no lo tenemos exacto. Esto es lo más parecido.',
-    'Este se acerca, aunque no en todo. Abajo te decimos en qué se queda corto.',
-    'Con lo que buscas vamos algo justos. De lo que hay, este es el que más se aproxima.'
+  // Fallan dos. Ya no se puede decir "es el tuyo".
+  cerca: [
+    'No es exacto, pero es lo más cerca que llegamos con lo que hay.',
+    'Acierta en lo importante y se queda corto en dos cosas.',
+    'De todo el inventario este es el que más se aproxima, sin cumplirlo todo.',
+    'Pediste varias cosas y este cubre la mayoría, no todas.'
+  ],
+  // Tres o mas. Aqui lo honesto es decir que no lo tenemos.
+  lejos: [
+    'Pediste algo bastante concreto y no lo tenemos. Esto es lo más parecido que hay.',
+    'Con lo que buscas vamos justos. De todo el inventario, este es el que menos se aleja.',
+    'Esto no es lo que pediste: es lo más cerca que podemos ponerte hoy.',
+    'No tenemos lo tuyo ahora mismo. Te enseñamos lo que más se aproxima.'
   ]
 };
+
+/** De cuantos fallos sale cada apertura. */
+const BANDA = n => n === 0 ? 'todo' : n === 1 ? 'casi' : n === 2 ? 'cerca' : 'lejos';
+
 
 /** Entero estable a partir de un texto, para elegir sin azar. */
 function hash(t) {
@@ -695,8 +729,7 @@ function loQueNoCumple(top) {
 
 function advice(top) {
   const rs = engine.reasons(top, state.answers);
-  const banda = top.score >= 92 ? 'alto' : top.score >= 82 ? 'medio' : 'bajo';
-  const pool = APERTURAS[banda];
+  const pool = APERTURAS[BANDA(engine.unmet(top, state.answers).length)];
   // La eleccion depende del perfume y de las respuestas, no del azar: al
   // volver a la misma URL o al recargar, el texto es el mismo. Un consejo que
   // cambia solo al repintar la pantalla se nota falso.
@@ -704,10 +737,17 @@ function advice(top) {
   const apertura = pool[hash(semilla) % pool.length];
   if (!rs.length) return apertura;
 
-  // Tres como maximo: con cuatro el parrafo deja de sonar a consejo y empieza
-  // a sonar a ficha. Las clausulas vienen del motor sin conjunciones dentro,
-  // asi que se pueden unir sin que choquen las "y".
-  const usadas = rs.slice(0, 3);
+  /*  DOS como maximo, antes eran tres.
+   *
+   *  Debajo de este parrafo hay ahora otros dos -- que no cumple y por que --
+   *  asi que con tres clausulas aqui el resultado abria con cuatro frases
+   *  seguidas antes de que se viera el perfume. Con dos, la primera dice a
+   *  que huele y la segunda por que te sirve, que es todo lo que hace falta
+   *  para decidir mirar.
+   *
+   *  Las clausulas vienen del motor sin conjunciones dentro, asi que se
+   *  pueden unir sin que choquen las "y". */
+  const usadas = rs.slice(0, 2);
   const ult = usadas.pop();
   const frase = usadas.length ? usadas.join(', ') + ' y ' + ult : ult;
   return apertura + ' ' + frase.charAt(0).toUpperCase() + frase.slice(1) + '.';
@@ -1632,7 +1672,11 @@ async function share() {
     blob = await buildShareCard({
       top,
       alts: list.slice(1, 3),
-      why: engine.reasons(top, state.answers)
+      /*  Las mismas DOS que se leyeron en pantalla. Antes iban las cuatro y
+       *  la tarjeta las recorta a dos o tres lineas, asi que la ultima se
+       *  cortaba a media frase -- y encima no era lo que la persona habia
+       *  leido. La tarjeta es la foto de su resultado, no otro resumen. */
+      why: engine.reasons(top, state.answers).slice(0, 2)
     });
   } catch (err) {
     // Suele ser un canvas contaminado: alguna foto no permitio CORS.

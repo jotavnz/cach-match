@@ -275,6 +275,43 @@ que separa de verdad es el cuerpo, 75% frente a 35%. El texto dice eso ahora.
 El orden de bloques es: **tarjeta → los dos botones → alternativas → lo que no
 tenemos → migas**, con un aviso fijo al pie que invita a bajar.
 
+### El párrafo que habla: tres capas que no se pisan
+
+El texto bajo el nombre va en tres párrafos, y cada uno hace una cosa
+distinta. Se rehízo el 21 de septiembre porque se contradecían entre sí.
+
+1. **El veredicto** (`advice`). Abre según **cuántas respuestas falla**, no
+   según el porcentaje. Iba por porcentaje, y la banda media (82-91%) fallaba
+   una respuesta de media pero tres de sus cinco frases no lo reconocían:
+   «Este es el que mejor te encaja ahora mismo» encabezaba un resultado y dos
+   centímetros más abajo el aviso decía qué se dejaba. Peor era la banda
+   baja, que cubría del 31% al 76% con el mismo texto. Ahora es 0 / 1 / 2 /
+   3 o más, y las medianas salen ordenadas: 99%, 86%, 71%, 52%.
+2. **Qué falla** (`loQueNoCumple`), nombrando la opción que tocó.
+3. **Por qué** (`motivoDe`), con las cifras del inventario.
+
+Y dos cosas del párrafo en sí:
+
+- **La primera cláusula habla del perfume, no de la respuesta.** Antes todas
+  eran sobre lo que el cliente pidió («como querías», «para llevarlo a
+  diario») y se podían pegar igual a cualquier otro frasco que cumpliera lo
+  mismo. Ahora abre con sus dos acordes dominantes, que es lo único que solo
+  vale para ese.
+- **Cada cláusula tiene tres formas de decirse**, elegidas con un hash de
+  (perfume + respuestas + cláusula): estable al recargar, distinta entre
+  cláusulas del mismo párrafo. Con una sola forma, «viene de perfumería
+  árabe, como querías» salía con esas seis palabras exactas en el 38% de los
+  resultados. **Párrafos distintos: de 295 a 1.971** sobre 2.304 perfiles, y
+  de 3 cláusulas a 2 (media de 130 caracteres), porque debajo hay ahora otros
+  dos párrafos.
+
+> Regla que se rompió y hubo que reponer: **ninguna cláusula lleva «y», comas
+> ni dos puntos dentro.** Se cosen con «y», así que una conjunción dentro
+> produce «abre fresco Y se asienta en limpio Y se lleva bien todos los
+> días». Y de las tres formas de la cláusula de acorde se descarta la que
+> empiece con el mismo verbo que la siguiente, o sale «Es amaderado con
+> aromático debajo y ES ligero para llevarlo a diario».
+
 - **La imagen central se arma, no se compone.** Componer una foto por producto
   —el frasco entre peras— no escala a miles de referencias. Ahora se junta la
   foto plana del frasco, que ya tenemos de los 111, con las fotos de sus notas,
