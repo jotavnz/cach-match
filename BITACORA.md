@@ -375,14 +375,13 @@ Y dos cosas del párrafo en sí:
   —el frasco entre peras— no escala a miles de referencias. Ahora se junta la
   foto plana del frasco, que ya tenemos de los 111, con las fotos de sus notas,
   que se reutilizan en decenas de productos.
-- **Las imágenes de nota son marcadores generados**, no fotos. Están en
-  `assets/img/notas/` y se declaran en `notas.js`. Hay que sustituirlas por las
-  de verdad con el mismo nombre de archivo, **400×450 JPEG**.
-  - Medido: **32 imágenes de acorde** dan 3 piezas a todos los perfumes;
-    **+20 de nota** llevan al 99% con 4 piezas. Para un catálogo de miles harían
-    falta unas 300, pero los acordes siempre están detrás.
-  - La cadena de respaldo es **nota → acorde → color**, así que se pueden subir
-    de una en una sin que la pantalla se rompa.
+- **Las fotos de nota ya están**: 207 reales, y el **99%** de las menciones del
+  catálogo (1.048 de 1.057) tiene su propia imagen. Las 20 que siguen siendo
+  marcador generado son las notas **más repetidas** —almizcle 57 veces,
+  vainilla 47, ámbar 47, sándalo 37—, así que son las que más se ganarían
+  sustituyendo. Más las 12 de familia.
+  - La cadena de respaldo es **nota → familia → color**, así que se pueden
+    subir de una en una sin que la pantalla se rompa.
 - **Las burbujas salen de los datos del perfume**, no son frases fijas. Regla
   que no se rompe: no se presume de nada que el perfume no traiga en sus datos.
 - **Cristal en las burbujas**: el frasco se ve por detrás. Contraste medido,
@@ -495,6 +494,40 @@ ordenados por dominancia.
 > menos de dos acordes `baseEligible()` lo descarta, y al quitar un repetido
 > uno de tres se queda en dos y uno de dos en uno. `build-catalog.py` ahora
 > los lista al construir. Hoy no hay ninguno.
+
+### Cómo se añade o cambia una foto de nota
+
+Dejar el original en `assets/notas/` con el nombre de la nota (sin tildes y
+con guiones: `nuez-moscada.jpg`) y correr:
+
+```
+npm i sharp && node scripts/optimizar-notas.mjs
+```
+
+Escribe `assets/img/notas/<nombre>.webp` a **340×425**, que es lo que hace
+falta: la pieza más grande de la tira mide **97×112 CSS** y los círculos de
+acorde **73×73**, medido sobre la interfaz real, así que 340 cubre una
+pantalla 3x (291) con margen.
+
+**Los masters no van al repositorio** (`.gitignore`) ni al deploy
+(`.vercelignore`): son 37 MB que nadie descarga. Guárdalos aparte.
+
+| | antes | ahora |
+|---|---|---|
+| carpeta servida | 37 MB | **5,6 MB** |
+| por imagen | ~160 KB | **22 KB** |
+| lo que baja una visita | ~900 KB | **138 KB** |
+
+> Si añades una nota nueva hay que declararla en el mapa `IMAGENES` de
+> `notas.js`. **La clave lleva espacios y el archivo guiones** (`'nuez
+> moscada'` → `nuez-moscada.webp`), porque la clave es lo que devuelve
+> `pelado()` sobre el nombre de la nota. Por eso el bloque se genera desde
+> `data/catalog.json` y no a mano.
+
+> Las imágenes de FAMILIA viven en su propio mapa, `IMAGENES_FAMILIA`. Estaban
+> en el mismo objeto que las notas, y `ambar` es a la vez nombre de nota y de
+> familia: la entrada de familia pisaba a la de nota, así que `ambar.jpg`
+> estaba en el repositorio y no se veía nunca, en las 47 menciones que tiene.
 
 ### Para añadir una imagen propia de producto
 
