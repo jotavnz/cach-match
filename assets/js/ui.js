@@ -548,6 +548,7 @@ function reset() {
   intento = 0;
   matchClientId = null;
   resultadoT0 = null;
+  votoUltimo = null;
   state.answers = {};
   state.shown = [];
   state.editing = false;
@@ -1431,7 +1432,11 @@ function renderResult(orden, opts = {}) {
             </div>` : ''}
 
             <div class="rate">
-              <p class="rate-k">¿Qué te parece este match?</p>
+              <p class="rate-k">
+                <span data-rate-k aria-live="polite">${VOTO_TXT.limpio}</span>
+                <button class="rate-edit" type="button" data-act="rate-edit"
+                        hidden>Modificar</button>
+              </p>
               <div class="stars" role="group" aria-label="Valora este match">
                 ${[1, 2, 3, 4, 5].map(n => `
                 <button class="star-btn" data-act="rate" data-n="${n}"
@@ -1641,6 +1646,86 @@ function headsUp(list, a) {
     con tu perfil</b>, pero son del otro tipo de casa.</p>`;
 }
 
+/* --------------------------------------------------------------- voto ---- */
+
+/*  La fila de estrellas tiene cuatro estados y el texto de arriba es quien
+ *  los cuenta. Antes solo se pintaban las estrellas y se mandaba el voto sin
+ *  mirar la respuesta: si la base lo rechazaba, la pantalla se quedaba igual
+ *  de contenta y la persona creia haber votado. Por eso "guardada" no se
+ *  escribe hasta que el POST vuelve bien. */
+const VOTO_TXT = {
+  limpio:    '¿Qué te parece este match?',
+  guardando: 'Guardando tu voto…',
+  guardado:  'Votación guardada',
+  fallo:     'No se pudo guardar tu voto'
+};
+
+/* La ultima fila mandada, para que "Reintentar" no tenga que reconstruirla. */
+let votoUltimo = null;
+
+/**
+ * Deja la fila de valoracion en uno de los cuatro estados.
+ *
+ * Votado = bloqueado: si no, un roce vuelve a votar y el upsert reescribe el
+ * voto bueno. Se bloquea con `disabled` y no con `pointer-events`, para que
+ * tampoco se llegue con el teclado y el lector de pantalla lo anuncie.
+ */
+function estadoVoto(fase) {
+  const k   = el.resultBody.querySelector('[data-rate-k]');
+  const grp = el.resultBody.querySelector('.stars');
+  if (!k || !grp) return;
+
+  k.textContent = VOTO_TXT[fase];
+  grp.classList.toggle('is-rated', fase !== 'limpio');
+  grp.querySelectorAll('.star-btn').forEach(s => { s.disabled = fase !== 'limpio'; });
+
+  const ed = el.resultBody.querySelector('.rate-edit');
+  if (!ed) return;
+  // Mientras guarda no se ofrece salida: todavia no hay nada que modificar.
+  ed.hidden = fase === 'limpio' || fase === 'guardando';
+  ed.textContent  = fase === 'fallo' ? 'Reintentar' : 'Modificar';
+  ed.dataset.act  = fase === 'fallo' ? 'rate-retry' : 'rate-edit';
+}
+
+/** Registra la nota elegida y la manda. */
+function votar(n) {
+  const top = state.shown?.[0];
+  el.resultBody.querySelectorAll('.star-btn')
+    .forEach((s, i) => s.classList.toggle('is-on', i < n));
+
+  /* El numero de estrellas iba en un campo `value` que trackEvent no conoce,
+     asi que se descartaba en silencio. Ahora va en payload, y ademas a su
+     propia tabla. */
+  trackEvent('rating', {
+    option_value: top?.sku ?? null,
+    option_label: top ? cleanName(top) : null,
+    payload: { estrellas: n, afinidad: top?.score ?? null }
+  });
+
+  votoUltimo = {
+    match_client_id: matchClientId,
+    stars: n,
+    top_sku: top?.sku ?? null,
+    top_name: top ? cleanName(top) : null,
+    top_brand: top?.brand ?? null,
+    top_score: top?.score ?? null,
+    top_price: top?.salePrice ?? null,
+    answers: { ...state.answers },
+    ms_to_vote: resultadoT0 ? Date.now() - resultadoT0 : null
+  };
+  enviarVoto();
+}
+
+/** Manda `votoUltimo` y deja el texto en lo que haya pasado de verdad. */
+function enviarVoto() {
+  if (!votoUltimo) return;
+  estadoVoto('guardando');
+  Promise.resolve(trackVote(votoUltimo))
+    .then(ok => estadoVoto(ok ? 'guardado' : 'fallo'))
+    .catch(() => estadoVoto('fallo'));
+}
+
+
 /* -------------------------------------------------------------- share ---- */
 
 /**
@@ -1842,35 +1927,9 @@ function bind() {
         destino.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
       }
     }
-    if (b.dataset.act === 'rate') {
-      const n = Number(b.dataset.n);
-      el.resultBody.querySelectorAll('.star-btn').forEach((s, i) =>
-        s.classList.toggle('is-on', i < n));
-      el.resultBody.querySelector('.stars')?.classList.add('is-rated');
-
-      const top = state.shown?.[0];
-      /* El numero de estrellas iba en un campo `value` que trackEvent no
-         conoce, asi que se descartaba en silencio: la valoracion se veia en
-         pantalla y no llegaba a ninguna parte. Ahora va en payload, y ademas
-         a su propia tabla. */
-      trackEvent('rating', {
-        option_value: top?.sku ?? null,
-        option_label: top ? cleanName(top) : null,
-        payload: { estrellas: n, afinidad: top?.score ?? null }
-      });
-
-      trackVote({
-        match_client_id: matchClientId,
-        stars: n,
-        top_sku: top?.sku ?? null,
-        top_name: top ? cleanName(top) : null,
-        top_brand: top?.brand ?? null,
-        top_score: top?.score ?? null,
-        top_price: top?.salePrice ?? null,
-        answers: { ...state.answers },
-        ms_to_vote: resultadoT0 ? Date.now() - resultadoT0 : null
-      });
-    }
+    if (b.dataset.act === 'rate')       votar(Number(b.dataset.n));
+    if (b.dataset.act === 'rate-edit')  estadoVoto('limpio');
+    if (b.dataset.act === 'rate-retry') enviarVoto();
     if (b.dataset.act === 'expand') {
       // Abrir una alternativa no la elige: solo muestra su ficha. Elegirla es
       // el boton que aparece dentro, que sigue llamando a promote().

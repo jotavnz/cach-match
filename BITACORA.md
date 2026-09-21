@@ -556,6 +556,72 @@ Acepta `.png`, `.webp`, `.jpg` y `.jpeg`.
 
 ---
 
+## 5 bis. El voto de las estrellas
+
+**Ninguna estrella se habia guardado nunca.** El panel no mostraba satisfaccion
+porque no habia nada que mostrar: la base rechazaba cada voto con
+
+```
+HTTP 401 · new row violates row-level security policy for table "cm_votes"
+```
+
+Falta la politica de INSERT sobre `cm_votes`. La tabla y los permisos si estan
+— `select` con la llave anon devuelve 200 y cero filas, que es lo correcto —,
+solo falta esa politica. Se creaba en `03_votos_y_admin.sql` y se volvia a
+crear en `05_arreglo.sql`, asi que aquella corrida no llego o algo la deshizo.
+
+**Arreglo: correr `supabase/06_voto_rechazado.sql`** en el SQL Editor del
+proyecto `jxdisdkaduzpzqtcpgiv`. Imprime las politicas antes y despues, para
+que quede visto que quedaron las dos.
+
+### Como comprobarlo sin ensuciar la base
+
+Mandando el voto con un `session_id` que no existe. La RLS se evalua antes que
+la clave foranea, asi que la respuesta distingue los dos casos y **no se
+escribe ninguna fila** en ninguno:
+
+- **401 `new row violates row-level security policy`** → falta la politica.
+- **409 clave foranea** → la politica esta bien; la sesion es la que no existe,
+  que es lo esperado en una prueba.
+
+```
+curl -i -X POST "$URL/rest/v1/cm_votes?on_conflict=match_client_id" \
+  -H "apikey: $ANON" -H "Authorization: Bearer $ANON" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: resolution=merge-duplicates,return=minimal" \
+  -d '{"session_id":"00000000-0000-4000-8000-000000000001",
+       "match_client_id":"00000000-0000-4000-8000-000000000001","stars":5}'
+```
+
+### La pantalla ya no miente
+
+El fallo estaba tapado: `trackVote()` se mandaba y nadie miraba la respuesta,
+asi que las estrellas se encendian igual y la persona creia haber votado.
+Ahora `trackVote()` devuelve una promesa que resuelve a `true` o `false`, y la
+fila de valoracion tiene cuatro estados que los cuenta:
+
+| estado | texto | estrellas | al lado |
+|---|---|---|---|
+| `limpio` | ¿Qué te parece este match? | se pueden tocar | — |
+| `guardando` | Guardando tu voto… | bloqueadas | — |
+| `guardado` | Votación guardada | bloqueadas | **Modificar** |
+| `fallo` | No se pudo guardar tu voto | bloqueadas | **Reintentar** |
+
+Votado = bloqueado, porque un roce volvia a votar y el upsert reescribia el
+voto bueno. Se bloquea con `disabled` y no con `pointer-events: none`, para que
+tampoco se llegue con el teclado. «Modificar» devuelve al estado `limpio`
+dejando las estrellas encendidas: se ve lo que se habia puesto.
+
+Probado con Chrome headless recorriendo el test entero y simulando las dos
+respuestas de Supabase: con 201 pasa a «Votación guardada» y un segundo toque
+no cambia nada; con 401 pasa a «No se pudo guardar» y «Reintentar» remanda el
+mismo voto. El `trackEvent('rating')` se manda una sola vez, en el voto, no en
+el reintento.
+
+**Ojo con el MCP de Supabase:** apunta a `dzhaguanqvijuqglwlox`, que NO es el
+proyecto de Caché Match (`jxdisdkaduzpzqtcpgiv`). Cualquier migracion aplicada
+por ahi va a la base equivocada.
+
 ## 6. Pendiente
 
 **Antes de producción**

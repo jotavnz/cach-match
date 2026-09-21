@@ -2101,8 +2101,33 @@ body.on-result .topbar { display: none; }
 .star-btn:hover { transform: scale(1.08); }
 .star-btn.is-on .star { fill: var(--vino); }
 .star-btn.is-on { color: var(--vino); }
-.stars.is-rated .star-btn { cursor: default; }
 .star-btn:focus-visible { outline: 2px solid var(--vino); outline-offset: 2px; border-radius: 4px; }
+
+/*  Votado = bloqueado. `disabled` normalmente apaga el color de un boton, y
+ *  aqui no puede: la nota que la persona acaba de poner tiene que seguir
+ *  viendose igual de encendida. Solo se quita el gesto de que aun se puede
+ *  tocar. */
+.stars.is-rated .star-btn { cursor: default; opacity: 1; }
+.star-btn:disabled:hover { transform: none; }
+
+/*  "Modificar" va pegado al texto, no debajo: es la salida de un estado, no
+ *  una accion de la pantalla. Pequeño y en tinta suave para que no compita
+ *  con las estrellas, que es lo que se mira. */
+.rate-k { display: flex; align-items: baseline; gap: .5em; flex-wrap: wrap; }
+.rate-edit {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: .72em;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+.rate-edit:hover { color: var(--vino); }
+.rate-edit:focus-visible { outline: 2px solid var(--vino); outline-offset: 2px; border-radius: 3px; }
+.rate-edit[hidden] { display: none; }
 
 /* En movil no hay lienzo que respetar: las estrellas se miden en rem. */
 @media (max-width: 959px) {

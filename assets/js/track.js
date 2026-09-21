@@ -203,7 +203,8 @@ const TRACKER = (() => {
   function vote(row) {
     try {
       return ready.then(() => {
-        if (!ENABLED) return;
+        // Con ?notrack=1 no hay nada que guardar ni nada que pueda fallar.
+        if (!ENABLED) return true;
         return fetch(SUPABASE_URL + '/rest/v1/cm_votes?on_conflict=match_client_id', {
           method: 'POST',
           headers: { ...HEAD, Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -213,13 +214,15 @@ const TRACKER = (() => {
             return r.text().then(t => {
               errs++; badge();
               console.warn('[track] cm_votes ' + r.status, t);
+              return false;
             });
           }
           sent++; badge();
           if (DEBUG) console.log('[track] cm_votes OK', row);
-        }).catch(e => { errs++; badge(); console.warn('[track] red', e); });
+          return true;
+        }).catch(e => { errs++; badge(); console.warn('[track] red', e); return false; });
       });
-    } catch (e) { console.warn('[track] vote', e); }
+    } catch (e) { console.warn('[track] vote', e); return Promise.resolve(false); }
   }
 
   addEventListener('visibilitychange', () => {
@@ -267,9 +270,12 @@ export function trackMatch(row) {
  *
  * Es un upsert por `match_client_id`: cambiar de opinion reescribe el voto en
  * vez de sumar otro.
+ *
+ * DEVUELVE una promesa que resuelve a true o false. La pantalla la necesita:
+ * no puede decir "votación guardada" antes de saber si se guardo.
  */
 export function trackVote(row) {
-  TRACKER.vote(row);
+  return TRACKER.vote(row);
 }
 
 /** Un identificador para atar un resultado con su voto. */
