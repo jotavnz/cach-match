@@ -715,6 +715,55 @@ de los 122 perfumes llegan a tres piezas y 112 a cuatro. El unico que se queda
 corto —y por tanto sin tira, que es como estaba pensado que degradara— es el
 set mini de Valentino Born In Roma, que trae una sola nota con foto.
 
+### La sesion y el voto sobreviven a navegar y a recargar
+
+Tres fallos distintos que juntos ensuciaban todos los datos del panel.
+
+**1. Cada visita dejaba una sesion vacia.** La fila de `cm_sessions` se
+escribia al CARGAR la pagina. Quien entraba y se iba sin tocar nada dejaba una
+fila sin un solo `question_view`, y `cm_admin_sesiones` la clasifica como
+`sin empezar`. Ahora la fila se escribe **cuando pasa algo**: `abrirSesion()`
+la crea la primera vez que hay que grabar un evento, un match o un voto.
+Medido: abrir la portada y no tocar nada escribe **cero** filas.
+
+**2. Una persona sola dejaba DOS sesiones.** Al dar el nombre se llamaba a
+`newSession()`, y ahi dentro `if (queue.length) flush()` escribia la sesion
+saliente solo para vaciarle la cola. Esa fila se quedaba sin pasos: otra vez
+`sin empezar`. Ahora, **si la sesion de ahora no ha escrito nada todavia, se
+reusa** en vez de abrir otra; ademas es lo correcto de fondo, porque lo que
+hay en la cola lo hizo la misma persona antes de escribir su nombre. Solo se
+abre una sesion nueva cuando la anterior ya tiene algo escrito, que es el caso
+de «Hacer otro match». Medido: una pasada completa escribe **una** fila.
+
+**3. El voto se perdia al navegar y al recargar.** La pantalla del resultado
+se monta entera cada vez que se cambia una respuesta o se asciende una
+alternativa, y cada montaje abria un `match_client_id` nuevo. Votabas un
+perfume, mirabas otro, volvias al primero y las estrellas estaban en blanco;
+y si volvias a votar, entraba como un SEGUNDO voto del mismo perfume en la
+misma pasada.
+
+Ahora `ui.js` lleva `votos`, un mapa **por perfume**: `sku -> { estrellas,
+matchId }`. Al pintar un resultado, `restaurarVoto()` deja la fila como estaba
+para ese perfume. Y como se guarda el `match_client_id` con el que se voto, la
+revisita **reescribe aquel voto** en vez de abrir otro.
+
+Todo va en `sessionStorage`, no en `localStorage`: la pasada es la pestaña y
+se va al cerrarla. En modo privado los `try/catch` lo dejan en memoria y lo
+unico que se pierde es aguantar la recarga.
+
+**Probado con Chrome headless, recorriendo el test de verdad:**
+
+| paso | antes | ahora |
+|---|---|---|
+| abrir la portada y no tocar nada | 1 sesion fantasma | **0 sesiones** |
+| una pasada completa | 2 sesiones, una en blanco | **1 sesion** |
+| votar 5, ascender otro, volver | 0 estrellas | **5 estrellas** |
+| recargar | 0 estrellas | **5 estrellas** |
+| cambiar de opinion tras recargar | voto nuevo | `PATCH`, un solo voto |
+
+En la base quedan dos votos, uno por perfume, con el primero actualizado de 5
+a 3. Ni duplicados ni huerfanos.
+
 ## 6. Pendiente
 
 **Antes de producción**

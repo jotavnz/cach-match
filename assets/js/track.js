@@ -74,6 +74,12 @@ const TRACKER = (() => {
   };
 
   let sid = null, ready = null, runs = 0;
+  /* La fila de cm_sessions se escribe cuando pasa algo, no al cargar. Antes
+     se escribia en cuanto se abria la pagina: cada visita que no llegaba a
+     tocar nada dejaba una sesion vacia, y el panel las contaba como "no
+     empezo". Y al poner el nombre se abria OTRA, asi que una persona sola
+     dejaba dos filas y una de ellas siempre en blanco. */
+  let escrita = false;
   let seq = 0, lastTs = Date.now(), queue = [], timer = null;
   let sent = 0, errs = 0, box = null;
 
@@ -101,12 +107,64 @@ const TRACKER = (() => {
 
   /* La sesion va primero: events y matches tienen FK contra ella, asi que
      todo lo demas espera a esta promesa. */
+  /* Donde se guarda la sesion para que sobreviva a una recarga. Va en
+     sessionStorage y no en localStorage a proposito: vale para esta pestaña
+     y se va al cerrarla, que es justo lo que dura una pasada por el test. */
+  const LLAVE = 'cm_sesion';
+
+  function recordar() {
+    try {
+      sessionStorage.setItem(LLAVE, JSON.stringify({ sid, escrita, seq }));
+    } catch { /* modo privado: la sesion no sobrevivira a la recarga */ }
+  }
+
+  function recordada() {
+    try { return JSON.parse(sessionStorage.getItem(LLAVE) || 'null'); }
+    catch { return null; }
+  }
+
   function newSession() {
+    /*  Si la sesion de ahora todavia no ha escrito nada, no hace falta otra:
+     *  se reusa. Abrir una nueva aqui escribia la anterior solo para vaciarle
+     *  la cola de eventos, y esa fila se quedaba sin un solo `question_view`:
+     *  el panel la contaba como "no empezo". Una persona sola dejaba dos
+     *  filas y una siempre en blanco.
+     *
+     *  Reusar ademas es lo correcto de fondo: si nada se ha escrito todavia,
+     *  lo que hay en la cola lo hizo ESTA misma persona antes de dar su
+     *  nombre, asi que parte su recorrido en dos por nada. */
+    if (sid && !escrita) {          // `sid` nulo = arranque: no hay nada que reusar
+      runs++;
+      recordar();
+      if (DEBUG) console.log('[track] sesion reusada', sid);
+      badge();
+      return Promise.resolve();
+    }
     if (queue.length) flush();     // los pendientes ya llevan su session_id
     sid = uuid();
     seq = 0;
     lastTs = Date.now();
     runs++;
+    escrita = false;
+    ready = null;
+    recordar();
+    if (DEBUG) console.log('[track] sesion #' + runs, sid);
+    badge();
+    return Promise.resolve();
+  }
+
+  /**
+   * Escribe la fila de la sesion, una sola vez.
+   *
+   * La llama todo lo que graba algo, porque events y matches tienen clave
+   * foranea contra ella. Al recargar, la sesion recuperada ya esta escrita y
+   * esto no hace nada: seguimos en la misma pasada.
+   */
+  function abrirSesion() {
+    if (ready) return ready;
+    if (escrita) return (ready = Promise.resolve());
+    escrita = true;
+    recordar();
     ready = post('cm_sessions', {
       id: sid,
       tester: tester || null,
@@ -122,9 +180,22 @@ const TRACKER = (() => {
       tz: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
       page: location.origin + location.pathname
     });
-    if (DEBUG) console.log('[track] sesion #' + runs, sid);
-    badge();
     return ready;
+  }
+
+  /** Retoma la sesion de antes de la recarga, si la hay. */
+  function retomarSesion() {
+    const g = recordada();
+    if (!g || !g.sid) return false;
+    sid = g.sid;
+    escrita = !!g.escrita;
+    seq = Number(g.seq) || 0;
+    lastTs = Date.now();
+    runs++;
+    ready = escrita ? Promise.resolve() : null;
+    if (DEBUG) console.log('[track] sesion retomada', sid, 'escrita:', escrita);
+    badge();
+    return true;
   }
 
   /* El nombre ya no viene solo de la URL: la primera pregunta lo pide. Se
@@ -156,6 +227,7 @@ const TRACKER = (() => {
         payload: d.payload || {}
       });
       lastTs = now;
+      recordar();          // el seq tiene que seguir donde iba tras recargar
       if (DEBUG) console.log('[ev] ' + type, d);
       if (!timer) timer = setTimeout(flush, 1500);
     } catch (e) { console.warn('[track] ev', e); }
@@ -165,7 +237,7 @@ const TRACKER = (() => {
     if (timer) { clearTimeout(timer); timer = null; }
     if (!queue.length) return Promise.resolve();
     const batch = queue.splice(0, queue.length);
-    return ready.then(() => post('cm_events', batch, keepalive));
+    return abrirSesion().then(() => post('cm_events', batch, keepalive));
   }
 
   /**
@@ -179,7 +251,7 @@ const TRACKER = (() => {
    */
   function match(row) {
     try {
-      return ready.then(async () => {
+      return abrirSesion().then(async () => {
         const r = await post('cm_matches', { session_id: sid, ...row });
         if (r && !r.ok && r.status === 400 && /client_id/.test(r.body || '')) {
           console.warn('[track] falta correr supabase/03_votos_y_admin.sql: '
@@ -214,7 +286,7 @@ const TRACKER = (() => {
    */
   function vote(row) {
     try {
-      return ready.then(() => {
+      return abrirSesion().then(() => {
         // Con ?notrack=1 no hay nada que guardar ni nada que pueda fallar.
         if (!ENABLED) return true;
         const id = row.match_client_id;
@@ -297,7 +369,7 @@ const TRACKER = (() => {
       + (tester ? ' · ' + tester : '');
   }
 
-  newSession();
+  if (!retomarSesion()) newSession();
   if (DEBUG) addEventListener('DOMContentLoaded', badge);
 
   return { ev, match, vote, newSession, setTester, uuid,

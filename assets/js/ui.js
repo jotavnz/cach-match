@@ -527,6 +527,9 @@ function renderNombre() {
     // El orden importa: primero el nombre, despues la sesion.
     trackSetTester(nombre);
     trackNewSession();
+    // Pasada nueva, persona nueva: los votos del anterior no son suyos.
+    votos.clear();
+    guardarVotos();
     trackEvent('quiz_start', { payload: { tester: nombre } });
     quizT0 = Date.now();
     state.step = 1;
@@ -549,6 +552,8 @@ function reset() {
   matchClientId = null;
   resultadoT0 = null;
   votoUltimo = null;
+  votos.clear();
+  guardarVotos();
   state.answers = {};
   state.shown = [];
   state.editing = false;
@@ -1534,6 +1539,8 @@ function renderResult(orden, opts = {}) {
     if (face) [...face.children].forEach(n => replay(n, 'swap-in'));
   }
 
+  restaurarVoto(top);
+
   const scoreNode = document.getElementById('scoreNum');
   if (scoreNode) countUp(scoreNode, top.score);
 
@@ -1661,6 +1668,38 @@ const VOTO_TXT = {
 let votoUltimo = null;
 
 /**
+ * Lo que ya voto esta persona, por perfume: sku -> { estrellas, matchId }.
+ *
+ * Va por PERFUME y no por resultado. La pantalla del resultado se vuelve a
+ * montar entera cada vez que se cambia una respuesta o se asciende una
+ * alternativa, y cada montaje abria un match nuevo: se votaba un perfume, se
+ * miraba otro, se volvia al primero y las estrellas estaban en blanco otra
+ * vez. Peor, el voto de vuelta entraba como un segundo voto del mismo
+ * perfume en la misma pasada.
+ *
+ * Guardando el match_client_id con el que se voto, la revisita reescribe
+ * AQUEL voto en vez de abrir otro, y en la base sigue habiendo uno.
+ *
+ * En sessionStorage para que aguante una recarga: la pasada es la pestaña.
+ */
+const VOTOS_LLAVE = 'cm_votos';
+const votos = new Map();
+
+function cargarVotos() {
+  votos.clear();
+  try {
+    const g = JSON.parse(sessionStorage.getItem(VOTOS_LLAVE) || '{}');
+    for (const [sku, v] of Object.entries(g)) votos.set(sku, v);
+  } catch { /* modo privado: los votos no sobreviven a la recarga */ }
+}
+
+function guardarVotos() {
+  try {
+    sessionStorage.setItem(VOTOS_LLAVE, JSON.stringify(Object.fromEntries(votos)));
+  } catch { /* modo privado */ }
+}
+
+/**
  * Deja la fila de valoracion en uno de los cuatro estados.
  *
  * Votado = bloqueado: si no, un roce vuelve a votar y el upsert reescribe el
@@ -1699,8 +1738,11 @@ function votar(n) {
     payload: { estrellas: n, afinidad: top?.score ?? null }
   });
 
+  /* Si este perfume ya se voto en esta pasada, el voto va contra AQUEL
+     match: asi el PATCH reescribe la fila que ya existe. */
+  const previo = top?.sku ? votos.get(top.sku) : null;
   votoUltimo = {
-    match_client_id: matchClientId,
+    match_client_id: previo?.matchId || matchClientId,
     stars: n,
     top_sku: top?.sku ?? null,
     top_name: top ? cleanName(top) : null,
@@ -1710,7 +1752,25 @@ function votar(n) {
     answers: { ...state.answers },
     ms_to_vote: resultadoT0 ? Date.now() - resultadoT0 : null
   };
+  if (top?.sku) {
+    votos.set(top.sku, { estrellas: n, matchId: votoUltimo.match_client_id });
+    guardarVotos();
+  }
   enviarVoto();
+}
+
+/**
+ * Deja la fila de valoracion como estaba para el perfume que se acaba de
+ * pintar. Sin esto, cada repintado la devolvia a cero.
+ */
+function restaurarVoto(top) {
+  const v = top?.sku ? votos.get(top.sku) : null;
+  if (!v) { votoUltimo = null; return; }
+  el.resultBody.querySelectorAll('.star-btn')
+    .forEach((s, i) => s.classList.toggle('is-on', i < v.estrellas));
+  estadoVoto('guardado');
+  // Por si le da a "Reintentar" sin haber votado de nuevo en este montaje.
+  votoUltimo = { ...votoUltimo, match_client_id: v.matchId, stars: v.estrellas };
 }
 
 /** Manda `votoUltimo` y deja el texto en lo que haya pasado de verdad. */
@@ -1962,6 +2022,8 @@ function bind() {
 async function boot() {
   cache();
   bind();
+  // Si esto es una recarga, la pasada sigue: se recuperan sus votos.
+  cargarVotos();
 
   /*  El numero de preguntas sale de QUESTIONS, que ya esta cargado: se
    *  escribe ANTES del fetch. Puesto despues, la portada se pintaba con el
