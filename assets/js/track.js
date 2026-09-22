@@ -282,114 +282,64 @@ const TRACKER = (() => {
     } catch (e) { console.warn('[track] match', e); }
   }
 
-  /* Los match_client_id que ya tienen voto insertado en esta pagina: el
-     siguiente cambio de opinion sobre el mismo resultado es un UPDATE. */
-  const votados = new Set();
-
   /**
-   * El voto de las estrellas: INSERT, y UPDATE si ya habia uno.
+   * El voto de las estrellas.
    *
-   * NO va con upsert, aunque seria lo natural. Con RLS activa y sin politica
-   * de SELECT, PostgREST responde 401 "new row violates row-level security
-   * policy" a CUALQUIER `on_conflict`, incluso al DO NOTHING; el INSERT
-   * pelado pasa y el UPDATE a ciegas tambien. Comprobado contra produccion
-   * el 21/09/2026, las cuatro combinaciones. Darle la politica de SELECT que
-   * le falta abriria la tabla de votos a la llave anon, que es publica, asi
-   * que se rodea: el resultado es el mismo y no se abre nada.
+   * Va por la funcion `cm_votar` y no escribiendo en la tabla, porque
+   * escribiendo NO se podia actualizar. Con RLS activa, un `UPDATE ... WHERE`
+   * tiene que leer las filas para filtrarlas, y leer exige una POLITICA de
+   * SELECT — no basta el privilegio. cm_votes no tiene ninguna a proposito: la
+   * llave anon es publica y esta a la vista aqui arriba, asi que abrir el
+   * SELECT dejaria los votos de todo el mundo al alcance de cualquiera.
    *
-   * Sigue habiendo UN voto por resultado: lo garantiza el indice unico sobre
-   * match_client_id, y el 23505 que devuelve es justo la señal de que toca
-   * actualizar en vez de insertar.
+   * Sin poder leer, el UPDATE no encontraba ninguna fila y no daba error: la
+   * RLS filtra en silencio. Comprobado contra produccion con todo puesto
+   * —politicas INSERT y UPDATE, privilegios, indice unico, 48 filas— un PATCH
+   * seguia tocando cero.
+   *
+   * `cm_votar` es SECURITY DEFINER: corre con los permisos de su dueño, la RLS
+   * no le aplica y hace el upsert de verdad. No devuelve ninguna fila, asi que
+   * la tabla sigue cerrada a lectura. Y de paso desaparece el baile de
+   * INSERT-y-si-falla-PATCH: un voto por resultado lo garantiza el ON CONFLICT.
    */
   function vote(row) {
     try {
       return abrirSesion().then(() => {
         // Con ?notrack=1 no hay nada que guardar ni nada que pueda fallar.
         if (!ENABLED) return true;
-        const id = row.match_client_id;
-        if (id && votados.has(id)) return parchearVoto(id, row);
-        return insertarVoto(row).then(ok => {
-          if (ok === true) { if (id) votados.add(id); return true; }
-          // 23505 = ya hay un voto para este resultado (recarga, otra
-          // pestaña). Entonces cambiar de opinion es actualizar el suyo.
-          if (ok === 'duplicado' && id) return parchearVoto(id, row);
-          return false;
-        });
+        return fetch(SUPABASE_URL + '/rest/v1/rpc/cm_votar', {
+          method: 'POST',
+          headers: HEAD,
+          body: JSON.stringify({
+            p_match:   row.match_client_id ?? null,
+            p_session: sid,
+            p_stars:   row.stars,
+            p_sku:     row.top_sku ?? null,
+            p_name:    row.top_name ?? null,
+            p_brand:   row.top_brand ?? null,
+            p_score:   row.top_score ?? null,
+            p_price:   row.top_price ?? null,
+            p_answers: row.answers ?? {},
+            p_ms:      row.ms_to_vote ?? null
+          })
+        }).then(r => {
+          if (!r.ok) {
+            return r.text().then(t => {
+              errs++; badge();
+              console.warn('[track] cm_votar ' + r.status, t);
+              if (r.status === 404) {
+                console.warn('[track] falta la funcion: correr '
+                  + 'supabase/11_votar_por_funcion.sql');
+              }
+              return false;
+            });
+          }
+          sent++; badge();
+          if (DEBUG) console.log('[track] cm_votar OK', row);
+          return true;
+        }).catch(e => { errs++; badge(); console.warn('[track] red', e); return false; });
       });
     } catch (e) { console.warn('[track] vote', e); return Promise.resolve(false); }
-  }
-
-  /** Inserta el voto. Devuelve true, 'duplicado' o false. */
-  function insertarVoto(row) {
-    return fetch(SUPABASE_URL + '/rest/v1/cm_votes', {
-      method: 'POST',
-      headers: HEAD,
-      body: JSON.stringify({ session_id: sid, ...row })
-    }).then(r => {
-      if (r.ok) {
-        sent++; badge();
-        if (DEBUG) console.log('[track] cm_votes INSERT OK', row);
-        return true;
-      }
-      return r.text().then(t => {
-        let code = '';
-        try { code = JSON.parse(t).code || ''; } catch {}
-        if (code === '23505') return 'duplicado';
-        errs++; badge();
-        console.warn('[track] cm_votes ' + r.status, t);
-        return false;
-      });
-    }).catch(e => { errs++; badge(); console.warn('[track] red', e); return false; });
-  }
-
-  /**
-   * Reescribe el voto de un resultado.
-   *
-   * Va con `count=exact` y MIRA cuantas filas toco, que es la parte que
-   * faltaba. Un UPDATE que no cambia nada responde 204 igual que uno que si:
-   * con RLS activa y sin politica de UPDATE, Postgres no da error, solo se
-   * queda sin filas que tocar. Asi que la pantalla decia "Votación guardada"
-   * y en el panel seguia la nota de antes. Comprobado contra produccion: un
-   * PATCH con un filtro que coincide con TODOS los votos devolvia un
-   * `content-range` con total cero.
-   *
-   * Cero filas es un FALLO, y aqui no se insta nada para arreglarlo. Se
-   * probo y fue peor: a parchearVoto solo se llega cuando la fila ya existe
-   * —o la insertamos nosotros, o el INSERT devolvio 23505—, asi que insertar
-   * otra vez no repara nada, crea un voto DUPLICADO del mismo resultado. Sin
-   * el indice unico en la base esa fila se queda, el panel une los votos por
-   * match_client_id y acaba enseñando el voto viejo para siempre mientras la
-   * pantalla dice que se guardo el nuevo. Es justo el sintoma que trajo
-   * hasta aqui.
-   */
-  function parchearVoto(id, row) {
-    const { match_client_id, ...campos } = row;
-    return fetch(SUPABASE_URL + '/rest/v1/cm_votes?match_client_id=eq.'
-                 + encodeURIComponent(id), {
-      method: 'PATCH',
-      headers: { ...HEAD, Prefer: 'return=minimal,count=exact' },
-      body: JSON.stringify(campos)
-    }).then(r => {
-      if (!r.ok) {
-        return r.text().then(t => {
-          errs++; badge();
-          console.warn('[track] cm_votes PATCH ' + r.status, t);
-          return false;
-        });
-      }
-      // El total va detras de la barra: 1 si toco una fila, 0 si ninguna.
-      const total = Number((r.headers.get('content-range') || '').split('/')[1]);
-      if (total === 0) {
-        errs++; badge();
-        console.warn('[track] cm_votes: el UPDATE no toco ninguna fila. '
-          + 'Le falta la politica de UPDATE a cm_votes: correr '
-          + 'supabase/09_voto_arreglo_completo.sql');
-        return false;
-      }
-      sent++; badge();
-      if (DEBUG) console.log('[track] cm_votes UPDATE OK', campos);
-      return true;
-    }).catch(e => { errs++; badge(); console.warn('[track] red', e); return false; });
   }
 
   addEventListener('visibilitychange', () => {

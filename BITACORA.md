@@ -887,6 +887,50 @@ pantalla despues del fallo:
 la cabecera— dentro de un bloque `/** ... */` cierra el comentario y rompe el
 archivo. Paso.
 
+### El voto se guarda por una funcion, no escribiendo en la tabla
+
+Esto costo varias rondas y la causa no era ninguna de las que parecia.
+
+**Con TODO puesto, el UPDATE seguia tocando cero filas.** Medido el 22/09/2026
+sobre las 48 filas que hay:
+
+| | |
+|---|---|
+| politicas | INSERT y UPDATE, las dos con `anon+authenticated` |
+| privilegios de `anon` | SELECT, INSERT, UPDATE |
+| indice unico | existe |
+| RLS | activa, sin forzar |
+| `PATCH ?id=gte.0` | 204, **total 0** |
+
+Ni mandando `stars=99`, que viola la restriccion, daba error: no llegaba a
+ninguna fila.
+
+**La razon: un `UPDATE ... WHERE` tiene que LEER las filas para filtrarlas, y
+con RLS activa leer exige una POLITICA de SELECT, no solo el privilegio.**
+`cm_votes` no tiene ninguna y es a proposito: la llave anon es publica y esta a
+la vista en `track.js`, asi que abrir el SELECT deja los votos de todo el mundo
+al alcance de cualquiera. Sin poder leer, el WHERE no encuentra nada que
+actualizar — y no da error, porque la RLS filtra en silencio.
+
+**La salida es `cm_votar`, una funcion SECURITY DEFINER** (`supabase/11_votar_
+por_funcion.sql`). Corre con los permisos de su dueño, la RLS no le aplica y
+hace el upsert de verdad. No devuelve ninguna fila, asi que la tabla sigue
+cerrada a lectura. El navegador manda un POST a `/rest/v1/rpc/cm_votar` y ya:
+desaparece el baile de INSERT-y-si-falla-PATCH, y un voto por resultado lo
+garantiza el `ON CONFLICT`.
+
+Probado con Chrome headless contra las dos situaciones:
+
+| | votar 5, cambiar a 2, a 4, recargar, cambiar a 1 |
+|---|---|
+| con la funcion | `INSERT 5 · UPDATE 2 · UPDATE 4 · UPDATE 1` → **una fila, valor 1** |
+| sin la funcion | «No se pudo guardar» las cuatro veces, cero filas |
+
+**Lo que hay que recordar de aqui:** un `204` de UPDATE contra PostgREST no
+dice nada. Hay que pedir `Prefer: count=exact` y mirar `Content-Range`. Y en
+una tabla con RLS y sin politica de SELECT, **escribir se puede y actualizar
+no**, por muchos privilegios y politicas de UPDATE que se pongan.
+
 ### Limpiar lo que ensuciaron esos fallos
 
 Los arreglos valen de aqui en adelante; lo ya guardado sigue sucio. Para eso
