@@ -1992,11 +1992,16 @@ async function share() {
    *  que ya no era lo que la persona acababa de leer. Capturando no hay dos
    *  cosas que mantener a la vez. */
   const nodo = el.resultBody.querySelector('.final') || el.resultBody;
+  const movil = innerWidth < 960;
   let blob;
   try {
     // En movil el nodo es estrecho, asi que se sube la escala para que el
     // texto no salga blando al verlo a pantalla completa.
-    blob = await capturar(nodo, { escala: innerWidth < 960 ? 3 : 2 });
+    blob = await capturar(nodo, {
+      escala: movil ? 3 : 2,
+      relleno: movil ? 24 : 56,
+      extra: bloqueDeRespuestas()
+    });
   } catch (err) {
     // Suele ser un canvas contaminado: alguna foto no permitio CORS.
     console.error('No se pudo capturar la pantalla:', err);
@@ -2034,6 +2039,48 @@ async function share() {
 
   mostrarTarjeta(blob, url);
   say('Compartir', 0);
+}
+
+/**
+ * «Lo que nos dijiste»: las respuestas, para la IMAGEN y solo para la imagen.
+ *
+ * En pantalla no hace falta —la persona acaba de contestarlas y las tiene en
+ * los chips de arriba— pero en una imagen que va a ver alguien de fuera es lo
+ * que le da sentido al porcentaje: sin ellas, un «87% de afinidad» no dice
+ * con que encaja. Y de paso llena el hueco que quedaba bajo los acordes.
+ *
+ * Los estilos van EN LINEA porque este bloque se añade al clon despues de
+ * copiar los estilos calculados: dentro del SVG no hay hojas de estilo y sin
+ * esto saldria sin maquetar.
+ */
+function bloqueDeRespuestas() {
+  const filas = QUESTIONS
+    .filter(q => !q.multi && state.answers[q.key])
+    .map(q => {
+      const v = LABELS[state.answers[q.key]] || state.answers[q.key];
+      // Mayuscula SOLO en la primera letra. Con `text-transform: capitalize`
+      // salia "Día A Día" y "Fresco Y Limpio", con las preposiciones en alto.
+      return [DIMENSION_LABELS[q.key] || q.key, v.charAt(0).toUpperCase() + v.slice(1)];
+    });
+  if (!filas.length) return null;
+
+  const caja = document.createElement('div');
+  caja.style.cssText = 'margin-top:1.75rem;font-family:Inter,sans-serif;';
+  caja.innerHTML = `
+    <p style="margin:0 0 .85rem;font-size:.6875rem;font-weight:500;
+              letter-spacing:.18em;text-transform:uppercase;color:#9a958c;">
+      Lo que nos dijiste</p>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+                gap:.7rem 1.75rem;">
+      ${filas.map(([k, v]) => `
+      <div style="display:flex;flex-direction:column;gap:.1rem;min-width:0;
+                  border-top:1px solid rgba(28,26,24,.12);padding-top:.45rem;">
+        <span style="font-size:.625rem;font-weight:500;letter-spacing:.12em;
+                     text-transform:uppercase;color:#9a958c;">${esc(k)}</span>
+        <span style="font-size:.9375rem;font-weight:500;color:#1c1a18;">${esc(v)}</span>
+      </div>`).join('')}
+    </div>`;
+  return caja;
 }
 
 /**

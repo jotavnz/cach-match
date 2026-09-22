@@ -141,14 +141,29 @@ async function reglaDeFuente() {
  * `escala` 2 da una imagen nitida en pantallas normales sin dispararse de
  * peso; en movil el nodo es estrecho, asi que se sube a 3.
  */
-export async function capturar(nodo, { escala = 2, fondo = '#f2efe6' } = {}) {
+export async function capturar(nodo, {
+  escala = 2,
+  fondo = '#f2efe6',
+  relleno = 0,          // margen alrededor, solo en la imagen
+  extra = null,         // bloque que se añade dentro, solo en la imagen
+  dondeExtra = '.face-a'
+} = {}) {
   const rect = nodo.getBoundingClientRect();
   const w = Math.ceil(rect.width);
-  const h = Math.ceil(rect.height);
 
   const copia = nodo.cloneNode(true);
   pegarEstilos(nodo, copia);
   aplanar(copia);
+
+  /*  `extra` se añade DESPUES de pegar los estilos, a proposito: no tiene
+   *  pareja en el original, asi que el recorrido en paralelo se desalinearia
+   *  y todo lo de despues saldria con los estilos del vecino. Por eso viene
+   *  ya con sus estilos en linea. */
+  if (extra) {
+    const destino = copia.querySelector(dondeExtra) || copia;
+    destino.appendChild(extra);
+  }
+
   await meterImagenes(copia);
 
   // El clon se mide solo: se le fija el ancho y se deja que crezca a lo alto.
@@ -160,7 +175,8 @@ export async function capturar(nodo, { escala = 2, fondo = '#f2efe6' } = {}) {
   const css = await reglaDeFuente();
   const envoltorio = document.createElement('div');
   envoltorio.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-  envoltorio.style.cssText = `width:${w}px;background:${fondo};`;
+  envoltorio.style.cssText = `width:${w + relleno * 2}px;background:${fondo};`
+    + `padding:${relleno}px;box-sizing:border-box;`;
   if (css) {
     const st = document.createElement('style');
     st.textContent = css;
@@ -168,7 +184,18 @@ export async function capturar(nodo, { escala = 2, fondo = '#f2efe6' } = {}) {
   }
   envoltorio.appendChild(copia);
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">`
+  /*  El alto se MIDE, no se hereda del original: el bloque añadido y el
+   *  margen cambian cuanto ocupa. Se monta fuera de la vista, se mide y se
+   *  quita. Heredando el alto del nodo, la imagen salia cortada por abajo. */
+  const banco = document.createElement('div');
+  banco.style.cssText = 'position:fixed;left:-99999px;top:0;visibility:hidden;';
+  banco.appendChild(envoltorio);
+  document.body.appendChild(banco);
+  const alto = Math.ceil(envoltorio.getBoundingClientRect().height);
+  banco.remove();
+
+  const W = w + relleno * 2;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${alto}">`
     + `<foreignObject width="100%" height="100%">`
     + new XMLSerializer().serializeToString(envoltorio)
     + `</foreignObject></svg>`;
@@ -182,8 +209,8 @@ export async function capturar(nodo, { escala = 2, fondo = '#f2efe6' } = {}) {
   });
 
   const canvas = document.createElement('canvas');
-  canvas.width = w * escala;
-  canvas.height = h * escala;
+  canvas.width = W * escala;
+  canvas.height = alto * escala;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = fondo;
   ctx.fillRect(0, 0, canvas.width, canvas.height);

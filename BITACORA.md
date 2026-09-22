@@ -1204,7 +1204,33 @@ Se quitan de la captura las estrellas de votar y los botones: una imagen para
 WhatsApp con un boton de «Compartir mi match» dentro parece una captura mal
 hecha, y las estrellas vacias se leen como una valoracion de cero.
 
-Medido: escritorio 2558x1606 en ~370ms, movil 1026x3951 en ~280ms.
+### Lo que la imagen lleva de mas que la pantalla
+
+Dos cosas que existen **solo en la imagen**, porque solo ahi hacen falta:
+
+- **Un margen alrededor** (56px en escritorio, 24px en movil). En pantalla el
+  borde de la ventana ya hace de marco; en una imagen suelta, sin el, el
+  contenido va pegado al filo.
+- **«Lo que nos dijiste»**: las ocho respuestas en dos columnas. En pantalla no
+  hacen falta —la persona acaba de contestarlas— pero en una imagen que va a
+  ver alguien de fuera son lo que le da sentido al numero: un «87% de
+  afinidad» solo no dice con QUE encaja. Y de paso llenan el hueco que quedaba
+  bajo los acordes.
+
+Dos detalles de como esta hecho, que no son caprichos:
+
+- **El bloque se añade DESPUES de pegar los estilos.** No tiene pareja en el
+  original, asi que el recorrido en paralelo se desalinearia y todo lo que
+  viene detras saldria con los estilos del vecino. Por eso lleva sus estilos
+  en linea.
+- **El alto se MIDE, no se hereda del nodo.** El bloque y el margen cambian
+  cuanto ocupa; heredando el alto del original, la imagen salia cortada por
+  abajo. Se monta fuera de la vista, se mide y se quita.
+- Las respuestas llevan mayuscula **solo en la primera letra**. Con
+  `text-transform: capitalize` salia «Día A Día» y «Fresco Y Limpio».
+
+Medido: escritorio 2782x1830, movil 1170x4095. Comprobado ademas que en
+pantalla no aparece nada de esto: el bloque se añade al clon, nunca al DOM.
 
 ## 7. Convenciones que conviene no romper
 
