@@ -1291,6 +1291,12 @@ body.on-result .topbar { display: none; }
 .coment-input {
   flex: 1;
   min-width: 0;
+  /*  width:0 y que el flex:1 le de el ancho. Un <input> trae un ancho propio
+   *  de unos 150px, y el min-width:0 no lo borra: sigue contando como el
+   *  minimo de la barra. Ese minimo subia hasta la rejilla de la tarjeta y la
+   *  ensanchaba al abrir el campo — el marcador y la foto se salian por la
+   *  derecha. Ese era el padding dañado en el telefono. */
+  width: 0;
   font: inherit;
   font-size: var(--fs-micro);
   color: var(--tinta);
@@ -1666,6 +1672,10 @@ body.on-result .topbar { display: none; }
 .post {
   container-type: inline-size;
   display: grid;
+  /*  La columna, explicita y con minimo 0. Sin plantilla la rejilla crea una
+   *  columna `auto`, que crece hasta el ancho minimo de lo que tenga dentro:
+   *  cualquier cosa que no quepa estira la tarjeta en vez de encogerse. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 10.01% 79.98% 10.01%;
   aspect-ratio: 679 / 849;
   border-radius: 1.46cqw;
