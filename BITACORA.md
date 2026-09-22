@@ -931,6 +931,25 @@ dice nada. Hay que pedir `Prefer: count=exact` y mirar `Content-Range`. Y en
 una tabla con RLS y sin politica de SELECT, **escribir se puede y actualizar
 no**, por muchos privilegios y politicas de UPDATE que se pongan.
 
+### Que archivo de supabase/ hay que correr
+
+Se acumularon varios persiguiendo el fallo del voto. El estado a 22/09/2026:
+
+| archivo | que hacer |
+|---|---|
+| `01`, `03`, `04`, `05` | ya corridos, son la base del esquema |
+| `06_voto_rechazado` | ya corrido; arreglo la politica de INSERT que faltaba |
+| `07_limpiar_basura` | **opcional**, cuando se quiera limpiar lo viejo |
+| `08_voto_no_se_actualiza` | **NO correr** — camino equivocado |
+| `09_voto_arreglo_completo` | ya corrido; dejo el indice unico y quito 9 votos duplicados |
+| `10_solo_la_politica` | **NO correr** — camino equivocado |
+| `11_votar_por_funcion` | **ESTE es el que arregla el voto** |
+
+El 08 y el 10 crean la politica de UPDATE, y eso NO arregla nada: se comprobo
+con la politica ya puesta y el UPDATE seguia tocando cero filas. Se quedan
+como registro, con un aviso arriba, porque el razonamiento equivocado es facil
+de repetir.
+
 ### Limpiar lo que ensuciaron esos fallos
 
 Los arreglos valen de aqui en adelante; lo ya guardado sigue sucio. Para eso

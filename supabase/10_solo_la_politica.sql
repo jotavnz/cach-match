@@ -1,3 +1,15 @@
+-- ############################################################################
+-- NO CORRER ESTE ARCHIVO. Se queda como registro de un camino equivocado.
+--
+-- Lo que hace —crear la politica de UPDATE— NO arregla el voto. Se comprobo
+-- con la politica ya puesta: el UPDATE seguia tocando cero filas. El que
+-- bloquea es que no hay politica de SELECT, y un `UPDATE ... WHERE` necesita
+-- leer para filtrar.
+--
+-- EL QUE HAY QUE CORRER ES supabase/11_votar_por_funcion.sql
+-- ############################################################################
+
+
 -- ============================================================================
 -- CACHE MATCH · solo la politica de UPDATE, sin nada mas alrededor
 --

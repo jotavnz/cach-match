@@ -1,7 +1,9 @@
 -- ============================================================================
 -- CACHE MATCH · el voto se rechaza: "new row violates row-level security"
 --
--- YA SE CORRIO, el 21/09/2026, y arreglo lo suyo. Se deja como registro.
+-- YA SE CORRIO, el 21/09/2026, y arreglo lo suyo (faltaba la politica de
+-- INSERT). NO hace falta volver a correrlo. El arreglo bueno del voto es
+-- supabase/11_votar_por_funcion.sql.
 -- Es idempotente: se puede repetir sin romper nada.
 --
 --
