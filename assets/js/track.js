@@ -307,12 +307,14 @@ const TRACKER = (() => {
         // Con ?notrack=1 no hay nada que guardar ni nada que pueda fallar.
         if (!ENABLED) return true;
         const id = row.match_client_id;
-        if (id && votados.has(id)) return parchearVoto(id, row);
+        // `true` = si el UPDATE no encuentra la fila, puede crearla.
+        if (id && votados.has(id)) return parchearVoto(id, row, true);
         return insertarVoto(row).then(ok => {
           if (ok === true) { if (id) votados.add(id); return true; }
           // 23505 = ya hay un voto para este resultado (recarga, otra
           // pestaña). Entonces cambiar de opinion es actualizar el suyo.
-          if (ok === 'duplicado' && id) return parchearVoto(id, row);
+          // Aqui NO puede insertar: se acaba de ver que la fila existe.
+          if (ok === 'duplicado' && id) return parchearVoto(id, row, false);
           return false;
         });
       });
@@ -342,19 +344,54 @@ const TRACKER = (() => {
     }).catch(e => { errs++; badge(); console.warn('[track] red', e); return false; });
   }
 
-  /** Reescribe el voto de un resultado. A ciegas: no lee, no devuelve nada. */
-  function parchearVoto(id, row) {
+  /**
+   * Reescribe el voto de un resultado.
+   *
+   * Va con `count=exact` y MIRA cuantas filas toco, que es la parte que
+   * faltaba. Un UPDATE que no cambia nada responde 204 igual que uno que si:
+   * con RLS activa y sin politica de UPDATE, Postgres no da error, solo se
+   * queda sin filas que tocar. Asi que la pantalla decia "Votación guardada"
+   * y en el panel seguia la nota de antes. Comprobado contra produccion: un
+   * PATCH con un filtro que coincide con TODOS los votos devolvia un
+   * `content-range` con total cero.
+   *
+   * Cero filas puede ser que la fila no exista todavia —y entonces se crea—
+   * o que la base no deje actualizarla. Lo segundo se reconoce porque el
+   * INSERT devuelve 23505, y ahi se dice que no se pudo y punto.
+   */
+  function parchearVoto(id, row, puedeInsertar) {
     const { match_client_id, ...campos } = row;
     return fetch(SUPABASE_URL + '/rest/v1/cm_votes?match_client_id=eq.'
                  + encodeURIComponent(id), {
       method: 'PATCH',
-      headers: HEAD,
+      headers: { ...HEAD, Prefer: 'return=minimal,count=exact' },
       body: JSON.stringify(campos)
     }).then(r => {
       if (!r.ok) {
         return r.text().then(t => {
           errs++; badge();
           console.warn('[track] cm_votes PATCH ' + r.status, t);
+          return false;
+        });
+      }
+      // El total va detras de la barra: 1 si toco una fila, 0 si ninguna.
+      const total = Number((r.headers.get('content-range') || '').split('/')[1]);
+      if (total === 0) {
+        votados.delete(id);
+        if (!puedeInsertar) {
+          errs++; badge();
+          console.warn('[track] cm_votes: el UPDATE no toco ninguna fila. '
+            + 'Falta la politica de UPDATE sobre cm_votes: correr '
+            + 'supabase/08_voto_no_se_actualiza.sql');
+          return false;
+        }
+        return insertarVoto(row).then(ok => {
+          if (ok === true) { votados.add(id); return true; }
+          if (ok === 'duplicado') {
+            errs++; badge();
+            console.warn('[track] cm_votes: la fila existe y no se deja '
+              + 'actualizar. Correr supabase/08_voto_no_se_actualiza.sql');
+          }
           return false;
         });
       }

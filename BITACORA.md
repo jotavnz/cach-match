@@ -822,6 +822,48 @@ votos con 4 estrellas o mas. Con votos de 3, 3, 5 y 1 salen 3,0 estrellas y un
 25% de satisfaccion. Es «que tal le fue a esta persona en general», no la nota
 de un perfume; la nota por perfume esta en «Que recomienda el motor».
 
+### Cambiar un voto no cambiaba nada, y la pantalla decia que si
+
+Votar 5, cambiar a 3, «Votación guardada», y en el panel seguia el 5.
+
+**Falta la politica de UPDATE sobre `cm_votes`. Y eso no da error.** Con RLS
+activa, si una sentencia no tiene ninguna politica que la permita, Postgres no
+se queja: simplemente no encuentra ninguna fila que tocar. El UPDATE responde
+204 igual que si hubiera funcionado.
+
+Por eso las pruebas anteriores lo dieron por bueno. Un PATCH devolvia 204 y se
+tomo por «la politica esta» cuando lo unico que probaba era que la sentencia
+se dejaba correr. **Un 204 de UPDATE no dice nada por si solo.** Hay que pedir
+la cuenta:
+
+```
+Prefer: return=minimal,count=exact     ->  cabecera Content-Range
+```
+
+Medido asi contra produccion el 22/09/2026, con un filtro que coincide con
+TODOS los votos: total **cero**. Y el INSERT da 409 de clave foranea, o sea
+que insertar si se puede. Insertar si y actualizar no: por eso el primer voto
+de cada perfume llegaba al panel y los cambios no.
+
+**Arreglo: correr `supabase/08_voto_no_se_actualiza.sql`.**
+
+**Y la pantalla ya no miente.** `parchearVoto()` mira cuantas filas toco. Cero
+puede ser que la fila no exista todavia —y entonces la crea— o que la base no
+deje actualizarla, y eso se reconoce porque el INSERT devuelve `23505`. En ese
+caso dice «No se pudo guardar tu voto» y ofrece reintentar, ademas de dejar en
+la consola que hay que correr el 08.
+
+Probado contra un servidor que imita las dos bases:
+
+| base | al cambiar el voto | llamadas |
+|---|---|---|
+| sin politica de UPDATE | «No se pudo guardar tu voto» | `POST 5` → `PATCH 0 filas` → `POST 23505` |
+| con la politica | «Votación guardada», queda 2 | `POST 5` → `PATCH 2` |
+
+**Cuidado al escribir comentarios sobre esto:** poner `*/0` —el valor real de
+la cabecera— dentro de un bloque `/** ... */` cierra el comentario y rompe el
+archivo. Paso.
+
 ### Limpiar lo que ensuciaron esos fallos
 
 Los arreglos valen de aqui en adelante; lo ya guardado sigue sucio. Para eso
