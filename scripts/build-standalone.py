@@ -16,9 +16,17 @@ import base64, json, os, re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "cache-match.html")
 
+# De donde cuelgan las fotos y el resto de lo que no va inline. Tiene que
+# ser absoluto: este archivo se incrusta en otras paginas y las rutas
+# relativas se resolverian contra el dominio de ellas.
+BASE = "https://cach-match.vercel.app"
+
 # Orden de dependencias: share-card.js usa format.js, y ui.js usa todos.
 # track.js no depende de nadie y ui.js lo llama desde el primer render.
-MODULES = ["track.js", "format.js", "questions.js", "engine.js",
+# notas.js va antes que engine.js y ui.js porque las dos importan de ella.
+# Faltaba, y el archivo unico salia sin colorDeNota ni imagenDeNota: el
+# resultado reventaba al pintarse y no se veia nada.
+MODULES = ["track.js", "format.js", "questions.js", "notas.js", "engine.js",
            "share-card.js", "ui.js"]
 NAMESPACED = "engine.js"     # ui.js lo usa como `engine.foo(...)`
 
@@ -27,7 +35,20 @@ def read(*parts):
         return fh.read()
 
 def strip_modules(src):
-    """Quita import/export y devuelve (codigo, nombres exportados)."""
+    """Quita import/export y devuelve (codigo, nombres exportados).
+
+    Los `import` se quitan ANTES de recorrer las lineas, porque uno puede
+    ocupar varias:
+
+        import { trackEvent, trackMatch,
+                 trackVote } from './track.js';
+
+    Yendo linea a linea solo se iba la primera, la segunda se quedaba suelta
+    y el archivo unico moria entero con "Cannot use import statement outside
+    a module". Sin nada en pantalla y sin pista de por que.
+    """
+    src = re.sub(r"^\s*import\s[^;]*?from\s+['\"][^'\"]*['\"];?[ \t]*$",
+                 "", src, flags=re.M | re.S)
     names = []
     out = []
     for line in src.split("\n"):
@@ -126,6 +147,23 @@ def main():
     html = html.replace(
         '<script type="module" src="assets/js/ui.js"></script>',
         "<script>\n" + js + "\n</script>")
+
+    #  Las rutas relativas se vuelven absolutas contra produccion.
+    #
+    #  Hacen falta para el EMBED. El archivo unico lleva el catalogo dentro,
+    #  pero NO las 227 fotos de nota —serian 7 MB en base64— ni la marca ni el
+    #  fondo, y esas siguen pidiendose por su ruta. Incrustado en otra pagina,
+    #  `assets/img/notas/rosa.webp` se resuelve contra ESE dominio y da 404:
+    #  el resultado sale sin ninguna foto.
+    #
+    #  El CSS ademas se inlinea dentro del HTML, asi que sus `url('../img/…')`
+    #  —relativas a assets/css/— acaban apuntando un nivel por encima de la
+    #  pagina. La marca de la tarjeta daba ERR_FILE_NOT_FOUND por esto.
+    html = html.replace("url('../img/", "url('" + BASE + "/assets/img/")
+    html = html.replace("url('../",     "url('" + BASE + "/assets/")
+    for cita in ("'", '"'):
+        html = html.replace(cita + "assets/", cita + BASE + "/assets/")
+        html = html.replace(cita + "data/",   cita + BASE + "/data/")
 
     # Aviso de procedencia para quien abra el archivo.
     html = html.replace("<head>",

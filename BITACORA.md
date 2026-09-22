@@ -1022,6 +1022,50 @@ Dos que la auditoría del 21 de septiembre concreta:
 
 ---
 
+## 6 ter. El embed: `cache-match.html`
+
+El archivo unico que se incrusta en otra pagina lo genera:
+
+```
+python3 scripts/build-standalone.py
+```
+
+**Estaba roto del todo y no daba ninguna pista.** Al abrirlo salia la portada y
+nada mas; en consola, un solo `SyntaxError: Cannot use import statement outside
+a module`. Dos causas:
+
+1. **`notas.js` no estaba en `MODULES`.** Se añadio despues de escribir el
+   script, y `engine.js` y `ui.js` importan de ella. Sin `colorDeNota` ni
+   `imagenDeNota`, el resultado reventaba al pintarse.
+2. **Un `import` de varias lineas sobrevivia al filtro.** `strip_modules()`
+   iba linea a linea con una expresion que exige `from '...'` al final, asi
+   que de
+
+   ```js
+   import { trackEvent, trackMatch,
+            trackVote } from './track.js';
+   ```
+
+   se iba la primera linea y la segunda quedaba suelta. Ahora los `import` se
+   quitan sobre el texto entero antes de recorrerlo.
+
+**Y las rutas pasan a ser absolutas contra produccion.** El archivo lleva el
+catalogo dentro, pero NO las 227 fotos de nota —serian 7 MB en base64—, ni la
+marca, ni el fondo. Incrustado en otra pagina, `assets/img/notas/rosa.webp` se
+resuelve contra ESE dominio y da 404: el resultado salia sin una sola foto.
+Ademas el CSS se inlinea en el HTML, asi que sus `url('../img/…')` —relativas
+a `assets/css/`— apuntaban un nivel por encima de la pagina.
+
+`BASE` esta al principio del script. Si el dominio de produccion cambia, se
+cambia ahi.
+
+**Al cambiar algo del sitio hay que regenerar el embed y volver a incrustarlo.**
+No se actualiza solo: es una copia. Esto costo una vuelta entera — el sitio
+estaba bien y el embed seguia con el fallo.
+
+Comprobado con Chrome sobre el archivo generado: 99% con su parrafo, los
+acordes, y las 4 fotos de nota cargando. Cero errores en consola.
+
 ## 6 bis. PUSHEAR NO DESPLIEGA
 
 El proyecto de Vercel **no esta conectado a GitHub** (esa integracion pide plan
