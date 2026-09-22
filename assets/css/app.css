@@ -2311,6 +2311,31 @@ body.on-result .topbar { display: none; }
   background: var(--linea);
 }
 
+/*  En ESCRITORIO la tira se envuelve en vez de deslizarse.
+ *
+ *  Nueve perfumes del catalogo tienen cinco acordes, y con cinco la tira se
+ *  salia 71px por la derecha en una ventana de 1440. Deslizarla es facil con
+ *  el dedo, pero con raton no: `scrollbar-width: none` deja el desbordamiento
+ *  sin barra, asi que esos 71px no habia forma de alcanzarlos y el quinto
+ *  acorde no existia para quien entrara desde un ordenador.
+ *
+ *  Envolver y no enseñar la barra: la barra horizontal en medio de la tarjeta
+ *  ensucia una composicion que esta medida al pixel, y con cinco piezas como
+ *  mucho la segunda fila nunca pasa de dos. En movil se queda el deslizamiento,
+ *  que ahi si se descubre solo. */
+@media (min-width: 960px) {
+  .acordes .notas {
+    flex-wrap: wrap;
+    overflow-x: clip;          /* ya no hay nada que deslizar */
+    row-gap: var(--s4);
+  }
+  /*  La primera pieza de la segunda fila no lleva separador: es la primera de
+   *  su fila, y la raya colgaria del borde izquierdo sin nada que separar.
+   *  Se apaga con la anchura de la tira: cualquier pieza cuyo borde izquierdo
+   *  coincida con el de la tira empieza fila. */
+  .acordes .nota:nth-child(n + 5)::before { display: none; }
+}
+
 /* --- la tira en pantallas pequeñas: misma ley, medida en rem --- */
 @media (max-width: 959px) {
   .acordes { margin-top: var(--s-5); }

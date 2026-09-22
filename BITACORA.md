@@ -1109,6 +1109,22 @@ archivo**. Ahora elige la forma que toque una sola vez, al principio, y sirve
 en los dos sistemas. De paso deja fuera los `.DS_Store`, que se subian: 512
 archivos pasan a 510.
 
+## 6 quater. La tira de acordes se envuelve en escritorio
+
+Nueve perfumes del catalogo tienen **cinco** acordes. La tira lleva
+`overflow-x: auto` con `scrollbar-width: none`, asi que con cinco piezas se
+salia **71px por la derecha en una ventana de 1440** y no habia barra. Con el
+dedo se desliza; con raton no hay forma. El quinto acorde no existia para quien
+entrara desde un ordenador.
+
+En escritorio pasa a `flex-wrap: wrap`. Medido de 960 a 1920px: siempre entran
+**cuatro por fila** y la quinta empieza la segunda, porque la tarjeta es un
+lienzo de proporciones fijas que escala con `--u`. Por eso el separador de la
+quinta se apaga con `nth-child(n + 5)`, que aqui es exacto y no una
+aproximacion. Y como el catalogo no pasa de cinco acordes, no hay sexta.
+
+En movil se queda el deslizamiento: ahi el gesto se descubre solo.
+
 ## 7. Convenciones que conviene no romper
 
 - **Los comentarios explican por qué, no qué.** Varios documentan errores reales
