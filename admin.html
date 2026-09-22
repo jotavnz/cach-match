@@ -29,77 +29,117 @@
 </main>
 
 <!-- --------------------------------------------------------------- panel -->
-<div class="panel" id="panel" hidden>
+<div class="app" id="panel" hidden>
 
-  <header class="bar">
-    <div>
+  <!-- Barra lateral: una sección a la vez, no todo encima de todo -->
+  <aside class="lado" id="lado">
+    <div class="lado-marca">
       <p class="wordmark"><b>Caché</b> Match</p>
-      <h1>Panel</h1>
+      <p class="lado-sub">Panel</p>
     </div>
-    <div class="bar-acts">
+
+    <nav class="lado-nav" id="nav" aria-label="Secciones"></nav>
+
+    <div class="lado-pie">
       <span class="stamp" id="stamp"></span>
       <button class="btn ghost" id="reloadBtn" type="button">Actualizar</button>
       <button class="btn ghost" id="outBtn" type="button">Salir</button>
     </div>
-  </header>
+  </aside>
 
-  <section class="kpis" id="kpis"></section>
+  <main class="lienzo">
+    <header class="lienzo-top">
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Secciones">☰</button>
+      <h1 id="tituloSec">Resumen</h1>
+    </header>
 
-  <section class="block">
-    <h2>De la portada al voto</h2>
-    <div class="funnel" id="funnel"></div>
-  </section>
-
-  <!-- Terminados y abandonados -->
-  <section class="block">
-    <h2>Quién terminó y quién no</h2>
-    <p class="block-help">Cada pasada por el test. Un abandono es alguien que
-      llegó a una pregunta y nunca vio su resultado; la columna dice en cuál se
-      quedó.</p>
-    <div id="sesionesWrap"></div>
-  </section>
-
-  <section class="block">
-    <h2>Dónde se cae la gente</h2>
-    <p class="block-help">Los abandonos, agrupados por la pregunta en la que se fueron.</p>
-    <div class="funnel" id="abandono"></div>
-  </section>
-
-  <div class="cols">
-    <section class="block">
-      <h2>Quién ha probado</h2>
-      <p class="block-help">Toca una persona para filtrar sus matches más abajo.</p>
-      <div id="personasWrap"></div>
+    <!-- ===================================================== resumen ==== -->
+    <section class="sec" data-sec="resumen">
+      <div class="kpis" id="kpis"></div>
+      <div class="cols">
+        <div class="block">
+          <h2>De la portada al voto</h2>
+          <div class="funnel" id="funnel"></div>
+        </div>
+        <div class="block">
+          <h2>Dónde se cae la gente</h2>
+          <p class="block-help">Los abandonos, por la pregunta en la que se fueron.</p>
+          <div class="funnel" id="abandono"></div>
+        </div>
+      </div>
     </section>
 
-    <section class="block">
-      <h2>Qué recomienda el motor</h2>
-      <p class="block-help">Un perfume muy recomendado y poco votado todavía no
-        se puede juzgar: por eso las dos cifras van separadas.</p>
-      <div id="perfumesWrap"></div>
+    <!-- ===================================================== personas ==== -->
+    <section class="sec" data-sec="personas" hidden>
+      <div class="block">
+        <h2>Quién ha probado</h2>
+        <p class="block-help">Toca una persona para ver sólo sus matches y sus comentarios.</p>
+        <div id="personasWrap"></div>
+      </div>
+      <div class="block">
+        <h2>Cada pasada, terminada o no</h2>
+        <p class="block-help">Un abandono es alguien que llegó a una pregunta y
+          nunca vio su resultado; la columna dice en cuál se quedó.</p>
+        <div id="sesionesWrap"></div>
+      </div>
     </section>
-  </div>
 
-  <section class="block">
-    <h2>Qué contesta la gente</h2>
-    <p class="block-help">La media de selección en cada pregunta.</p>
-    <div id="respuestasWrap"></div>
-  </section>
+    <!-- ================================================== comentarios ==== -->
+    <section class="sec" data-sec="comentarios" hidden>
+      <div class="block">
+        <h2>Lo que nos escriben</h2>
+        <p class="block-help">El feedback que deja la gente en su resultado, con
+          el perfume del que hablaba y las estrellas que le puso.</p>
+        <div id="comentariosWrap"></div>
+      </div>
+    </section>
 
-  <section class="block">
-    <h2>Dónde falla</h2>
-    <p class="block-help">Los matches de 3 estrellas o menos, con las respuestas
-      que los produjeron. Es lo que hay que afinar.</p>
-    <div id="flojosWrap"></div>
-  </section>
+    <!-- ===================================================== perfumes ==== -->
+    <section class="sec" data-sec="perfumes" hidden>
+      <div class="block">
+        <h2>Qué recomienda el motor</h2>
+        <p class="block-help">Un perfume muy recomendado y poco votado todavía no
+          se puede juzgar: por eso las dos cifras van separadas.</p>
+        <div id="perfumesWrap"></div>
+      </div>
+      <div class="block">
+        <h2>Dónde falla</h2>
+        <p class="block-help">Los matches de 3 estrellas o menos, con las
+          respuestas que los produjeron.</p>
+        <div id="flojosWrap"></div>
+      </div>
+    </section>
 
-  <section class="block">
-    <h2>Cada match, uno por uno</h2>
-    <div id="matchesWrap"></div>
-  </section>
+    <!-- ================================================== respuestas ==== -->
+    <section class="sec" data-sec="respuestas" hidden>
+      <div class="block">
+        <h2>Qué contesta la gente</h2>
+        <p class="block-help">La media de selección en cada pregunta.</p>
+        <div id="respuestasWrap"></div>
+      </div>
+    </section>
 
-  <p class="foot">Los datos se leen con una sesión de Supabase autenticada.
-    Sin la contraseña, la llave que viaja en esta página no puede leer nada.</p>
+    <!-- ===================================================== matches ==== -->
+    <section class="sec" data-sec="matches" hidden>
+      <div class="block">
+        <h2>Cada match, uno por uno</h2>
+        <div id="matchesWrap"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== visitas ==== -->
+    <section class="sec" data-sec="visitas" hidden>
+      <div class="block">
+        <h2>Desde dónde entran</h2>
+        <p class="block-help">Una fila por IP. Sirve para saber si varias
+          pasadas vienen del mismo sitio y desde qué país nos abren.</p>
+        <div id="visitasWrap"></div>
+      </div>
+    </section>
+
+    <p class="foot">Los datos se leen con una sesión de Supabase autenticada.
+      Sin la contraseña, la llave que viaja en esta página no puede leer nada.</p>
+  </main>
 </div>
 
 <script type="module" src="assets/js/admin.js"></script>

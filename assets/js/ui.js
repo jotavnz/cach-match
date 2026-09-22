@@ -8,7 +8,7 @@ import * as engine from './engine.js';
 import { cleanName, money, initials, sigPair } from './format.js';
 import { capturar } from './captura.js';
 import { trackEvent, trackMatch, trackNewSession, trackSetTester,
-         trackVote, trackId, trackSid } from './track.js';
+         trackVote, trackComment, trackId, trackSid } from './track.js';
 import { colorDeNota, imagenDeNota, etiquetaDeNota } from './notas.js';
 
 /* ------------------------------------------------------------- paleta ---- */
@@ -550,6 +550,7 @@ function reset() {
   quizT0 = null;
   intento = 0;
   matchClientId = null;
+  comentado = false;      // otra persona, otro feedback: se le vuelve a pedir
   resultadoT0 = null;
   votoUltimo = null;
   votoPendiente = null;
@@ -1387,12 +1388,41 @@ function renderResult(orden, opts = {}) {
           </div>
         </div>
 
-        <div class="post-bar" aria-hidden="true">
-          <span class="post-ico post-like">${ICO.corazon}</span>
-          <span class="post-ico">${ICO.comentario}</span>
-          <span class="post-ico">${ICO.enviar}</span>
-          <span class="post-ico post-save">${ICO.guardar}</span>
+        <!--  La barra era decorativa entera (aria-hidden). El de comentar ya
+              es un boton de verdad, asi que sale de ahi: lo que se puede tocar
+              tiene que poder anunciarse. Los otros tres siguen siendo adorno y
+              se quedan ocultos al lector de pantalla. -->
+        <div class="post-bar">
+          <span class="post-ico post-like" aria-hidden="true">${ICO.corazon}</span>
+          <button class="post-ico post-coment" data-act="comentar" type="button"
+                  aria-label="Deja tu feedback">${ICO.comentario}</button>
+          <span class="post-ico" aria-hidden="true">${ICO.enviar}</span>
+          <span class="post-ico post-save" aria-hidden="true">${ICO.guardar}</span>
+
+          <!--  El globo apunta al boton de comentar. Vive DENTRO de la barra y
+                se posiciona contra ella: colgado del body habria que
+                recalcularle el sitio en cada scroll y en cada cambio de
+                tamaño, y aqui se mueve solo con lo que señala. -->
+          <div class="fb-tip" id="fbTip" hidden>
+            <svg class="fb-tip-flecha" viewBox="0 0 44 30" fill="none" aria-hidden="true">
+              <path d="M40 4C34 21 22 27 8 25" stroke="currentColor" stroke-width="2.4"
+                    stroke-linecap="round"/>
+              <path d="M14 19 7 25.4 14.8 28" stroke="currentColor" stroke-width="2.4"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="fb-tip-txt">Deja tu feedback</span>
+          </div>
         </div>
+
+        <!--  El comentario, al estilo de la publicacion que imita la tarjeta.
+              Empieza plegado y se despliega al tocar el boton. -->
+        <form class="coment-form" id="comentForm" hidden>
+          <input class="coment-input" id="comentInput" type="text" maxlength="2000"
+                 placeholder="Añade un comentario…" aria-label="Tu comentario"
+                 autocomplete="off">
+          <button class="coment-send" type="submit">Publicar</button>
+        </form>
+        <p class="coment-eco" id="comentEco" role="status" hidden></p>
 
       </article>
 
@@ -1599,8 +1629,129 @@ function renderResult(orden, opts = {}) {
     }, 2400);
   }, 1800);
 
+  armarFeedback();
+
   renderProfile();
   syncUrl();
+}
+
+/* ------------------------------------------------------------ feedback --- */
+
+let tipTimer = null;
+
+/**
+ * El globo de "Deja tu feedback".
+ *
+ * Aparece un segundo despues del resultado —no de golpe con el, que compite
+ * con el perfume— y se va solo a los 5,5 s. Tambien se va en cuanto la persona
+ * hace CUALQUIER cosa: tocar, mover el raton, rodar la rueda o el teclado. Un
+ * aviso que sigue ahi cuando ya estas haciendo otra cosa no es un aviso, es un
+ * estorbo.
+ *
+ * El halo del boton vive mientras vive el globo y un poco mas: el globo dice
+ * que hay algo que tocar, el halo dice cual.
+ */
+function armarFeedback() {
+  const tip = document.getElementById('fbTip');
+  const btn = el.resultBody.querySelector('.post-coment');
+  if (!tip || !btn) return;
+
+  clearTimeout(tipTimer);
+
+  // Si ya comento en esta pasada, no se le vuelve a pedir.
+  if (comentado) return;
+
+  const quitar = () => {
+    clearTimeout(tipTimer);
+    if (tip.hidden) return;
+    tip.classList.add('se-va');
+    setTimeout(() => { tip.hidden = true; }, 400);
+    btn.classList.remove('is-vivo');
+    fuera();
+  };
+
+  // `once` no vale: hace falta poder quitarlos todos cuando se va por tiempo.
+  const eventos = ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'keydown', 'scroll'];
+  const fuera = () => eventos.forEach(e =>
+    window.removeEventListener(e, quitar, { passive: true, capture: true }));
+
+  tipTimer = setTimeout(() => {
+    tip.hidden = false;
+    btn.classList.add('is-vivo');
+    trackEvent('feedback_tip');
+
+    // Se escuchan DESPUES de mostrarlo: si no, el mismo clic que llevo hasta
+    // aqui lo cierra antes de que se vea.
+    setTimeout(() => eventos.forEach(e =>
+      window.addEventListener(e, quitar, { passive: true, capture: true })), 60);
+
+    tipTimer = setTimeout(quitar, 5500);
+  }, 1000);
+}
+
+/** Despliega el campo de comentario y deja el cursor dentro. */
+function abrirComentario() {
+  const form = document.getElementById('comentForm');
+  const input = document.getElementById('comentInput');
+  const tip = document.getElementById('fbTip');
+  const btn = el.resultBody.querySelector('.post-coment');
+  if (!form || !input) return;
+
+  clearTimeout(tipTimer);
+  if (tip) tip.hidden = true;
+  if (btn) btn.classList.remove('is-vivo');
+
+  if (!form.hidden) { input.focus(); return; }
+  form.hidden = false;
+  trackEvent('comentario_abrir');
+
+  input.addEventListener('input', () => {
+    form.querySelector('.coment-send').classList.toggle('listo', !!input.value.trim());
+  });
+  form.addEventListener('submit', enviarComentario);
+  input.focus();
+}
+
+/** Ya comento en esta pasada: ni globo ni segunda peticion. */
+let comentado = false;
+
+async function enviarComentario(e) {
+  e.preventDefault();
+  const form = document.getElementById('comentForm');
+  const input = document.getElementById('comentInput');
+  const eco = document.getElementById('comentEco');
+  const texto = input.value.trim();
+  if (!texto) return;
+
+  const send = form.querySelector('.coment-send');
+  send.disabled = true;
+  send.textContent = 'Enviando…';
+
+  const top = state.shown?.[0];
+  const ok = await trackComment({
+    texto,
+    match_client_id: matchClientId,
+    top_sku: top?.sku ?? null,
+    top_name: top ? cleanName(top) : null,
+    top_brand: top?.brand ?? null
+  });
+
+  send.disabled = false;
+  send.textContent = 'Publicar';
+  eco.hidden = false;
+
+  if (ok) {
+    // Se dice lo que paso de verdad. Dar las gracias por algo que no se
+    // guardo es la peor version de esto.
+    comentado = true;
+    form.hidden = true;
+    eco.className = 'coment-eco';
+    eco.textContent = 'Gracias, lo leemos todo.';
+    trackEvent('comentario_enviado', { payload: { largo: texto.length } });
+  } else {
+    eco.className = 'coment-eco mal';
+    eco.textContent = 'No se pudo enviar. Inténtalo de nuevo.';
+  }
 }
 
 /** Sube una alternativa al puesto principal fijandola como preferida. */
@@ -2195,6 +2346,7 @@ function bind() {
         destino.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
       }
     }
+    if (b.dataset.act === 'comentar')   abrirComentario();
     if (b.dataset.act === 'rate')       votar(Number(b.dataset.n));
     if (b.dataset.act === 'rate-edit')  estadoVoto('limpio');
     if (b.dataset.act === 'rate-retry') enviarVoto();

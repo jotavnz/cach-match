@@ -41,7 +41,7 @@ export function crearTabla(wrap, cfg) {
     orden: cfg.orden ? { ...cfg.orden } : { col: '', dir: 'desc' },
     filtros: {},
     pagina: 0,
-    porPagina: cfg.porPagina || 25
+    porPagina: cfg.porPagina || 10
   };
   (cfg.filtros || []).forEach(f => { estado.filtros[f.id] = ''; });
 
@@ -63,10 +63,17 @@ export function crearTabla(wrap, cfg) {
       <span class="tools-n" data-n></span>
     </div>
     <div class="scroll-x"><table class="tbl"></table></div>
-    <div class="pager" hidden>
+    <div class="pager">
       <button class="btn ghost" data-pg="-1" type="button">Anterior</button>
       <span class="pager-n" data-pgn></span>
       <button class="btn ghost" data-pg="1" type="button">Siguiente</button>
+      <label class="pager-tam">
+        <span>Filas</span>
+        <select data-tam>
+          ${[10, 25, 50, 100].map(n =>
+            `<option value="${n}"${n === (cfg.porPagina || 10) ? ' selected' : ''}>${n}</option>`).join('')}
+        </select>
+      </label>
     </div>`;
 
   const inputBuscar = wrap.querySelector('.buscador input');
@@ -95,6 +102,15 @@ export function crearTabla(wrap, cfg) {
       pintar();
       wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
+  });
+
+  /*  Cuantas filas se ven. Por defecto diez: una tabla de veinticinco obliga a
+   *  bajar para ver donde acaba, y con siete tablas en la pagina eso era todo
+   *  el rato. Quien quiera mas, lo sube aqui. */
+  wrap.querySelector('[data-tam]').addEventListener('change', e => {
+    estado.porPagina = Number(e.target.value) || 10;
+    estado.pagina = 0;
+    pintar();
   });
 
   /** Las filas que sobreviven al buscador y a los filtros, ya ordenadas. */
@@ -148,13 +164,17 @@ export function crearTabla(wrap, cfg) {
 
     if (!estado.filas.length) {
       tabla.innerHTML = `<tbody><tr><td class="vacio">${esc(cfg.vacio || 'Todavía no hay datos.')}</td></tr></tbody>`;
-      pager.hidden = true;
+      pager.querySelector('[data-pg="-1"]').hidden = true;
+      pager.querySelector('[data-pg="1"]').hidden = true;
+      pagerN.hidden = true;
       return;
     }
     if (!filas.length) {
       tabla.innerHTML = `<tbody><tr><td class="vacio">${
         esc(cfg.sinCoincidencias || 'Nada coincide con lo que buscas.')}</td></tr></tbody>`;
-      pager.hidden = true;
+      pager.querySelector('[data-pg="-1"]').hidden = true;
+      pager.querySelector('[data-pg="1"]').hidden = true;
+      pagerN.hidden = true;
       return;
     }
 
@@ -196,7 +216,11 @@ export function crearTabla(wrap, cfg) {
       });
     }
 
-    pager.hidden = paginas <= 1;
+    // El pager no se esconde aunque haya una sola pagina: el selector de
+    // filas vive aqui y tiene que poder tocarse igual.
+    pager.querySelector('[data-pg="-1"]').hidden = paginas <= 1;
+    pager.querySelector('[data-pg="1"]').hidden = paginas <= 1;
+    pagerN.hidden = paginas <= 1;
     pagerN.textContent = `Página ${estado.pagina + 1} de ${paginas}`;
     pager.querySelector('[data-pg="-1"]').disabled = estado.pagina === 0;
     pager.querySelector('[data-pg="1"]').disabled = estado.pagina >= paginas - 1;

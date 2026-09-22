@@ -1162,6 +1162,7 @@ body.on-result .topbar { display: none; }
 .post-shot .sig-mark { position: absolute; inset: 0; display: grid; place-items: center; }
 
 .post-bar {
+  position: relative;          /* el globo se ancla aqui */
   display: flex;
   align-items: center;
   gap: var(--s-4);
@@ -1172,6 +1173,122 @@ body.on-result .topbar { display: none; }
 .post-like { color: var(--vino); fill: currentColor; }
 .post-like svg { fill: currentColor; }
 .post-save { margin-left: auto; }
+
+/* --- comentar --- */
+
+/*  El unico de los cuatro que se puede tocar. El halo lo dice sin cartel: un
+ *  aro fino alrededor es lo que separa "esto es un boton" de los tres adornos
+ *  que tiene al lado. Va con box-shadow y no con border para que el icono no
+ *  se desplace un pixel al aparecer el aro. */
+.post-coment {
+  position: relative;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: var(--r-pill);
+  box-shadow: 0 0 0 0 rgba(28, 26, 24, 0);
+  transition: box-shadow var(--t-mid) var(--ease), transform var(--t-fast) var(--ease);
+}
+/*  Area tocable de 44px sin agrandar el icono: el dedo es mas gordo que el
+ *  dibujo, y en la barra los iconos van a 24. */
+.post-coment::after { content: ''; position: absolute; inset: -.625rem; }
+.post-coment.is-vivo {
+  box-shadow: 0 0 0 .3125rem rgba(28, 26, 24, .06),
+              0 0 0 1px var(--hairline-mid);
+}
+.post-coment:hover { transform: scale(1.06); }
+.post-coment:active { transform: scale(.94); }
+
+/* --- el globo de feedback --- */
+
+.fb-tip {
+  position: absolute;
+  /*  La punta de la flecha tiene que caer sobre el boton de comentar, que es
+   *  el segundo de la barra. Su sitio sale de los mismos tokens que maquetan
+   *  la barra —relleno + primer icono + hueco— asi que si cambia el espaciado
+   *  en otro breakpoint, la flecha se mueve con el en vez de quedarse
+   *  señalando al aire. */
+  left: calc(var(--s-4) * 2 + .75rem);
+  bottom: calc(100% - .75rem);
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  color: var(--tinta);
+  pointer-events: none;               /* no tapa lo que hay debajo */
+  animation: fbEntra var(--t-mid) var(--ease-spring) both,
+             fbLate 1.5s var(--ease) .45s 3;
+}
+.fb-tip-txt {
+  background: var(--tinta);
+  color: var(--panel);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  white-space: nowrap;
+  padding: .4rem .7rem;
+  border-radius: var(--r-pill);
+  box-shadow: var(--lift);
+}
+.fb-tip-flecha { width: 2.75rem; height: 1.875rem; flex: none; }
+
+@keyframes fbEntra {
+  from { opacity: 0; transform: translateY(-.4rem) scale(.92); }
+  to   { opacity: 1; transform: none; }
+}
+/*  El titileo: tres golpes suaves y para. Un parpadeo que no termina cansa en
+ *  una pantalla de resultado y acaba leyendose como un error de la pagina. */
+@keyframes fbLate {
+  0%, 100% { transform: none; }
+  50%      { transform: translateY(-.28rem); }
+}
+.fb-tip.se-va { animation: fbSale var(--t-mid) var(--ease) both; }
+@keyframes fbSale { to { opacity: 0; transform: translateY(-.3rem) scale(.96); } }
+
+/* --- el campo de comentario --- */
+
+.coment-form {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 var(--s-4) var(--s-4);
+  animation: fbEntra var(--t-mid) var(--ease) both;
+}
+.coment-input {
+  flex: 1;
+  min-width: 0;                 /* sin esto el flex no lo deja encoger */
+  font: inherit;
+  font-size: var(--fs-micro);
+  color: var(--tinta);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--hairline-mid);
+  padding: .45rem .1rem;
+}
+.coment-input:focus { outline: none; border-bottom-color: var(--tinta); }
+.coment-send {
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--vino);
+  background: none;
+  border: 0;
+  padding: .45rem .2rem;
+  cursor: pointer;
+  opacity: .35;                 /* apagado mientras no hay nada escrito */
+  transition: opacity var(--t-fast) var(--ease);
+}
+.coment-send.listo { opacity: 1; }
+.coment-eco {
+  margin: 0;
+  padding: 0 var(--s-4) var(--s-4);
+  font-size: var(--fs-micro);
+  color: var(--suave);
+}
+.coment-eco.mal { color: #a33; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-tip, .coment-form { animation: none; }
+}
 
 @media (max-width: 719px) {
 }

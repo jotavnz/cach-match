@@ -4,8 +4,8 @@
  * Por que hay contraseña de verdad y no un `if (pass === 'admin123')`:
  *
  * La llave anon viaja dentro de este archivo, asi que cualquiera que abra la
- * pagina la tiene. Un candado en JavaScript se salta abriendo las
- * herramientas de desarrollo, y con esa llave se leerian los datos igual.
+ * pagina la tiene. Un candado en JavaScript se salta abriendo las herramientas
+ * de desarrollo, y con esa llave se leerian los datos igual.
  *
  * Asi que la contraseña no abre una pantalla: abre una SESION de Supabase, y
  * todo lo que lee el panel pasa por la funcion cm_admin, que comprueba el
@@ -14,8 +14,8 @@
  * Esa comprobacion por correo no es de mas. Este proyecto tiene el registro
  * publico abierto, asi que cualquiera con la llave anon —que esta aqui mismo—
  * puede crearse una cuenta y llegar como `authenticated`. Si el permiso
- * dependiera solo del rol, ese alguien leeria exactamente lo mismo que el
- * admin; dependiendo del correo, no lee ni una fila.
+ * dependiera solo del rol, ese alguien leeria lo mismo que el admin;
+ * dependiendo del correo, no lee ni una fila.
  *
  * Quien cambie la contraseña: se cambia en Supabase (Authentication → Users),
  * no aqui. Aqui no hay ninguna contraseña escrita.
@@ -31,7 +31,8 @@ const $ = id => document.getElementById(id);
 
 let token = null;
 let datos = {};
-let tablas = {};
+const tablas = {};
+let filtroPersona = null;
 
 /* --------------------------------------------------------------- entrada */
 
@@ -58,21 +59,14 @@ function salir() {
 /* ----------------------------------------------------------------- datos */
 
 /**
- * Lee una vista del panel.
+ * Lee una vista del panel a traves de la funcion cm_admin.
  *
- * No se leen las vistas directamente sino a traves de la funcion cm_admin,
- * por dos motivos que se descubrieron probando:
- *
- *  1. Las vistas se ejecutan con los permisos de quien consulta, asi que
- *     leerlas exigia abrir tambien las tablas crudas. Justo las que no
- *     queremos abrir.
- *  2. El registro publico de este proyecto esta abierto. Dar permiso al rol
- *     `authenticated` habria bastado con que alguien se creara una cuenta.
- *
- * La funcion corre con los permisos de su dueno y comprueba el correo de quien
- * pregunta, asi que registrarse no sirve de nada. De paso devuelve la vista
- * entera de una vez: el tope de 1.000 filas por peticion no aplica a una
- * llamada de funcion, asi que tampoco hace falta pedirla por tandas.
+ * No se leen las vistas directamente por dos motivos que salieron probando:
+ * se ejecutan con los permisos de quien consulta (habria que abrir tambien las
+ * tablas crudas), y el registro publico del proyecto esta abierto. La funcion
+ * corre con los permisos de su dueño y comprueba el correo, asi que
+ * registrarse no sirve de nada. De paso devuelve la vista entera: el tope de
+ * 1.000 filas por peticion no aplica a una llamada de funcion.
  */
 async function leer(vista) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cm_admin`, {
@@ -91,11 +85,11 @@ async function leer(vista) {
 
 /**
  * Igual que leer(), pero una vista que todavia no existe no tumba el panel
- * entero: esa seccion se marca como no disponible y las demas se pintan.
+ * entero: esa seccion lo dice y las demas se pintan.
  *
- * Devolver [] en silencio seria peor que el error: la seccion de abandonos
- * diria "nadie dejo el test a medias" cuando lo que pasa es que falta correr
- * el SQL, y eso es una respuesta equivocada disfrazada de dato.
+ * Devolver [] en silencio seria peor que el error: la seccion de comentarios
+ * diria "nadie ha escrito nada" cuando lo que pasa es que falta correr el SQL,
+ * y eso es una respuesta equivocada disfrazada de dato.
  */
 const faltan = new Set();
 
@@ -105,7 +99,7 @@ async function leerOpcional(vista) {
     faltan.delete(vista);
     return filas;
   } catch (e) {
-    if (/PGRST20[45]|does not exist|schema cache/i.test(e.message)) {
+    if (/22023|PGRST20[45]|does not exist|desconocida|schema cache/i.test(e.message)) {
       faltan.add(vista);
       return [];
     }
@@ -115,7 +109,7 @@ async function leerOpcional(vista) {
 
 async function cargar() {
   const [resumen, embudo, personas, perfumes, respuestas, flojos, matches,
-         sesiones, abandono] = await Promise.all([
+         sesiones, abandono, comentarios, visitas] = await Promise.all([
     leer('resumen'),
     leer('embudo'),
     leer('personas'),
@@ -123,12 +117,15 @@ async function cargar() {
     leer('respuestas'),
     leer('flojos'),
     leer('matches'),
-    leerOpcional('sesiones'),
-    leerOpcional('abandono')
+    leer('sesiones'),
+    leer('abandono'),
+    leerOpcional('comentarios'),
+    leerOpcional('visitas')
   ]);
   datos = {
     resumen: resumen[0] || {}, embudo: embudo[0] || {},
-    personas, perfumes, respuestas, flojos, matches, sesiones, abandono
+    personas, perfumes, respuestas, flojos, matches, sesiones, abandono,
+    comentarios, visitas
   };
   pintar();
 }
@@ -179,24 +176,91 @@ const ESTADOS = {
   'sin empezar': 'No empezó'
 };
 
+/* ------------------------------------------------------------- secciones */
+
+const SECCIONES = [
+  { id: 'resumen',     txt: 'Resumen' },
+  { id: 'personas',    txt: 'Personas',    n: () => datos.personas?.length },
+  { id: 'comentarios', txt: 'Comentarios', n: () => datos.comentarios?.length },
+  { id: 'perfumes',    txt: 'Perfumes',    n: () => datos.perfumes?.length },
+  { id: 'respuestas',  txt: 'Respuestas' },
+  { id: 'matches',     txt: 'Matches',     n: () => datos.matches?.length },
+  { id: 'visitas',     txt: 'Visitas e IP', n: () => datos.visitas?.length }
+];
+
+let seccion = 'resumen';
+
+function montarNav() {
+  $('nav').innerHTML = SECCIONES.map(s =>
+    `<button class="nav-item${s.id === seccion ? ' is-on' : ''}" data-sec="${s.id}" type="button">
+       <span>${esc(s.txt)}</span><span class="nav-n" data-n-de="${s.id}"></span>
+     </button>`).join('');
+  $('nav').querySelectorAll('[data-sec]').forEach(b => {
+    b.addEventListener('click', () => irA(b.dataset.sec));
+  });
+}
+
+function irA(id) {
+  seccion = id;
+  const s = SECCIONES.find(x => x.id === id);
+  $('tituloSec').textContent = s ? s.txt : id;
+  document.querySelectorAll('.sec').forEach(n => { n.hidden = n.dataset.sec !== id; });
+  $('nav').querySelectorAll('.nav-item').forEach(b =>
+    b.classList.toggle('is-on', b.dataset.sec === id));
+  $('lado').classList.remove('abierta');
+  location.hash = '#' + id;
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function contadoresNav() {
+  SECCIONES.forEach(s => {
+    const n = $('nav').querySelector(`[data-n-de="${s.id}"]`);
+    if (n) n.textContent = s.n ? n0(s.n() ?? 0) : '';
+  });
+}
+
 /* ----------------------------------------------------------- las tablas */
 
 const TOTAL_PASOS = 8;
 
 function montarTablas() {
+  tablas.personas = crearTabla($('personasWrap'), {
+    buscarTxt: 'Buscar persona…',
+    orden: { col: 'Última vez', dir: 'desc' },
+    vacio: 'Nadie ha puesto su nombre todavía.',
+    buscarEn: f => f.persona,
+    filtros: [
+      { id: 'voto', label: 'Con votos',
+        opciones: [{ v: 'si', txt: 'Sí' }, { v: 'no', txt: 'No' }],
+        test: (f, v) => (v === 'si') === (f.votos > 0) }
+    ],
+    sel: f => f.persona === filtroPersona,
+    onClick: f => {
+      filtroPersona = filtroPersona === f.persona ? null : f.persona;
+      tablas.personas.repintar();
+      tablas.matches.buscar(filtroPersona || '');
+      tablas.comentarios.buscar(filtroPersona || '');
+      tablas.sesiones.buscar(filtroPersona || '');
+    },
+    cols: [
+      { k: 'Persona', cls: 'strong', sort: f => f.persona, v: f => esc(f.persona) },
+      { k: 'Tests', num: true, sort: f => f.tests, v: f => n0(f.tests) },
+      { k: 'Votos', num: true, sort: f => f.votos, v: f => n0(f.votos) },
+      { k: 'Estrellas', sort: f => f.estrellas_promedio, v: f => estrellas(f.estrellas_promedio) },
+      { k: 'Satisfacción', sort: f => f.satisfaccion_pct, v: f => medidor(f.satisfaccion_pct, f.votos) },
+      { k: 'Última vez', cls: 'muted', sort: f => new Date(f.ultima_vez).getTime(),
+        v: f => fecha(f.ultima_vez) }
+    ]
+  });
+
   tablas.sesiones = crearTabla($('sesionesWrap'), {
     buscarTxt: 'Buscar por nombre o perfume…',
     orden: { col: 'Cuándo', dir: 'desc' },
-    porPagina: 25,
     vacio: 'Todavía no ha pasado nadie.',
     buscarEn: f => [f.persona, f.perfume, f.estado, dimEs(f.ultima_pregunta)].join(' '),
     filtros: [
       { id: 'estado', label: '¿Terminó?',
-        opciones: [
-          { v: 'completo', txt: 'Terminó' },
-          { v: 'abandono', txt: 'Lo dejó a medias' },
-          { v: 'sin empezar', txt: 'No empezó' }
-        ],
+        opciones: Object.entries(ESTADOS).map(([v, txt]) => ({ v, txt })),
         test: (f, v) => f.estado === v },
       { id: 'voto', label: 'Votó',
         opciones: [{ v: 'si', txt: 'Sí' }, { v: 'no', txt: 'No' }],
@@ -210,52 +274,51 @@ function montarTablas() {
       { k: 'Persona', cls: 'strong', sort: f => f.persona,
         v: f => f.persona ? esc(f.persona) : '<span class="muted">sin nombre</span>' },
       { k: 'Estado', sort: f => f.estado, v: f =>
-        `<span class="tag tag-${f.estado.replace(' ', '-')}">${esc(ESTADOS[f.estado] || f.estado)}</span>` },
+        `<span class="tag tag-${String(f.estado).replace(' ', '-')}">${esc(ESTADOS[f.estado] || f.estado)}</span>` },
       { k: 'Llegó hasta', sort: f => f.paso_alcanzado, v: f =>
         f.estado === 'completo'
           ? '<span class="muted">el final</span>'
           : f.paso_alcanzado
             ? `<b>${f.paso_alcanzado}</b> <span class="muted">de ${TOTAL_PASOS} · ${esc(dimEs(f.ultima_pregunta))}</span>`
             : '<span class="muted">la portada</span>' },
-      { k: 'Respuestas', num: true, sort: f => f.respuestas, v: f => n0(f.respuestas) },
       { k: 'Perfume', sort: f => f.perfume, v: f => esc(f.perfume || '') },
       { k: 'Estrellas', sort: f => f.estrellas, v: f => estrellas(f.estrellas) }
     ]
   });
 
-  tablas.personas = crearTabla($('personasWrap'), {
-    buscarTxt: 'Buscar persona…',
-    orden: { col: 'Última vez', dir: 'desc' },
-    porPagina: 15,
-    vacio: 'Nadie ha puesto su nombre todavía.',
-    buscarEn: f => f.persona,
+  tablas.comentarios = crearTabla($('comentariosWrap'), {
+    buscarTxt: 'Buscar en los comentarios…',
+    orden: { col: 'Cuándo', dir: 'desc' },
+    vacio: 'Todavía no ha escrito nadie.',
+    buscarEn: f => [f.persona, f.texto, f.perfume, f.marca, f.pais, f.ip].join(' '),
     filtros: [
-      { id: 'voto', label: 'Con votos',
-        opciones: [{ v: 'si', txt: 'Sí' }, { v: 'no', txt: 'No' }],
-        test: (f, v) => (v === 'si') === (f.votos > 0) }
+      { id: 'estrellas', label: 'Estrellas',
+        opciones: [
+          { v: 'alta', txt: '4 o 5' }, { v: 'media', txt: '3' },
+          { v: 'baja', txt: '1 o 2' }, { v: 'sin', txt: 'Sin voto' }
+        ],
+        test: (f, v) => {
+          const s = f.estrellas;
+          if (v === 'sin') return s === null || s === undefined;
+          if (s === null || s === undefined) return false;
+          return v === 'alta' ? s >= 4 : v === 'media' ? s === 3 : s <= 2;
+        } }
     ],
-    sel: f => f.persona === filtroPersona,
-    onClick: f => {
-      filtroPersona = filtroPersona === f.persona ? null : f.persona;
-      tablas.personas.repintar();
-      tablas.matches.buscar(filtroPersona || '');
-      $('matchesWrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    },
     cols: [
-      { k: 'Persona', cls: 'strong', sort: f => f.persona, v: f => esc(f.persona) },
-      { k: 'Tests', num: true, sort: f => f.tests, v: f => n0(f.tests) },
-      { k: 'Votos', num: true, sort: f => f.votos, v: f => n0(f.votos) },
-      { k: 'Estrellas', sort: f => f.estrellas_promedio, v: f => estrellas(f.estrellas_promedio) },
-      { k: 'Satisfacción', sort: f => f.satisfaccion_pct, v: f => medidor(f.satisfaccion_pct, f.votos) },
-      { k: 'Última vez', cls: 'muted', sort: f => new Date(f.ultima_vez).getTime(),
-        v: f => fecha(f.ultima_vez) }
+      { k: 'Cuándo', cls: 'muted', sort: f => new Date(f.created_at).getTime(), v: f => fecha(f.created_at) },
+      { k: 'Persona', cls: 'strong', sort: f => f.persona,
+        v: f => f.persona ? esc(f.persona) : '<span class="muted">sin nombre</span>' },
+      { k: 'Comentario', cls: 'ancho cita', sort: f => f.texto, v: f => esc(f.texto) },
+      { k: 'Sobre', sort: f => f.perfume, v: f => esc(f.perfume || '') },
+      { k: 'Estrellas', sort: f => f.estrellas, v: f => estrellas(f.estrellas) },
+      { k: 'País', cls: 'muted', sort: f => f.pais, v: f => esc(f.pais || '—') },
+      { k: 'IP', cls: 'muted', sort: f => f.ip, v: f => esc(f.ip || '—') }
     ]
   });
 
   tablas.perfumes = crearTabla($('perfumesWrap'), {
     buscarTxt: 'Buscar perfume o marca…',
     orden: { col: 'Veces', dir: 'desc' },
-    porPagina: 15,
     vacio: 'Todavía no se ha recomendado nada.',
     buscarEn: f => [f.perfume, f.marca, f.sku].join(' '),
     filtros: [
@@ -289,7 +352,7 @@ function montarTablas() {
   tablas.respuestas = crearTabla($('respuestasWrap'), {
     buscarTxt: 'Buscar opción…',
     orden: { col: 'Veces', dir: 'desc' },
-    porPagina: 20,
+    porPagina: 25,
     vacio: 'Todavía no hay respuestas.',
     buscarEn: f => [dimEs(f.dimension), f.opcion].join(' '),
     filtros: [
@@ -310,7 +373,6 @@ function montarTablas() {
   tablas.flojos = crearTabla($('flojosWrap'), {
     buscarTxt: 'Buscar perfume o persona…',
     orden: { col: 'Cuándo', dir: 'desc' },
-    porPagina: 20,
     vacio: 'Ningún match por debajo de 4 estrellas. Bien.',
     buscarEn: f => [f.persona, f.perfume, f.marca].join(' '),
     filtros: [
@@ -333,7 +395,6 @@ function montarTablas() {
   tablas.matches = crearTabla($('matchesWrap'), {
     buscarTxt: 'Buscar persona, perfume o marca…',
     orden: { col: 'Cuándo', dir: 'desc' },
-    porPagina: 25,
     vacio: 'Todavía no hay matches.',
     buscarEn: f => [f.persona, f.perfume, f.marca, f.motivo].join(' '),
     filtros: [
@@ -361,9 +422,31 @@ function montarTablas() {
       { k: 'Contestó', v: f => chips(f.respuestas) }
     ]
   });
-}
 
-let filtroPersona = null;
+  tablas.visitas = crearTabla($('visitasWrap'), {
+    buscarTxt: 'Buscar IP, país o nombre…',
+    orden: { col: 'Última', dir: 'desc' },
+    vacio: 'Todavía no hay visitas registradas. Si acabas de correr el SQL, '
+         + 'las IP se guardan desde la siguiente pasada: las de antes no las teníamos.',
+    buscarEn: f => [f.ip, f.pais, f.nombres].join(' '),
+    filtros: [
+      { id: 'coment', label: 'Con comentarios',
+        opciones: [{ v: 'si', txt: 'Sí' }, { v: 'no', txt: 'No' }],
+        test: (f, v) => (v === 'si') === (f.comentarios > 0) }
+    ],
+    cols: [
+      { k: 'IP', cls: 'strong', sort: f => f.ip, v: f => esc(f.ip) },
+      { k: 'País', cls: 'muted', sort: f => f.pais, v: f => esc(f.pais) },
+      { k: 'Pasadas', num: true, sort: f => f.pasadas, v: f => n0(f.pasadas) },
+      { k: 'Personas', num: true, sort: f => f.personas, v: f => n0(f.personas) },
+      { k: 'Quiénes', cls: 'ancho', sort: f => f.nombres,
+        v: f => f.nombres ? esc(f.nombres) : '<span class="muted">sin nombre</span>' },
+      { k: 'Dispositivo', cls: 'muted', sort: f => f.dispositivo, v: f => esc(f.dispositivo || '—') },
+      { k: 'Comentarios', num: true, sort: f => f.comentarios, v: f => n0(f.comentarios) },
+      { k: 'Última', cls: 'muted', sort: f => new Date(f.ultima).getTime(), v: f => fecha(f.ultima) }
+    ]
+  });
+}
 
 /* ----------------------------------------------------------------- pintar */
 
@@ -371,24 +454,26 @@ function pintar() {
   pintarKpis();
   pintarEmbudo();
   pintarAbandono();
-  tablas.sesiones.datos(datos.sesiones);
   tablas.personas.datos(datos.personas);
+  tablas.sesiones.datos(datos.sesiones);
+  tablas.comentarios.datos(datos.comentarios);
   tablas.perfumes.datos(datos.perfumes);
   tablas.respuestas.datos(datos.respuestas);
   tablas.flojos.datos(datos.flojos);
   tablas.matches.datos(datos.matches);
+  tablas.visitas.datos(datos.visitas);
+  contadoresNav();
 
   const t = datos.resumen.ultima_actividad;
   $('stamp').textContent = t ? 'última actividad ' + fecha(t) : 'sin actividad';
 
-  // Si falta alguna vista, se dice dónde y qué hacer.
   document.querySelectorAll('.falta').forEach(n => n.remove());
   if (faltan.size) {
-    const aviso = `<p class="falta">Falta esta vista en la base
+    const aviso = `<p class="falta">Falta esto en la base
       (${[...faltan].join(', ')}). Hay que correr
-      <b>supabase/03_votos_y_admin.sql</b> en el SQL Editor.</p>`;
-    $('sesionesWrap').insertAdjacentHTML('beforebegin', aviso);
-    if (faltan.has('abandono')) $('abandono').insertAdjacentHTML('beforebegin', aviso);
+      <b>supabase/12_comentarios.sql</b> en el SQL Editor.</p>`;
+    if (faltan.has('comentarios')) $('comentariosWrap').insertAdjacentHTML('beforebegin', aviso);
+    if (faltan.has('visitas')) $('visitasWrap').insertAdjacentHTML('beforebegin', aviso);
   }
 }
 
@@ -401,6 +486,7 @@ function pintarKpis() {
     ['Tests terminados', n0(terminados)],
     ['Lo dejaron a medias', n0(dejados)],
     ['Votos', n0(r.votos)],
+    ['Comentarios', n0((datos.comentarios || []).length)],
     ['Estrellas', r.estrellas_promedio ? n1(r.estrellas_promedio) + ' <small>de 5</small>' : '—'],
     ['Satisfacción', r.satisfaccion_pct !== null && r.satisfaccion_pct !== undefined
       ? n0(r.satisfaccion_pct) + '<small>%</small>' : '—'],
@@ -454,15 +540,16 @@ $('gateForm').addEventListener('submit', async e => {
     await entrar($('pass').value);
     // Los datos se cargan ANTES de cambiar de pantalla. Al reves, un fallo de
     // carga dejaba el panel vacio a la vista y el mensaje de error escrito en
-    // la pantalla que se acababa de ocultar: parecia que no habia datos.
+    // la pantalla que se acababa de ocultar.
     await cargar();
     $('gate').hidden = true;
     $('panel').hidden = false;
+    irA(location.hash.slice(1) || 'resumen');
   } catch (ex) {
     err.textContent = /credential/i.test(ex.message)
       ? 'Contraseña incorrecta.'
-      : /PGRST|does not exist|schema cache/i.test(ex.message)
-        ? 'Entraste bien, pero faltan vistas: hay que correr supabase/03_votos_y_admin.sql y 04_panel_seguro.sql.'
+      : /PGRST|does not exist|schema cache|desconocida/i.test(ex.message)
+        ? 'Entraste bien, pero faltan vistas en la base: hay que correr los SQL de supabase/.'
         : 'No se pudo entrar: ' + ex.message;
     err.hidden = false;
   } finally {
@@ -481,7 +568,9 @@ $('reloadBtn').addEventListener('click', async () => {
 });
 
 $('outBtn').addEventListener('click', salir);
+$('menuBtn').addEventListener('click', () => $('lado').classList.toggle('abierta'));
 
+montarNav();
 montarTablas();
 
 /* Si ya hay token de esta pestaña, se entra directo. Vive en sessionStorage y
@@ -496,5 +585,6 @@ montarTablas();
     await cargar();
     $('gate').hidden = true;
     $('panel').hidden = false;
+    irA(location.hash.slice(1) || 'resumen');
   } catch { salir(); }
 })();

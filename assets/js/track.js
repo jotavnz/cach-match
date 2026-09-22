@@ -342,6 +342,54 @@ const TRACKER = (() => {
     } catch (e) { console.warn('[track] vote', e); return Promise.resolve(false); }
   }
 
+  /**
+   * El comentario que deja la persona sobre su match.
+   *
+   * Por funcion y no por INSERT, igual que el voto: cm_comments no le concede
+   * nada a la llave anon, que es publica y viaja en este archivo.
+   *
+   * La IP y el pais NO se mandan desde aqui. Los lee la funcion de la cabecera
+   * de la peticion, del lado del servidor: el navegador no conoce su IP
+   * publica, y si la mandara podria ser cualquiera.
+   *
+   * Devuelve true/false, no una promesa que se ignora: la pantalla tiene que
+   * poder decir "no se pudo enviar" en vez de fingir que si.
+   */
+  function comment(row) {
+    try {
+      return abrirSesion().then(() => {
+        if (!ENABLED) return true;
+        return fetch(SUPABASE_URL + '/rest/v1/rpc/cm_comentar', {
+          method: 'POST',
+          headers: HEAD,
+          body: JSON.stringify({
+            p_session: sid,
+            p_texto:   row.texto,
+            p_match:   row.match_client_id ?? null,
+            p_sku:     row.top_sku ?? null,
+            p_name:    row.top_name ?? null,
+            p_brand:   row.top_brand ?? null
+          })
+        }).then(r => {
+          if (!r.ok) {
+            return r.text().then(t => {
+              errs++; badge();
+              console.warn('[track] cm_comentar ' + r.status, t);
+              if (r.status === 404) {
+                console.warn('[track] falta la funcion: correr '
+                  + 'supabase/12_comentarios.sql');
+              }
+              return false;
+            });
+          }
+          sent++; badge();
+          if (DEBUG) console.log('[track] cm_comentar OK', row);
+          return true;
+        }).catch(e => { errs++; badge(); console.warn('[track] red', e); return false; });
+      });
+    } catch (e) { console.warn('[track] comment', e); return Promise.resolve(false); }
+  }
+
   addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flush(true);
   });
@@ -367,7 +415,7 @@ const TRACKER = (() => {
   if (!retomarSesion()) newSession();
   if (DEBUG) addEventListener('DOMContentLoaded', badge);
 
-  return { ev, match, vote, newSession, setTester, uuid,
+  return { ev, match, vote, comment, newSession, setTester, uuid,
            get sid() { return sid; },
            get tester() { return tester; }, enabled: ENABLED };
 })();
@@ -425,3 +473,11 @@ export function trackTester() {
 
 /** Para inspeccionar desde la consola durante las pruebas. */
 export const tracker = TRACKER;
+
+/**
+ * Guarda el comentario del match. Devuelve true si la base lo acepto, para que
+ * la pantalla pueda decir la verdad en vez de dar por hecho que si.
+ */
+export function trackComment(row) {
+  return TRACKER.comment(row);
+}
