@@ -791,6 +791,37 @@ cada envio renueva la ventana. Envejecer el `ts` a mano sin esperar antes a
 que salga el lote da un falso negativo — me paso, y la caducidad parecia rota
 cuando funcionaba.
 
+### Recargar no es un intento nuevo
+
+`Cada match, uno por uno` se llenaba de filas `shared_link`: al recargar, el
+enlace del resultado se vuelve a abrir y `renderResult` registraba otro match.
+Tres recargas, tres filas, todas con el mismo perfume y la misma afinidad.
+
+Ahora `mismoResultado()` compara **el perfume Y las respuestas**. Si las dos
+cosas coinciden con algo ya registrado en esta pasada, es la misma pantalla:
+se recupera aquel `match_client_id` —el que tiene atado el voto— y no se
+escribe nada. Si se cambia una respuesta y vuelve a ganar el mismo perfume, la
+huella cambia y si se registra, porque es otra recomendacion.
+
+La huella es el codigo de `encode()`, el mismo que va en el enlace
+compartible: no hay que inventar otra forma de resumir las respuestas.
+
+**Cuidado con ese `codigo` al tocar `votos`:** al votar se reescribia la
+entrada del perfume sin el, y entonces la PRIMERA recarga despues de votar no
+reconocia la pantalla y colaba un match de mas. Hay que conservarlo con
+`...previo`.
+
+Medido: tres recargas seguidas dejan **una** fila de match y el voto sigue en
+pantalla; cambiar una respuesta deja dos, que es lo correcto.
+
+### Lo que hace «Quién ha probado»
+
+`estrellas_promedio` es `avg(stars)` de **todos** los votos de esa persona, de
+perfumes distintos incluidos, y `satisfaccion_pct` es el porcentaje de sus
+votos con 4 estrellas o mas. Con votos de 3, 3, 5 y 1 salen 3,0 estrellas y un
+25% de satisfaccion. Es «que tal le fue a esta persona en general», no la nota
+de un perfume; la nota por perfume esta en «Que recomienda el motor».
+
 ### Limpiar lo que ensuciaron esos fallos
 
 Los arreglos valen de aqui en adelante; lo ya guardado sigue sucio. Para eso

@@ -1294,7 +1294,19 @@ function renderResult(orden, opts = {}) {
   /* El resultado tal como se le muestra al cliente. `opts.track` dice por que
      se esta pintando; en false no se registra, que es el caso del repintado
      de cuando llega Fragrantica tarde: es la misma pantalla, no otro intento. */
-  if (opts.track !== false) {
+  const yaRegistrado = mismoResultado(top);
+  if (yaRegistrado) {
+    /*  Misma persona, mismo perfume y mismas respuestas: es LA MISMA
+     *  pantalla, no otro intento. Pasa al recargar —el enlace del resultado
+     *  se vuelve a abrir— y al volver a ascender un perfume que ya se vio.
+     *  Antes cada recarga dejaba otra fila en "Cada match, uno por uno" y el
+     *  listado se llenaba de repeticiones que no contaban nada.
+     *
+     *  Se recupera el match de la primera vez, que es contra el que esta
+     *  atado el voto: asi el voto sigue apareciendo donde tiene que estar. */
+    matchClientId = yaRegistrado;
+    resultadoT0 = resultadoT0 || Date.now();
+  } else if (opts.track !== false) {
     intento++;
     /* El puente entre un resultado y su voto. La fila de cm_matches la escribe
        el navegador sin poder leerla de vuelta, asi que su id de Postgres nunca
@@ -1730,9 +1742,30 @@ function guardarVotos() {
 function anotarMatch(top) {
   if (!top?.sku || !matchClientId) return;
   const v = votos.get(top.sku);
-  if (v?.matchId) return;
-  votos.set(top.sku, { matchId: matchClientId, estrellas: v?.estrellas ?? null });
+  // Si ya tiene match Y huella, no se toca. Sin huella se rellena: es una
+  // entrada guardada por una version anterior, y sin ella cada recarga
+  // volveria a registrar el match.
+  if (v?.matchId && v.codigo) return;
+  // `codigo` es la huella de las respuestas con las que salio este perfume.
+  // Si luego cambian, el resultado ya no es el mismo y si toca registrarlo.
+  votos.set(top.sku, {
+    matchId: v?.matchId || matchClientId,
+    estrellas: v?.estrellas ?? null,
+    codigo: encode()
+  });
   guardarVotos();
+}
+
+/**
+ * El match con el que ya se registro ESTE mismo resultado, o null.
+ *
+ * Mismo perfume Y mismas respuestas. Lo segundo importa: si se cambia una
+ * respuesta y vuelve a ganar el mismo perfume, es otra recomendacion —otra
+ * afinidad, otros motivos— y esa si hay que guardarla.
+ */
+function mismoResultado(top) {
+  const v = top?.sku ? votos.get(top.sku) : null;
+  return v?.matchId && v.codigo === encode() ? v.matchId : null;
 }
 
 /**
@@ -1789,7 +1822,11 @@ function votar(n) {
     ms_to_vote: resultadoT0 ? Date.now() - resultadoT0 : null
   };
   if (top?.sku) {
-    votos.set(top.sku, { matchId: votoUltimo.match_client_id, estrellas: n });
+    // Se conserva `codigo`: perderlo hacia que la primera recarga despues de
+    // votar no reconociera la pantalla y registrara un match de mas.
+    votos.set(top.sku, {
+      ...previo, matchId: votoUltimo.match_client_id, estrellas: n
+    });
     guardarVotos();
   }
   enviarVoto();
