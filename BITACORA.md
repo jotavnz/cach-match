@@ -1229,6 +1229,28 @@ Dos detalles de como esta hecho, que no son caprichos:
 - Las respuestas llevan mayuscula **solo en la primera letra**. Con
   `text-transform: capitalize` salia «Día A Día» y «Fresco Y Limpio».
 
+### Los pseudo-elementos NO se clonan
+
+La marca del avatar —el circulo que dice CACHÉ en la cabecera del post— salia
+vacia en la imagen compartida. La pagina la pinta con `.post-ava::before` y una
+mascara sobre `marca.svg`, y **`cloneNode` copia elementos, no
+pseudo-elementos**; los estilos tambien se pegan elemento a elemento. Asi que
+todo lo que se dibuje con `::before` o `::after` desaparece de la captura sin
+avisar.
+
+`pintarMascaras()` lo arregla: lee el pseudo-elemento del original con
+`getComputedStyle(el, '::before')`, se trae el SVG de la mascara, le mete
+dentro una regla que lo pinta del `color` que tenia —la mascara solo usa la
+silueta, el color lo ponia `currentColor`— y lo cuelga como `<img>` de verdad
+en la copia.
+
+**Si algo mas de la pantalla se dibuja con un pseudo-elemento, habra que
+mirarlo aqui.** No falla: simplemente no sale.
+
+De paso se quitan de la captura el campo de comentario y el globo de «Deja tu
+feedback», que entraron con el panel de comentarios: dentro de una imagen que
+se manda por WhatsApp se leen como una captura de pantalla, no como una pieza.
+
 ### En movil la imagen es formato historia, 1080x1920
 
 **Recortando la pantalla no se llegaba.** Medido a 342 de ancho, el objetivo

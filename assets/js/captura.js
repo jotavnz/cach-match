@@ -69,7 +69,11 @@ function aplanar(copia) {
    *  de la pieza compartible —«Consíguelo en Caché»— SI se queda: ese es
    *  parte de lo que se comparte, no de la interfaz. */
   copia.querySelectorAll('.rate, .hay-mas, .flip-btn, [data-act="share"],'
-    + ' [data-act="reset"], [data-act="flip"], .acordes-ayuda, .acordes-tip')
+    + ' [data-act="reset"], [data-act="flip"], .acordes-ayuda, .acordes-tip,'
+    /*  Lo de comentar tampoco: un campo de «Añade un comentario…» y un globo
+     *  de «Deja tu feedback» dentro de una imagen que se manda por WhatsApp
+     *  se leen como una captura de pantalla, no como una pieza. */
+    + ' .coment-form, .coment-eco, .fb-tip, .fb-tip-txt')
     .forEach(n => n.remove());
 
   /*  OJO con `mix-blend-mode`: dentro del SVG se rasteriza a NADA.
@@ -107,6 +111,52 @@ async function aDatos(url) {
       fr.readAsDataURL(blob);
     });
   } catch { return null; }
+}
+
+/** El texto de un archivo, o null. */
+async function textoDe(url) {
+  try {
+    const r = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    return r.ok ? await r.text() : null;
+  } catch { return null; }
+}
+
+/**
+ * Devuelve las marcas que la pagina pinta con un `::before` enmascarado.
+ *
+ * Los PSEUDO-ELEMENTOS no se clonan: `cloneNode` copia elementos, y los
+ * estilos se pegan elemento a elemento. Asi que todo lo que la pagina dibuja
+ * con `::before` o `::after` desaparece de la captura sin avisar. Aqui se
+ * notaba en el avatar del post: el circulo salia vacio, sin la marca CACHÉ,
+ * que es justo la firma de la pieza que se comparte.
+ *
+ * Se resuelve poniendo un elemento DE VERDAD con el mismo SVG. Y como la
+ * mascara solo usa la silueta y el color lo pone `currentColor`, hay que
+ * recolorearlo: se le mete una regla dentro que pinta todo del color que
+ * tenia el original.
+ */
+async function pintarMascaras(origen, copia) {
+  const a = [origen, ...origen.querySelectorAll('*')];
+  const b = [copia, ...copia.querySelectorAll('*')];
+  for (let i = 0; i < a.length && i < b.length; i++) {
+    for (const pseudo of ['::before', '::after']) {
+      const cs = getComputedStyle(a[i], pseudo);
+      const fuente = cs.maskImage && cs.maskImage !== 'none'
+        ? cs.maskImage : cs.webkitMaskImage;
+      const m = /url\(["']?([^)"']+)["']?\)/.exec(fuente || '');
+      if (!m) continue;
+      const svg = await textoDe(m[1]);
+      if (!svg) continue;
+      const color = getComputedStyle(a[i]).color || '#000';
+      const pintado = svg.replace(/<svg([^>]*)>/i,
+        `<svg$1><style>*{fill:${color};stroke:${color}}</style>`);
+      const img = document.createElement('img');
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pintado);
+      img.alt = '';
+      img.style.cssText = `width:${cs.width};height:${cs.height};display:block;`;
+      b[i].appendChild(img);
+    }
+  }
 }
 
 /** Mete dentro las fotos. Las que no se dejan, se quitan. */
@@ -175,6 +225,7 @@ export async function capturar(nodo, {
     destino.appendChild(extra);
   }
 
+  await pintarMascaras(nodo, copia);
   await meterImagenes(copia);
 
   /*  El clon se mide solo: se le fija el ancho y se deja que crezca a lo alto.
