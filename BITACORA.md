@@ -894,6 +894,38 @@ Dos que la auditoría del 21 de septiembre concreta:
 
 ---
 
+## 6 bis. PUSHEAR NO DESPLIEGA
+
+El proyecto de Vercel **no esta conectado a GitHub** (esa integracion pide plan
+de pago para este caso). Un `git push` sube el codigo al repositorio y **deja
+produccion exactamente como estaba**. Para que un arreglo llegue a
+match.cacheperfume.com hay que correr:
+
+```
+bash scripts/deploy-vercel.sh
+```
+
+Esto se llevo por delante media tarde: se arreglaron cuatro cosas, se
+pusheo cada una, y todas seguian fallando en produccion porque nadie habia
+desplegado. Si algo "sigue pasando" despues de un arreglo, **lo primero que
+hay que mirar es si se desplego**, no el codigo.
+
+El token va en `.vercel-token` (esta en `.gitignore`) o en `VERCEL_TOKEN`. Sin
+el, el script no hace nada y lo dice.
+
+### El script no corria en macOS
+
+Usaba `sha1sum` y `stat -c%s`, que son de GNU. En macOS `stat -c` no existe:
+
+```
+stat: illegal option -- c
+```
+
+Y como el script lleva `set -e`, eso mataba el despliegue **en el primer
+archivo**. Ahora elige la forma que toque una sola vez, al principio, y sirve
+en los dos sistemas. De paso deja fuera los `.DS_Store`, que se subian: 512
+archivos pasan a 510.
+
 ## 7. Convenciones que conviene no romper
 
 - **Los comentarios explican por qué, no qué.** Varios documentan errores reales

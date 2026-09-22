@@ -49,15 +49,25 @@ FILES=()
 while IFS= read -r -d '' f; do FILES+=("$f"); done < <(
   find index.html admin.html vercel.json assets \
        data/catalog.json data/fragrantica.json \
-       -type f ! -name '*.csv' ! -name '*.pdf' ! -name '*.md' -print0 |
+       -type f ! -name '*.csv' ! -name '*.pdf' ! -name '*.md' \
+              ! -name '.DS_Store' -print0 |
   sort -z
 )
+
+# `stat -c` es de GNU y en macOS es `stat -f`; `sha1sum` no viene de serie y
+# el equivalente es `shasum`. El script moria en el PRIMER archivo con
+# "stat: illegal option -- c", y con `set -e` eso es el despliegue entero.
+# Se resuelve una vez aqui en vez de en cada vuelta del bucle.
+if stat -c%s . >/dev/null 2>&1; then tam() { stat -c%s "$1"; }
+else                                 tam() { stat -f%z "$1"; }; fi
+if command -v sha1sum >/dev/null 2>&1; then sha1() { sha1sum "$1" | cut -d' ' -f1; }
+else                                        sha1() { shasum -a 1 "$1" | cut -d' ' -f1; }; fi
 
 echo "== subiendo =="
 JSON=""
 for f in "${FILES[@]}"; do
-  sha=$(sha1sum "$f" | cut -d' ' -f1)
-  size=$(stat -c%s "$f")
+  sha=$(sha1 "$f")
+  size=$(tam "$f")
   code=$(curl -s -o "$TMP/up" -w "%{http_code}" -X POST \
     "https://api.vercel.com/v2/files" \
     -H "Authorization: Bearer $TOKEN" \
