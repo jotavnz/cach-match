@@ -913,6 +913,17 @@ hay que mirar es si se desplego**, no el codigo.
 El token va en `.vercel-token` (esta en `.gitignore`) o en `VERCEL_TOKEN`. Sin
 el, el script no hace nada y lo dice.
 
+**El dominio de produccion es `cach-match.vercel.app`.** Es el unico que tiene
+el proyecto: la cuenta de Vercel no tiene ningun dominio propio dado de alta,
+y `match.cacheperfume.com` NO apunta aqui. Si alguna vez se prueba ahi y "no
+cambia nada", es porque eso lo sirve otra cosa.
+
+**El `.vercelignore` no lo lee este script.** Ese archivo solo vale cuando el
+despliegue lo arma Vercel; aqui la lista la hace un `find` del propio script.
+Por eso se publicaron una vez los 42 MB de masters de `assets/notas/` pese a
+estar listados ahi. Ahora se podan con `-prune`: de 512 archivos a 256, y lo
+que sirve el navegador son las 227 webp de `assets/img/notas/`, 5,4 MB.
+
 ### El script no corria en macOS
 
 Usaba `sha1sum` y `stat -c%s`, que son de GNU. En macOS `stat -c` no existe:

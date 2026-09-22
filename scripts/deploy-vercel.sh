@@ -45,10 +45,17 @@ fi
 # La lista va en un array y se recorre con read, no con `for f in $FILES`: en
 # cuanto entro "assets/Logo Cache.svg" el espacio partia el nombre en dos y el
 # despliegue moria a medias. Los nombres con espacio son normales en assets.
+#
+# assets/notas/ se poda con -prune: son los MASTERS, 254 fotos y 42 MB que el
+# navegador no pide nunca —lo que sirve son las webp de assets/img/notas/, 5,4
+# MB—. El .vercelignore ya lo decia, pero ese archivo solo vale cuando el
+# despliegue lo arma Vercel; aqui la lista la hace este find y no lo lee. Se
+# publicaron una vez por esto.
 FILES=()
 while IFS= read -r -d '' f; do FILES+=("$f"); done < <(
   find index.html admin.html vercel.json assets \
        data/catalog.json data/fragrantica.json \
+       -path 'assets/notas' -prune -o \
        -type f ! -name '*.csv' ! -name '*.pdf' ! -name '*.md' \
               ! -name '.DS_Store' -print0 |
   sort -z
