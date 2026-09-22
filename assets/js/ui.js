@@ -1397,6 +1397,21 @@ function renderResult(orden, opts = {}) {
           <button class="post-ico post-coment" data-act="comentar" type="button"
                   aria-label="Deja tu feedback">${ICO.comentario}</button>
           <span class="post-ico" aria-hidden="true">${ICO.enviar}</span>
+
+          <!--  El campo vive DENTRO de la barra, en el hueco que ya quedaba
+                entre los iconos y el marcador: es donde lo pone la publicacion
+                que esta tarjeta imita. Debajo y suelto se leia como otra cosa
+                pegada al final de la tarjeta.
+                Ocupa ese hueco con flex:1, asi que el marcador se va solo a la
+                derecha y ya no necesita el margin-left:auto de antes. -->
+          <form class="coment-form" id="comentForm">
+            <input class="coment-input" id="comentInput" type="text" maxlength="2000"
+                   placeholder="Añade un comentario…" aria-label="Tu comentario"
+                   autocomplete="off">
+            <button class="coment-send" id="comentSend" type="submit"
+                    aria-label="Publicar comentario">${ICO.enviar}</button>
+          </form>
+
           <span class="post-ico post-save" aria-hidden="true">${ICO.guardar}</span>
 
           <!--  El globo apunta al boton de comentar. Vive DENTRO de la barra y
@@ -1414,14 +1429,8 @@ function renderResult(orden, opts = {}) {
           </div>
         </div>
 
-        <!--  El comentario, al estilo de la publicacion que imita la tarjeta.
-              Empieza plegado y se despliega al tocar el boton. -->
-        <form class="coment-form" id="comentForm" hidden>
-          <input class="coment-input" id="comentInput" type="text" maxlength="2000"
-                 placeholder="Añade un comentario…" aria-label="Tu comentario"
-                 autocomplete="off">
-          <button class="coment-send" type="submit">Publicar</button>
-        </form>
+        <!--  El acuse va fuera de la barra: dentro tendria que caber en la
+              misma linea que el campo y acabaria recortando uno de los dos. -->
         <p class="coment-eco" id="comentEco" role="status" hidden></p>
 
       </article>
@@ -1642,6 +1651,7 @@ function renderResult(orden, opts = {}) {
     }, 2400);
   }, 1800);
 
+  armarComentario();
   armarFeedback();
 
   renderProfile();
@@ -1674,6 +1684,39 @@ function armarFeedback() {
   // Si ya comento en esta pasada, no se le vuelve a pedir.
   if (comentado) return;
 
+  /**
+   * Coloca el globo sobre el icono, en coordenadas de ventana.
+   *
+   * Es `position: fixed`, asi que no hay un "encima de la barra" que valga: se
+   * mide el boton y se sitúa. Y hay que rehacerlo en cada scroll, porque el
+   * boton se mueve y el globo no.
+   *
+   * La flecha va en espejo (scaleX(-1)), asi que su punta —dibujada en la
+   * esquina inferior izquierda, en 7/44 del viewBox— acaba en la inferior
+   * DERECHA, o sea a 37/44 del ancho. Ese es el punto que tiene que caer sobre
+   * el centro del icono.
+   */
+  const colocar = () => {
+    const b = btn.getBoundingClientRect();
+    const flecha = tip.querySelector('.fb-tip-flecha');
+    // getBoundingClientRect y no offsetWidth: la flecha es un <svg> y
+    // offsetWidth solo existe en HTMLElement. Daba NaN, el left salia invalido
+    // y el navegador se quedaba con el del CSS sin avisar de nada.
+    const anchoFlecha = flecha ? flecha.getBoundingClientRect().width : 0;
+    const alto = tip.getBoundingClientRect().height;
+
+    /*  Si el icono no esta a la vista, el globo se esconde en vez de quedarse
+     *  clavado en el borde: fijo a la ventana, un globo que señala a algo que
+     *  no esta en pantalla es una flecha apuntando a nada. Vuelve solo en
+     *  cuanto el icono reaparece. */
+    const fueraDePantalla = b.bottom < 8 || b.top > innerHeight - 8;
+    tip.style.visibility = fueraDePantalla ? 'hidden' : '';
+    if (fueraDePantalla) return;
+
+    tip.style.left = Math.max(4, b.left + b.width / 2 - anchoFlecha * 37 / 44) + 'px';
+    tip.style.top  = Math.max(4, b.top - alto + 2) + 'px';   // apoyado justo encima
+  };
+
   const quitar = () => {
     clearTimeout(tipTimer);
     if (tip.hidden) return;
@@ -1683,45 +1726,68 @@ function armarFeedback() {
     fuera();
   };
 
-  // `once` no vale: hace falta poder quitarlos todos cuando se va por tiempo.
-  const eventos = ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'keydown', 'scroll'];
-  const fuera = () => eventos.forEach(e =>
-    window.removeEventListener(e, quitar, { passive: true, capture: true }));
+  /*  El scroll ya no lo cierra: lo recoloca. Con el globo fijo a la ventana,
+   *  cerrarlo al primer scroll lo haria desaparecer antes de que a nadie le
+   *  diera tiempo a leerlo —basta un roce del dedo—. Se va cuando la persona
+   *  hace algo de verdad, o cuando pasan los 10 segundos. */
+  const eventos = ['pointerdown', 'touchstart', 'keydown'];
+  const siguen = ['scroll', 'resize'];
+  const fuera = () => {
+    eventos.forEach(e => window.removeEventListener(e, quitar, { passive: true, capture: true }));
+    siguen.forEach(e => window.removeEventListener(e, colocar, { passive: true, capture: true }));
+  };
 
   tipTimer = setTimeout(() => {
     tip.hidden = false;
+    colocar();
+
     btn.classList.add('is-vivo');
     trackEvent('feedback_tip');
 
     // Se escuchan DESPUES de mostrarlo: si no, el mismo clic que llevo hasta
     // aqui lo cierra antes de que se vea.
-    setTimeout(() => eventos.forEach(e =>
-      window.addEventListener(e, quitar, { passive: true, capture: true })), 60);
+    setTimeout(() => {
+      eventos.forEach(e => window.addEventListener(e, quitar, { passive: true, capture: true }));
+      siguen.forEach(e => window.addEventListener(e, colocar, { passive: true, capture: true }));
+    }, 60);
 
-    tipTimer = setTimeout(quitar, 5500);
+    // Diez segundos: lo justo para leerlo, terminar de mirar el resultado y
+    // decidir. A los 5,5 se iba antes de que a nadie le diera tiempo.
+    tipTimer = setTimeout(quitar, 10000);
   }, 1000);
 }
 
-/** Despliega el campo de comentario y deja el cursor dentro. */
-function abrirComentario() {
+/**
+ * Conecta el campo de comentario.
+ *
+ * Ahora vive dentro de la barra y esta siempre a la vista, asi que hay que
+ * engancharlo en cada render del resultado —la barra se pinta de nuevo entera—
+ * y no una sola vez al desplegarlo, como cuando empezaba plegado.
+ */
+function armarComentario() {
   const form = document.getElementById('comentForm');
+  const input = document.getElementById('comentInput');
+  const send = document.getElementById('comentSend');
+  if (!form || !input || !send) return;
+
+  input.addEventListener('input', () => {
+    send.classList.toggle('listo', !!input.value.trim());
+  });
+  form.addEventListener('submit', enviarComentario);
+}
+
+/** El boton de la barra ya no despliega nada: lleva el cursor al campo. */
+function abrirComentario() {
   const input = document.getElementById('comentInput');
   const tip = document.getElementById('fbTip');
   const btn = el.resultBody.querySelector('.post-coment');
-  if (!form || !input) return;
 
   clearTimeout(tipTimer);
   if (tip) tip.hidden = true;
   if (btn) btn.classList.remove('is-vivo');
+  if (!input) return;
 
-  if (!form.hidden) { input.focus(); return; }
-  form.hidden = false;
   trackEvent('comentario_abrir');
-
-  input.addEventListener('input', () => {
-    form.querySelector('.coment-send').classList.toggle('listo', !!input.value.trim());
-  });
-  form.addEventListener('submit', enviarComentario);
   input.focus();
 }
 
@@ -1736,9 +1802,11 @@ async function enviarComentario(e) {
   const texto = input.value.trim();
   if (!texto) return;
 
+  /*  El boton es un icono: tocarle el textContent le borraria el SVG y se
+   *  quedaria vacio para siempre. Mientras va, se apaga y basta. */
   const send = form.querySelector('.coment-send');
   send.disabled = true;
-  send.textContent = 'Enviando…';
+  input.disabled = true;
 
   const top = state.shown?.[0];
   const ok = await trackComment({
@@ -1749,19 +1817,25 @@ async function enviarComentario(e) {
     top_brand: top?.brand ?? null
   });
 
-  send.disabled = false;
-  send.textContent = 'Publicar';
   eco.hidden = false;
 
   if (ok) {
-    // Se dice lo que paso de verdad. Dar las gracias por algo que no se
-    // guardo es la peor version de esto.
+    /*  Se dice lo que paso de verdad: dar las gracias por algo que no se
+     *  guardo es la peor version de esto.
+     *
+     *  El campo se queda donde esta, vacio y apagado. Ocultarlo dejaria un
+     *  hueco en mitad de la barra, que es justo lo que se arreglo al meterlo
+     *  dentro. */
     comentado = true;
-    form.hidden = true;
+    input.value = '';
+    input.placeholder = 'Comentario enviado';
+    send.classList.remove('listo');
     eco.className = 'coment-eco';
     eco.textContent = 'Gracias, lo leemos todo.';
     trackEvent('comentario_enviado', { payload: { largo: texto.length } });
   } else {
+    send.disabled = false;
+    input.disabled = false;
     eco.className = 'coment-eco mal';
     eco.textContent = 'No se pudo enviar. Inténtalo de nuevo.';
   }

@@ -1172,7 +1172,7 @@ body.on-result .topbar { display: none; }
 .post-ico svg { width: 100%; height: 100%; }
 .post-like { color: var(--vino); fill: currentColor; }
 .post-like svg { fill: currentColor; }
-.post-save { margin-left: auto; }
+.post-save { margin-left: 0; }   /* el campo de comentario ya empuja */
 
 /* --- comentar --- */
 
@@ -1202,22 +1202,28 @@ body.on-result .topbar { display: none; }
 
 /* --- el globo de feedback --- */
 
+/*  FIXED, contra la ventana, y no absolute dentro de la barra.
+ *
+ *  Colgado de la barra, el globo lo recorta cualquier ancestro con overflow
+ *  —y la tarjeta tiene varios— y ademas se mete por debajo de lo que tenga
+ *  z-index mas alto. Fijo no lo recorta nadie.
+ *
+ *  El precio es que su sitio hay que calcularlo: no existe un "encima de la
+ *  barra" contra la ventana. Lo pone armarFeedback() midiendo el boton, y lo
+ *  vuelve a poner en cada scroll para que la punta no se quede señalando al
+ *  aire. Las coordenadas son de la ventana, asi que top/left se fijan por JS. */
 .fb-tip {
-  position: absolute;
-  /*  La punta de la flecha tiene que caer sobre el boton de comentar, que es
-   *  el segundo de la barra. Su sitio sale de los mismos tokens que maquetan
-   *  la barra —relleno + primer icono + hueco— asi que si cambia el espaciado
-   *  en otro breakpoint, la flecha se mueve con el en vez de quedarse
-   *  señalando al aire. */
-  left: calc(var(--s-4) * 2 + .75rem);
-  bottom: calc(100% - .75rem);
+  position: fixed;
+  z-index: 40;
   display: flex;
-  align-items: center;
-  gap: .4rem;
+  align-items: flex-end;              /* la punta abajo, junto al icono */
+  gap: .3rem;
   color: var(--tinta);
   pointer-events: none;               /* no tapa lo que hay debajo */
+  /*  Late cinco veces y se queda quieto; el que lo retira a los 10 s es
+   *  armarFeedback(), no esta animacion. */
   animation: fbEntra var(--t-mid) var(--ease-spring) both,
-             fbLate 1.5s var(--ease) .45s 3;
+             fbLate 1.6s var(--ease) .5s 5;
 }
 .fb-tip-txt {
   background: var(--tinta);
@@ -1229,7 +1235,11 @@ body.on-result .topbar { display: none; }
   border-radius: var(--r-pill);
   box-shadow: var(--lift);
 }
-.fb-tip-flecha { width: 2.75rem; height: 1.875rem; flex: none; }
+/*  En espejo. Dibujada, la punta cae en la esquina inferior IZQUIERDA, y con
+ *  el globo a la derecha eso la dejaba apuntando hacia fuera. Volteada, la
+ *  punta queda en la esquina inferior DERECHA —la que se apoya sobre el icono
+ *  de comentar— y el texto conserva todo el ancho para extenderse. */
+.fb-tip-flecha { width: 2.75rem; height: 1.875rem; flex: none; transform: scaleX(-1); }
 
 @keyframes fbEntra {
   from { opacity: 0; transform: translateY(-.4rem) scale(.92); }
@@ -1244,40 +1254,64 @@ body.on-result .topbar { display: none; }
 .fb-tip.se-va { animation: fbSale var(--t-mid) var(--ease) both; }
 @keyframes fbSale { to { opacity: 0; transform: translateY(-.3rem) scale(.96); } }
 
-/* --- el campo de comentario --- */
+/* --- el campo de comentario, dentro de la barra --- */
 
+/*  Ocupa el hueco que ya quedaba entre los iconos y el marcador. El flex:1 es
+ *  lo que empuja el marcador a la derecha; por eso .post-save ya no lleva
+ *  margin-left:auto, que ahora pelearia con esto. */
 .coment-form {
+  flex: 1;
+  min-width: 0;                 /* sin esto el flex no lo deja encoger nunca */
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-  padding: 0 var(--s-4) var(--s-4);
-  animation: fbEntra var(--t-mid) var(--ease) both;
+  gap: .25rem;
+  border: 1px solid var(--linea);
+  border-radius: var(--r-pill);
+  /*  Sin relleno vertical: en las tarjetas que se maquetan con unidades de
+   *  contenedor la barra no lo tiene, y el campo la estiraba 2px por arriba y
+   *  por abajo. El alto lo marca el texto, que es lo que hay que poder leer. */
+  padding: 0 .2rem 0 .7rem;
+  background: var(--bg-base);
+  transition: border-color var(--t-fast) var(--ease);
 }
+.coment-form:focus-within { border-color: var(--tinta); }
+
 .coment-input {
   flex: 1;
-  min-width: 0;                 /* sin esto el flex no lo deja encoger */
+  min-width: 0;
   font: inherit;
   font-size: var(--fs-micro);
   color: var(--tinta);
   background: none;
   border: 0;
-  border-bottom: 1px solid var(--hairline-mid);
-  padding: .45rem .1rem;
+  padding: .25rem 0;
 }
-.coment-input:focus { outline: none; border-bottom-color: var(--tinta); }
+.coment-input::placeholder { color: var(--suave); }
+.coment-input:focus { outline: none; }
+
+/*  Boton de enviar: un icono, no la palabra "Publicar". En la barra hay sitio
+ *  para el campo o para el texto, no para los dos, y recortar el campo es
+ *  peor: es donde se escribe. */
 .coment-send {
-  font: inherit;
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  color: var(--vino);
-  background: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  padding: 0;
   border: 0;
-  padding: .45rem .2rem;
+  border-radius: 50%;
+  background: none;
+  color: var(--vino);
   cursor: pointer;
-  opacity: .35;                 /* apagado mientras no hay nada escrito */
-  transition: opacity var(--t-fast) var(--ease);
+  opacity: .3;                  /* apagado mientras no hay nada escrito */
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
+.coment-send svg { width: 1rem; height: 1rem; }
 .coment-send.listo { opacity: 1; }
+.coment-send.listo:hover { transform: scale(1.1); }
+.coment-send:disabled { cursor: default; transform: none; }
+
 .coment-eco {
   margin: 0;
   padding: 0 var(--s-4) var(--s-4);
@@ -1287,7 +1321,7 @@ body.on-result .topbar { display: none; }
 .coment-eco.mal { color: #a33; }
 
 @media (prefers-reduced-motion: reduce) {
-  .fb-tip, .coment-form { animation: none; }
+  .fb-tip { animation: none; }
 }
 
 @media (max-width: 719px) {

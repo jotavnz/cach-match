@@ -109,7 +109,7 @@ async function leerOpcional(vista) {
 
 async function cargar() {
   const [resumen, embudo, personas, perfumes, respuestas, flojos, matches,
-         sesiones, abandono, comentarios, visitas] = await Promise.all([
+         sesiones, abandono, comentarios, visitas, recomendados] = await Promise.all([
     leer('resumen'),
     leer('embudo'),
     leer('personas'),
@@ -120,12 +120,13 @@ async function cargar() {
     leer('sesiones'),
     leer('abandono'),
     leerOpcional('comentarios'),
-    leerOpcional('visitas')
+    leerOpcional('visitas'),
+    leerOpcional('recomendados')
   ]);
   datos = {
     resumen: resumen[0] || {}, embudo: embudo[0] || {},
     personas, perfumes, respuestas, flojos, matches, sesiones, abandono,
-    comentarios, visitas
+    comentarios, visitas, recomendados
   };
   pintar();
 }
@@ -204,7 +205,8 @@ function filtrarPorFecha(f) {
     sesiones:    (f.sesiones || []).filter(s => enRango(s.created_at)),
     comentarios: (f.comentarios || []).filter(c => enRango(c.created_at)),
     flojos:      (f.flojos || []).filter(v => enRango(v.created_at)),
-    visitas:     (f.visitas || []).filter(v => enRango(v.ultima))
+    visitas:     (f.visitas || []).filter(v => enRango(v.ultima)),
+    recomendados:(f.recomendados || []).filter(r => enRango(r.created_at))
   };
 }
 
@@ -418,7 +420,10 @@ function montarTablas() {
         v: f => f.afinidad_media ? n0(f.afinidad_media) + '%' : '—' },
       { k: 'Votos', num: true, sort: f => f.votos, v: f => n0(f.votos) },
       { k: 'Estrellas', sort: f => f.estrellas_promedio, v: f => estrellas(f.estrellas_promedio) },
-      { k: 'Satisfacción', sort: f => f.satisfaccion_pct, v: f => medidor(f.satisfaccion_pct, f.votos) }
+          { k: 'En el top 4', num: true, sort: f => f.veces_en_top4,
+        v: f => f.veces_en_top4 === null || f.veces_en_top4 === undefined
+          ? '—' : n0(f.veces_en_top4) },
+  { k: 'Satisfacción', sort: f => f.satisfaccion_pct, v: f => medidor(f.satisfaccion_pct, f.votos) }
     ]
   });
 
@@ -440,6 +445,47 @@ function montarTablas() {
       { k: 'Reparto', sort: f => f.pct, v: f => `<span class="meter">
           <span class="meter-track"><span class="meter-fill" style="width:${f.pct}%"></span></span>
           <span class="meter-n">${n0(f.pct)}%</span></span>` }
+    ]
+  });
+
+  tablas.recomendados = crearTabla($('recomendadosWrap'), {
+    buscarTxt: 'Buscar perfume, marca o persona…',
+    orden: { col: 'Cuándo', dir: 'desc' },
+    porPagina: 20,
+    vacio: 'Todavía no hay propuestas. Si acabas de correr el SQL, recarga.',
+    buscarEn: f => [f.persona, f.perfume, f.marca].join(' '),
+    filtros: [
+      { id: 'pos', label: 'Puesto',
+        opciones: [
+          { v: '1', txt: '1º (el titular)' }, { v: '2', txt: '2º' },
+          { v: '3', txt: '3º' }, { v: '4', txt: '4º' }
+        ],
+        test: (f, v) => String(f.posicion) === v },
+      { id: 'voto', label: 'Con voto',
+        opciones: [{ v: 'si', txt: 'Sí' }, { v: 'no', txt: 'No' }],
+        test: (f, v) => (v === 'si') === (f.estrellas !== null && f.estrellas !== undefined) }
+    ],
+    cols: [
+      { k: 'Cuándo', cls: 'muted', sort: f => new Date(f.created_at).getTime(),
+        v: f => fecha(f.created_at) },
+      { k: 'Persona', cls: 'strong', sort: f => f.persona,
+        v: f => f.persona ? esc(f.persona) : '<span class="muted">sin nombre</span>' },
+      { k: 'Puesto', num: true, sort: f => f.posicion,
+        v: f => f.posicion === 1
+          ? '<span class="tag tag-completo">1º</span>'
+          : `<span class="muted">${f.posicion}º</span>` },
+      { k: 'Perfume', cls: 'strong', sort: f => f.perfume, v: f => esc(f.perfume || '') },
+      { k: 'Marca', cls: 'muted', sort: f => f.marca, v: f => esc(f.marca || '') },
+      { k: 'Afinidad', num: true, sort: f => f.afinidad,
+        v: f => f.afinidad ? f.afinidad + '%' : '—' },
+      { k: 'Precio', num: true, cls: 'muted', sort: f => f.precio,
+        v: f => f.precio ? '$' + f.precio : '—' },
+      /*  El voto solo se enseña en el titular. En los otros tres se pone una
+       *  raya y no las estrellas del match: la persona valoro lo que tenia
+       *  arriba, y repetir ese voto en los acompañantes seria inventarselo. */
+      { k: 'Estrellas', sort: f => f.estrellas,
+        v: f => f.posicion === 1 ? estrellas(f.estrellas) : '<span class="muted">—</span>' },
+      { k: 'Motivo', cls: 'muted', sort: f => f.motivo, v: f => esc(f.motivo || '') }
     ]
   });
 
@@ -536,6 +582,7 @@ function pintar() {
   tablas.comentarios.datos(mostrado.comentarios);
   tablas.perfumes.datos(datos.perfumes);
   tablas.respuestas.datos(datos.respuestas);
+  tablas.recomendados.datos(mostrado.recomendados);
   tablas.flojos.datos(mostrado.flojos);
   tablas.matches.datos(mostrado.matches);
   tablas.visitas.datos(mostrado.visitas);
@@ -571,6 +618,9 @@ function pintar() {
       <b>supabase/12_comentarios.sql</b> en el SQL Editor.</p>`;
     if (faltan.has('comentarios')) $('comentariosWrap').insertAdjacentHTML('beforebegin', aviso);
     if (faltan.has('visitas')) $('visitasWrap').insertAdjacentHTML('beforebegin', aviso);
+    if (faltan.has('recomendados')) $('recomendadosWrap').insertAdjacentHTML('beforebegin',
+      '<p class="falta">Falta la vista de las cuatro propuestas. Hay que correr '
+      + '<b>supabase/13_los_cuatro.sql</b> en el SQL Editor.</p>');
   }
 }
 
