@@ -1229,8 +1229,42 @@ Dos detalles de como esta hecho, que no son caprichos:
 - Las respuestas llevan mayuscula **solo en la primera letra**. Con
   `text-transform: capitalize` salia «Día A Día» y «Fresco Y Limpio».
 
-Medido: escritorio 2782x1830, movil 1170x4095. Comprobado ademas que en
-pantalla no aparece nada de esto: el bloque se añade al clon, nunca al DOM.
+### En movil la imagen es formato historia, 1080x1920
+
+**Recortando la pantalla no se llegaba.** Medido a 342 de ancho, el objetivo
+son 608 de alto y la pantalla mide 1008 sin los botones. Quitando el titular,
+el «Consíguelo en Caché», el parrafo Y los acordes todavia quedan 761. Lo
+unico que cabia era quitar la foto, que es justo lo que se comparte.
+
+Asi que en movil se COMPONE una pieza de 360x640 —que a escala 3 son 1080x1920
+exactos— con las mismas piezas: la foto con su tira de notas, la marca, el
+nombre, la afinidad, «Lo que nos dijiste» y la firma. En escritorio se sigue
+capturando la pantalla tal cual, que ahi si cabe y queda bien.
+
+**Tres cosas que costaron y conviene no repetir:**
+
+- **El clon de `.post-shot` no vale dentro del SVG.** El frasco desaparecia y
+  la tira de notas cambiaba de tamaño. Ese bloque trae `mix-blend-mode`,
+  unidades de contenedor (`cqw`) y posiciones que dependen de su sitio en la
+  pantalla. La foto de la historia se construye a mano, con medidas fijas.
+- **`mix-blend-mode` se rasteriza a NADA dentro del SVG.** Las fotos de frasco
+  llevan `multiply` para quitarse el recuadro blanco. En la captura de la
+  pantalla funciona; en una pieza compuesta hay que apagarlo **en ese
+  elemento** y poner el fondo blanco. Se probo a apagarlo para toda la
+  captura y fue peor: el escritorio salio con un rectangulo blanco detras del
+  frasco.
+- **`position: fixed` en el nodo de origen deja el canvas vacio.** El clon
+  heredaba el `fixed` del banco donde se monta la pieza, salia del flujo, el
+  envoltorio medía cero y `toBlob` devolvia null. El error, «canvas vacio», no
+  apuntaba a nada de esto. `capturar()` ahora fuerza `position: static` en la
+  raiz del clon.
+
+Las medidas de la pieza estan ajustadas al hueco de 640: foto 256, frasco 218,
+notas de 58x50. Al tocar una hay que mirar que la firma siga saliendo — con la
+foto a 286 se salia por abajo, recortada por el `overflow`.
+
+Medido: escritorio 2782x1830, movil 1080x1920 exactos. Comprobado ademas que
+en pantalla no aparece nada de esto: se compone aparte, nunca en el DOM real.
 
 ## 7. Convenciones que conviene no romper
 

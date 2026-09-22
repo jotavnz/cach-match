@@ -2148,11 +2148,14 @@ async function share() {
   try {
     // En movil el nodo es estrecho, asi que se sube la escala para que el
     // texto no salga blando al verlo a pantalla completa.
-    blob = await capturar(nodo, {
-      escala: movil ? 3 : 2,
-      relleno: movil ? 24 : 56,
-      extra: bloqueDeRespuestas()
-    });
+    if (movil) {
+      // Formato historia: 360x640 a escala 3 son 1080x1920 exactos.
+      const historia = montarHistoria();
+      try { blob = await capturar(historia, { escala: 3 }); }
+      finally { historia.remove(); }
+    } else {
+      blob = await capturar(nodo, { escala: 2, relleno: 56, extra: bloqueDeRespuestas() });
+    }
   } catch (err) {
     // Suele ser un canvas contaminado: alguna foto no permitio CORS.
     console.error('No se pudo capturar la pantalla:', err);
@@ -2193,6 +2196,123 @@ async function share() {
 }
 
 /**
+ * Monta la pieza 1080x1920 para compartir desde el movil.
+ *
+ * La pantalla de movil NO cabe en formato historia y no es cuestion de
+ * recortar: medido a 342 de ancho, el objetivo son 608 de alto y quitando el
+ * titular, el «Consíguelo en Caché», el parrafo Y los acordes todavia quedan
+ * 761. Lo unico que cabria es quitar la foto, que es justo lo que se comparte.
+ *
+ * Asi que se COMPONE con las mismas piezas: la foto con su tira de notas, el
+ * nombre, la afinidad, los acordes y las respuestas. No es la tarjeta
+ * dibujada a mano de antes: aqui se clonan los nodos de verdad de la pantalla
+ * y se dejan dentro del documento, asi que las hojas de estilo les siguen
+ * aplicando y no pueden decir una cosa distinta de la que se acaba de leer.
+ *
+ * Se monta fuera de la vista y lo borra quien lo llama.
+ */
+function montarHistoria() {
+  const cuerpo = el.resultBody;
+  const top = state.shown?.[0];
+
+  const caja = document.createElement('div');
+  caja.id = 'historiaBanco';
+  /*  360x640 son 1080x1920 a escala 3. El alto va FIJO y el contenido se
+   *  reparte con flex: asi la pieza es 9:16 siempre, con el perfume que sea
+   *  y con el largo de nombre que sea. */
+  caja.style.cssText = 'position:fixed;left:-99999px;top:0;width:360px;height:640px;'
+    + 'box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;'
+    + 'background:#f2efe6;font-family:Inter,sans-serif;';
+
+  /*  La foto se construye AQUI en vez de clonar `.post-shot`.
+   *
+   *  Clonarlo no salia: el frasco desaparecia al rasterizar y la tira de
+   *  notas cambiaba de tamaño. Ese bloque trae `mix-blend-mode`, unidades de
+   *  contenedor (`cqw`) y posicionamientos que dependen de su sitio en la
+   *  pantalla, y dentro del SVG se comportan de otra forma. Aqui son cuatro
+   *  cajas con medidas fijas: lo que se ve es lo que hay.
+   *
+   *  El fondo va BLANCO porque la captura apaga el `multiply` de las fotos de
+   *  frasco —dentro del SVG se rasteriza a nada— y sin el vuelve el recuadro
+   *  blanco de la foto. Sobre blanco no se nota. */
+  /*  256 y no mas: con 286 el bloque de respuestas no cabia y la firma se
+   *  salia por abajo, recortada por el `overflow` de la caja. Las medidas de
+   *  aqui estan ajustadas al hueco de 640; al tocar una hay que mirar que la
+   *  firma siga saliendo. */
+  const ALTO_FOTO = 256;
+  const marco = document.createElement('div');
+  marco.style.cssText = `flex:none;position:relative;width:360px;height:${ALTO_FOTO}px;`
+    + 'overflow:hidden;background:#fff;';
+
+  if (top?.image) {
+    const frasco = document.createElement('img');
+    frasco.src = top.image;
+    frasco.alt = '';
+    frasco.style.cssText = 'position:absolute;left:50%;top:50%;'
+      + 'transform:translate(-50%,-50%);height:218px;width:auto;'
+      + 'object-fit:contain;mix-blend-mode:normal;';
+    marco.appendChild(frasco);
+  }
+
+  // Las mismas notas que la tira de la pantalla, en columna a la izquierda.
+  const tira = document.createElement('div');
+  tira.style.cssText = 'position:absolute;left:16px;top:16px;display:flex;'
+    + 'flex-direction:column;gap:8px;';
+  [...cuerpo.querySelectorAll('.shot-nota')].slice(0, 4).forEach(n => {
+    const src = n.querySelector('img')?.getAttribute('src');
+    const etq = n.querySelector('b')?.textContent || '';
+    if (!src) return;
+    const pieza = document.createElement('div');
+    pieza.style.cssText = 'position:relative;width:58px;height:50px;'
+      + 'border-radius:9px;overflow:hidden;';
+    pieza.innerHTML = `<img src="${esc(src)}" alt="" style="width:100%;height:100%;`
+      + `object-fit:cover;display:block;">`
+      + `<b style="position:absolute;left:5px;bottom:4px;right:4px;color:#fff;`
+      + `font-size:.4375rem;font-weight:700;letter-spacing:.04em;`
+      + `text-transform:uppercase;line-height:1.1;`
+      + `text-shadow:0 1px 3px rgba(0,0,0,.55);">${esc(etq)}</b>`;
+    tira.appendChild(pieza);
+  });
+  marco.appendChild(tira);
+  caja.appendChild(marco);
+
+  const texto = document.createElement('div');
+  texto.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;'
+    + 'gap:14px;padding:20px 22px 22px;';
+
+  const cabecera = document.createElement('div');
+  cabecera.style.cssText = 'flex:none;';
+  cabecera.innerHTML = `
+    <p style="margin:0;font-size:.625rem;font-weight:500;letter-spacing:.16em;
+              text-transform:uppercase;color:#9a958c;">${esc(top?.brand || '')}</p>
+    <p style="margin:.15rem 0 0;font-size:1.6rem;line-height:1.02;font-weight:800;
+              letter-spacing:-.02em;color:#1c1a18;">${esc(cleanName(top || {}))}</p>
+    <p style="margin:.25rem 0 0;display:flex;align-items:baseline;gap:.4rem;">
+      <b style="font-size:1.35rem;font-weight:800;color:#1c1a18;">${top?.score ?? ''}%</b>
+      <span style="font-size:.75rem;color:#6f6a63;">de afinidad</span>
+    </p>`;
+  texto.appendChild(cabecera);
+
+  const resp = bloqueDeRespuestas();
+  if (resp) {
+    resp.style.marginTop = 'auto';   // pegado abajo: llena el hueco que sobre
+    texto.appendChild(resp);
+  }
+
+  // La marca cierra la pieza: una historia sin firma no se sabe de quien es.
+  const firma = document.createElement('p');
+  firma.style.cssText = 'flex:none;margin:14px 0 0;text-align:center;'
+    + 'font-size:.5625rem;font-weight:600;letter-spacing:.3em;'
+    + 'text-transform:uppercase;color:#9a958c;';
+  firma.textContent = 'Caché Perfume';
+  texto.appendChild(firma);
+
+  caja.appendChild(texto);
+  document.body.appendChild(caja);
+  return caja;
+}
+
+/**
  * «Lo que nos dijiste»: las respuestas, para la IMAGEN y solo para la imagen.
  *
  * En pantalla no hace falta —la persona acaba de contestarlas y las tiene en
@@ -2222,7 +2342,7 @@ function bloqueDeRespuestas() {
               letter-spacing:.18em;text-transform:uppercase;color:#9a958c;">
       Lo que nos dijiste</p>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-                gap:.7rem 1.75rem;">
+                gap:.5rem 1.5rem;">
       ${filas.map(([k, v]) => `
       <div style="display:flex;flex-direction:column;gap:.1rem;min-width:0;
                   border-top:1px solid rgba(28,26,24,.12);padding-top:.45rem;">

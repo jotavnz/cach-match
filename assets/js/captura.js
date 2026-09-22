@@ -71,6 +71,17 @@ function aplanar(copia) {
   copia.querySelectorAll('.rate, .hay-mas, .flip-btn, [data-act="share"],'
     + ' [data-act="reset"], [data-act="flip"], .acordes-ayuda, .acordes-tip')
     .forEach(n => n.remove());
+
+  /*  OJO con `mix-blend-mode`: dentro del SVG se rasteriza a NADA.
+   *
+   *  Aqui NO se toca, a proposito. Las fotos de frasco llevan `multiply` para
+   *  que su recuadro blanco desaparezca contra la tarjeta, y en la captura de
+   *  la pantalla eso funciona: el frasco sale recortado como debe.
+   *
+   *  Se probo a apagarlo para todo y fue peor: el escritorio salia con un
+   *  rectangulo blanco detras del frasco. Donde si hay que apagarlo es en las
+   *  piezas que se componen a mano —la de historia—, y ahi se hace en el
+   *  propio elemento, con el fondo en blanco para que no se note. */
   copia.querySelectorAll('.flip, .flip-in, .face, .face-a').forEach(n => {
     n.style.transform = 'none';
     n.style.transformStyle = 'flat';
@@ -166,11 +177,21 @@ export async function capturar(nodo, {
 
   await meterImagenes(copia);
 
-  // El clon se mide solo: se le fija el ancho y se deja que crezca a lo alto.
+  /*  El clon se mide solo: se le fija el ancho y se deja que crezca a lo alto.
+   *
+   *  `position: static` no es un adorno. Si el nodo original estaba fuera de
+   *  la vista con `position: fixed` —como el banco donde se monta la pieza de
+   *  historia— el clon heredaba ese `fixed`, salia del flujo, el envoltorio
+   *  medía CERO y el canvas quedaba vacio. El error que daba, «canvas vacio»,
+   *  no apuntaba a nada de esto. */
   copia.style.width = w + 'px';
   copia.style.margin = '0';
+  copia.style.position = 'static';
+  copia.style.left = 'auto';
+  copia.style.top = 'auto';
   copia.style.transform = 'none';
   copia.style.opacity = '1';
+  copia.style.visibility = 'visible';
 
   const css = await reglaDeFuente();
   const envoltorio = document.createElement('div');
