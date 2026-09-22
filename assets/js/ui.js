@@ -552,6 +552,7 @@ function reset() {
   matchClientId = null;
   resultadoT0 = null;
   votoUltimo = null;
+  votoPendiente = null;
   votos.clear();
   guardarVotos();
   state.answers = {};
@@ -1679,6 +1680,9 @@ const VOTO_TXT = {
 
 /* La ultima fila mandada, para que "Reintentar" no tenga que reconstruirla. */
 let votoUltimo = null;
+/* Que nota se esta intentando guardar y de que perfume. Se pasa a `votos`
+   cuando el servidor dice que si, no antes. */
+let votoPendiente = null;
 
 /**
  * Lo que ya voto esta persona, por perfume: sku -> { estrellas, matchId }.
@@ -1822,12 +1826,18 @@ function votar(n) {
     ms_to_vote: resultadoT0 ? Date.now() - resultadoT0 : null
   };
   if (top?.sku) {
-    // Se conserva `codigo`: perderlo hacia que la primera recarga despues de
-    // votar no reconociera la pantalla y registrara un match de mas.
-    votos.set(top.sku, {
-      ...previo, matchId: votoUltimo.match_client_id, estrellas: n
-    });
+    /*  Se apunta el match, pero NO las estrellas: esas solo cuando el
+     *  servidor confirme. Guardarlas aqui era la razon de que la pantalla
+     *  dijera "Votación guardada" con la nota nueva mientras el panel seguia
+     *  con la vieja: el mapa recordaba lo que la persona QUISO votar, no lo
+     *  que se llego a guardar, y al volver a la pantalla lo pintaba como
+     *  bueno.
+     *
+     *  Se conserva `codigo`: perderlo hacia que la primera recarga despues
+     *  de votar no reconociera la pantalla y registrara un match de mas. */
+    votos.set(top.sku, { ...previo, matchId: votoUltimo.match_client_id });
     guardarVotos();
+    votoPendiente = { sku: top.sku, estrellas: n };
   }
   enviarVoto();
 }
@@ -1846,12 +1856,26 @@ function restaurarVoto(top) {
   votoUltimo = { ...votoUltimo, match_client_id: v.matchId, stars: v.estrellas };
 }
 
-/** Manda `votoUltimo` y deja el texto en lo que haya pasado de verdad. */
+/**
+ * Manda `votoUltimo` y deja el texto en lo que haya pasado de verdad.
+ *
+ * Las estrellas se apuntan en `votos` **solo si el servidor las acepto**. Asi
+ * lo que se recuerda es lo que hay en la base, no lo que se intento: si se
+ * vuelve a esta pantalla despues de un fallo, sale la ultima nota confirmada
+ * y no una que no existe.
+ */
 function enviarVoto() {
   if (!votoUltimo) return;
   estadoVoto('guardando');
   Promise.resolve(trackVote(votoUltimo))
-    .then(ok => estadoVoto(ok ? 'guardado' : 'fallo'))
+    .then(ok => {
+      if (ok && votoPendiente) {
+        const v = votos.get(votoPendiente.sku) || {};
+        votos.set(votoPendiente.sku, { ...v, estrellas: votoPendiente.estrellas });
+        guardarVotos();
+      }
+      estadoVoto(ok ? 'guardado' : 'fallo');
+    })
     .catch(() => estadoVoto('fallo'));
 }
 

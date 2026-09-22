@@ -853,12 +853,25 @@ deje actualizarla, y eso se reconoce porque el INSERT devuelve `23505`. En ese
 caso dice «No se pudo guardar tu voto» y ofrece reintentar, ademas de dejar en
 la consola que hay que correr el 08.
 
-Probado contra un servidor que imita las dos bases:
+**Y habia una segunda mentira, esta en la pantalla.** `votar()` apuntaba las
+estrellas en el mapa `votos` —y en `localStorage`— **antes** de saber si el
+servidor las aceptaba. O sea que el mapa recordaba lo que la persona QUISO
+votar, no lo que se guardo. El aviso de fallo salia bien, pero al volver a esa
+pantalla `restaurarVoto()` leia el mapa y pintaba «Votación guardada» con la
+nota nueva, mientras el panel seguia con la vieja. Ahora las estrellas se
+apuntan **solo cuando el servidor confirma**; el `matchId` si se apunta antes,
+porque eso es identidad y no opinion.
 
-| base | al cambiar el voto | llamadas |
-|---|---|---|
-| sin politica de UPDATE | «No se pudo guardar tu voto» | `POST 5` → `PATCH 0 filas` → `POST 23505` |
-| con la politica | «Votación guardada», queda 2 | `POST 5` → `PATCH 2` |
+Regla: **lo que la pantalla recuerda tiene que ser lo que hay en la base, no
+lo que se intento.**
+
+Probado contra un servidor que imita las dos bases, incluyendo volver a la
+pantalla despues del fallo:
+
+| base | al cambiar a 2 | tras recargar | llamadas |
+|---|---|---|---|
+| sin politica de UPDATE | «No se pudo guardar» | **5 estrellas**, las de verdad | `POST 5` → `PATCH 0 filas` → `POST 23505` |
+| con la politica | «Votación guardada» | **2 estrellas** | `POST 5` → `PATCH 2` |
 
 **Cuidado al escribir comentarios sobre esto:** poner `*/0` —el valor real de
 la cabecera— dentro de un bloque `/** ... */` cierra el comentario y rompe el
