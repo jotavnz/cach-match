@@ -21,13 +21,13 @@ OUT = os.path.join(ROOT, "cache-match.html")
 # relativas se resolverian contra el dominio de ellas.
 BASE = "https://cach-match.vercel.app"
 
-# Orden de dependencias: share-card.js usa format.js, y ui.js usa todos.
+# Orden de dependencias: engine.js y ui.js usan notas.js, y ui.js usa todos.
 # track.js no depende de nadie y ui.js lo llama desde el primer render.
 # notas.js va antes que engine.js y ui.js porque las dos importan de ella.
 # Faltaba, y el archivo unico salia sin colorDeNota ni imagenDeNota: el
 # resultado reventaba al pintarse y no se veia nada.
 MODULES = ["track.js", "format.js", "questions.js", "notas.js", "engine.js",
-           "share-card.js", "ui.js"]
+           "captura.js", "ui.js"]
 NAMESPACED = "engine.js"     # ui.js lo usa como `engine.foo(...)`
 
 def read(*parts):
@@ -75,7 +75,7 @@ def check_no_redeclarations(js):
     Los modulos se aplanan en un solo scope, asi que dos archivos que
     declaren el mismo nombre de nivel superior producen un SyntaxError en
     tiempo de carga y el archivo unico queda muerto sin aviso. Paso esto con
-    ACCORD_COLORS, duplicado en ui.js y share-card.js.
+    ACCORD_COLORS, duplicado en dos modulos.
     """
     names = {}
     for line in js.split("\n"):

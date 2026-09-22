@@ -6,7 +6,7 @@
 import { QUESTIONS, LABELS, DIMENSION_LABELS } from './questions.js';
 import * as engine from './engine.js';
 import { cleanName, money, initials, sigPair } from './format.js';
-import { buildShareCard } from './share-card.js';
+import { capturar } from './captura.js';
 import { trackEvent, trackMatch, trackNewSession, trackSetTester,
          trackVote, trackId, trackSid } from './track.js';
 import { colorDeNota, imagenDeNota, etiquetaDeNota } from './notas.js';
@@ -1982,20 +1982,24 @@ async function share() {
   });
   say('Creando…', 0);
 
+  /*  Lo que se comparte es LA PANTALLA, capturada tal cual: la maqueta de
+   *  escritorio en escritorio y la de movil en movil.
+   *
+   *  Antes era una composicion aparte de 1080x1920, dibujada a canvas contra
+   *  una maqueta de referencia. El problema no era como se veia: era que
+   *  vivia en paralelo. La pantalla se rediseño y la tarjeta se quedo
+   *  diciendo «Tu match perfecto» con estrellas doradas y sin los acordes,
+   *  que ya no era lo que la persona acababa de leer. Capturando no hay dos
+   *  cosas que mantener a la vez. */
+  const nodo = el.resultBody.querySelector('.final') || el.resultBody;
   let blob;
   try {
-    blob = await buildShareCard({
-      top,
-      alts: list.slice(1, 3),
-      /*  Las mismas DOS que se leyeron en pantalla. Antes iban las cuatro y
-       *  la tarjeta las recorta a dos o tres lineas, asi que la ultima se
-       *  cortaba a media frase -- y encima no era lo que la persona habia
-       *  leido. La tarjeta es la foto de su resultado, no otro resumen. */
-      why: engine.reasons(top, state.answers).slice(0, 2)
-    });
+    // En movil el nodo es estrecho, asi que se sube la escala para que el
+    // texto no salga blando al verlo a pantalla completa.
+    blob = await capturar(nodo, { escala: innerWidth < 960 ? 3 : 2 });
   } catch (err) {
     // Suele ser un canvas contaminado: alguna foto no permitio CORS.
-    console.error('No se pudo generar la tarjeta:', err);
+    console.error('No se pudo capturar la pantalla:', err);
     if (navigator.clipboard) {
       try { await navigator.clipboard.writeText(url); say('Enlace copiado'); return; } catch {}
     }
@@ -2006,25 +2010,88 @@ async function share() {
   const file = new File([blob], 'cache-match.png', { type: 'image/png' });
   const text = `Mi match es ${cleanName(top)} de ${top.brand}. Encuentra el tuyo:`;
 
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  /*  Web Share solo se intenta si de verdad se puede.
+   *
+   *  `canShare()` NO mira los permisos del marco: dentro de un iframe sin
+   *  `allow="web-share"` responde que si, `share()` falla con NotAllowedError
+   *  y el plan B era descargar — que Chrome tambien bloquea en un iframe de
+   *  otro dominio. Entre las dos cosas, tocar Compartir no hacia nada. Es el
+   *  caso del embed de la tienda, medido: allowsFeature('web-share') es
+   *  false y lo unico concedido es clipboard-write. */
+  const permitido = !document.featurePolicy
+    || document.featurePolicy.allowsFeature('web-share');
+
+  if (permitido && navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file], text: text + ' ' + url });
       say('Compartir', 0);
       return;
     } catch (err) {
       if (err && err.name === 'AbortError') { say('Compartir', 0); return; }
+      // Cualquier otro fallo cae al panel, que funciona en todas partes.
     }
   }
 
-  // Escritorio: descargar la imagen y dejar el enlace en el portapapeles.
-  const href = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = href;
-  a.download = 'cache-match.png';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(href), 4000);
-  if (navigator.clipboard) { navigator.clipboard.writeText(url).catch(() => {}); }
-  say('Imagen descargada');
+  mostrarTarjeta(blob, url);
+  say('Compartir', 0);
+}
+
+/**
+ * Enseña la imagen del resultado para guardarla o compartirla a mano.
+ *
+ * Es la salida que funciona en todos los sitios: en escritorio se descarga
+ * con el boton, y en movil se manteniene pulsada la imagen, que es el gesto
+ * que la gente ya conoce para guardar una foto. Sobre todo, funciona DENTRO
+ * de un iframe, donde Web Share y las descargas automaticas estan cerradas.
+ */
+function mostrarTarjeta(blob, url) {
+  cerrarTarjeta();
+  const src = URL.createObjectURL(blob);
+  const caja = document.createElement('div');
+  caja.className = 'tarjeta-lienzo';
+  caja.id = 'tarjetaLienzo';
+  caja.setAttribute('role', 'dialog');
+  caja.setAttribute('aria-modal', 'true');
+  caja.setAttribute('aria-label', 'Tu match, listo para compartir');
+  caja.innerHTML = `
+    <div class="tarjeta-caja">
+      <button class="tarjeta-x" data-act="cerrar-tarjeta" aria-label="Cerrar">×</button>
+      <img class="tarjeta-img" src="${src}" alt="Tu match">
+      <p class="tarjeta-pie">Mantén pulsada la imagen para guardarla</p>
+      <div class="tarjeta-acts">
+        <a class="cta" download="cache-match.png" href="${src}">Descargar</a>
+        <button class="cta-sec" data-act="copiar-enlace">Copiar enlace</button>
+      </div>
+    </div>`;
+  document.body.appendChild(caja);
+  document.body.classList.add('con-tarjeta');
+  requestAnimationFrame(() => caja.classList.add('is-open'));
+
+  /*  Los botones se atan aqui y no en la delegacion de `resultBody`: este
+   *  panel cuelga de `body`, asi que los clics nunca pasarian por alli. */
+  caja.querySelector('[data-act="cerrar-tarjeta"]').addEventListener('click', cerrarTarjeta);
+  // Tocar el fondo cierra; tocar la tarjeta, no.
+  caja.addEventListener('click', e => { if (e.target === caja) cerrarTarjeta(); });
+
+  const copiar = caja.querySelector('[data-act="copiar-enlace"]');
+  copiar.addEventListener('click', () => {
+    // clipboard-write SI suele estar concedido dentro de un iframe.
+    navigator.clipboard?.writeText(url)
+      .then(() => { copiar.textContent = 'Enlace copiado'; })
+      .catch(() => { copiar.textContent = 'No se pudo copiar'; });
+  });
+
+  caja.querySelector('.tarjeta-x').focus();
+  trackEvent('share_panel', { option_value: 'abierto' });
+}
+
+function cerrarTarjeta() {
+  const n = document.getElementById('tarjetaLienzo');
+  if (!n) return;
+  const img = n.querySelector('.tarjeta-img');
+  if (img && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+  n.remove();
+  document.body.classList.remove('con-tarjeta');
 }
 
 /* --------------------------------------------------------------- eventos -- */
@@ -2110,7 +2177,10 @@ function bind() {
   });
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && state.step > 0) back();
+    if (e.key !== 'Escape') return;
+    // El panel de compartir se cierra primero: esta por encima de todo.
+    if (document.getElementById('tarjetaLienzo')) { cerrarTarjeta(); return; }
+    if (state.step > 0) back();
   });
 }
 

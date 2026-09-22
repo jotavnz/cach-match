@@ -1149,6 +1149,63 @@ mal**. La maqueta cambia, la regla se queda, y el dia que salta se lee como un
 fallo y no como una decision — nadie va a buscar un `display: none` a 900
 lineas de distancia. Si vuelve a faltar alto, lo que sobra son los margenes.
 
+## 6 sexies. Compartir: por que no hacia nada y como quedo
+
+**No hacia nada por culpa del iframe.** El embed de la tienda lo incrusta con
+`allow="clipboard-write"` y **sin `web-share`**. Medido dentro de la pagina:
+
+```
+navigator.share                          -> existe
+featurePolicy.allowsFeature('web-share') -> false
+allowedFeatures()                        -> ['clipboard-write']
+```
+
+`navigator.canShare()` NO mira los permisos del marco: responde que si,
+`share()` falla con NotAllowedError, y el plan B —descargar el PNG— tambien
+esta bloqueado en un iframe de otro dominio. Entre las dos cosas, tocar
+Compartir no producia nada.
+
+Dos arreglos, y el segundo es el que hace falta de verdad:
+
+1. **En la tienda**, añadir `web-share` al iframe:
+   `allow="clipboard-write; web-share"`. Eso devuelve la hoja de compartir
+   nativa del movil. Es cosa del tema de Shopify, no de este repositorio.
+2. **Aqui**, no fiarse. Ahora se consulta `allowsFeature('web-share')` antes
+   de intentarlo, y cuando no se puede se abre un panel con la imagen:
+   descargar en escritorio y «mantén pulsada la imagen» en movil. Funciona en
+   todas partes, tambien dentro del iframe.
+
+### La imagen ahora es la pantalla, capturada
+
+Antes se dibujaba una pieza aparte de 1080x1920 en canvas
+(`share-card.js`), medida contra una maqueta de referencia. El problema no
+era como se veia: **vivia en paralelo**. La pantalla se rediseño y la tarjeta
+se quedo diciendo «Tu match perfecto», con estrellas doradas y sin los
+acordes — nada de lo que la persona acababa de leer. Ese modulo se retira.
+
+`assets/js/captura.js` convierte el resultado TAL COMO SE VE: la maqueta de
+escritorio en escritorio y la de movil en movil. Clona el nodo, le pega los
+estilos calculados, mete las fotos y la tipografia como `data:`, y lo pinta
+en un `<canvas>` a traves de un SVG con `<foreignObject>`. Sin librerias.
+
+**Las tres cosas que hay que saber si se toca:**
+
+- Los estilos hay que **calcularlos y pegarlos uno a uno**. Dentro del SVG no
+  existen las hojas de la pagina: un clon a secas sale sin maquetar.
+- Las imagenes tienen que ir como `data:`. Una URL externa no carga dentro
+  del SVG, y aunque cargara dejaria el canvas contaminado y sin exportar.
+- **`foreignObject` no respeta `backface-visibility` ni las rotaciones 3D.**
+  La cara de detras de la tarjeta salia ENCIMA y con el texto en espejo, y la
+  de delante no salia. Por eso `aplanar()` tira `.face-b` y le quita las
+  transformaciones a la de delante. Cualquier efecto 3D que se añada a la
+  pantalla habra que aplanarlo ahi tambien.
+
+Se quitan de la captura las estrellas de votar y los botones: una imagen para
+WhatsApp con un boton de «Compartir mi match» dentro parece una captura mal
+hecha, y las estrellas vacias se leen como una valoracion de cero.
+
+Medido: escritorio 2558x1606 en ~370ms, movil 1026x3951 en ~280ms.
+
 ## 7. Convenciones que conviene no romper
 
 - **Los comentarios explican por qué, no qué.** Varios documentan errores reales

@@ -2909,3 +2909,117 @@ body.ya-bajo .hay-mas {
 @media (max-width: 719px) {
   .hay-mas { font-size: .8125rem; padding: .5rem 1rem; }
 }
+
+/* ============== el panel de compartir ==================================== */
+
+/*  Enseña la imagen del resultado para guardarla a mano.
+ *
+ *  Existe porque compartir "de verdad" no siempre se puede: dentro de un
+ *  iframe sin `allow="web-share"` —el embed de la tienda— navigator.share()
+ *  falla y la descarga automatica tambien esta bloqueada, asi que tocar
+ *  Compartir no hacia nada. Esto funciona en todas partes: en escritorio con
+ *  el boton de descargar, y en movil manteniendo pulsada la imagen, que es el
+ *  gesto que la gente ya conoce. */
+.tarjeta-lienzo {
+  /*  Los nombres de color de esta pantalla viven en `#resultView`, y este
+   *  panel cuelga de `body`: sin repetirlos aqui, `.cta` se quedaba sin
+   *  fondo y los botones salian como texto suelto sobre la foto. */
+  --vino:  var(--accent);
+  --tinta: var(--ink);
+  --linea: var(--hairline);
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--s-3);
+  background: rgba(20, 19, 17, .88);   /* la foto tiene que ser lo unico que se mire */
+  opacity: 0;
+  transition: opacity var(--t-fast) ease;
+  overflow-y: auto;
+}
+.tarjeta-lienzo.is-open { opacity: 1; }
+body.con-tarjeta { overflow: hidden; }
+
+.tarjeta-caja {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  width: min(100%, 42rem);
+  margin: auto;
+  padding: 3rem 0 var(--s-3);   /* sitio para la X, que va por encima */
+}
+
+/*  La captura tiene la forma de la pantalla: apaisada en escritorio y muy
+ *  alargada en movil. Se limita por ANCHO y el panel hace scroll; limitarla
+ *  por alto dejaba la de movil en una tira de 141px, ilegible. */
+.tarjeta-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-2, 14px);
+  box-shadow: var(--lift-card);
+  background: var(--surface);
+}
+
+.tarjeta-pie {
+  order: 1;              /* debajo de la foto y encima de los botones */
+  margin: 0;
+  color: rgba(255, 255, 255, .78);
+  font-size: var(--fs-micro, .75rem);
+  text-align: center;
+}
+/* En escritorio no se "mantiene pulsado": ahi el boton es la via. */
+@media (hover: hover) and (pointer: fine) {
+  .tarjeta-pie { display: none; }
+}
+
+/*  Los botones se quedan pegados abajo. La captura de movil es larguisima
+ *  —casi 4.000px— y dejarlos al final obligaba a recorrerla entera para
+ *  encontrarlos. */
+.tarjeta-acts {
+  order: 2;
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+  justify-content: center;
+  width: 100%;
+  padding: var(--s-4) 0 var(--s-3);
+  background: linear-gradient(to top, rgba(20, 19, 17, .95) 65%, transparent);
+}
+.tarjeta-acts .cta,
+.tarjeta-acts .cta-sec { margin-top: 0; text-decoration: none; }
+.tarjeta-acts .cta { background: #fff; color: var(--ink); }
+.tarjeta-acts .cta:hover { background: #fff; opacity: .9; }
+.tarjeta-acts .cta-sec {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+  background: transparent;
+  color: #fff;
+}
+.tarjeta-acts .cta-sec:hover { background: rgba(255, 255, 255, .14); }
+
+.tarjeta-x {
+  position: absolute;
+  top: var(--s-4);
+  right: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.tarjeta-x:hover { background: rgba(255, 255, 255, .24); }
+.tarjeta-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta-lienzo { transition: none; }
+}
