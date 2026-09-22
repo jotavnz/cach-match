@@ -41,7 +41,11 @@ export function crearTabla(wrap, cfg) {
     orden: cfg.orden ? { ...cfg.orden } : { col: '', dir: 'desc' },
     filtros: {},
     pagina: 0,
-    porPagina: cfg.porPagina || 10
+    porPagina: cfg.porPagina || 10,
+    // El texto de "no hay nada" puede cambiar desde fuera: si el panel esta
+    // acotado por fechas, "todavia no hay matches" seria mentira —los hay,
+    // pero no en ese rango—.
+    vacio: cfg.vacio || 'Todavía no hay datos.'
   };
   (cfg.filtros || []).forEach(f => { estado.filtros[f.id] = ''; });
 
@@ -163,7 +167,7 @@ export function crearTabla(wrap, cfg) {
       : `${estado.filas.length}`;
 
     if (!estado.filas.length) {
-      tabla.innerHTML = `<tbody><tr><td class="vacio">${esc(cfg.vacio || 'Todavía no hay datos.')}</td></tr></tbody>`;
+      tabla.innerHTML = `<tbody><tr><td class="vacio">${esc(estado.vacio)}</td></tr></tbody>`;
       pager.querySelector('[data-pg="-1"]').hidden = true;
       pager.querySelector('[data-pg="1"]').hidden = true;
       pagerN.hidden = true;
@@ -238,6 +242,8 @@ export function crearTabla(wrap, cfg) {
       estado.pagina = 0;
       pintar();
     },
+    /** Cambia el texto de "no hay nada" (lo usa el rango de fechas). */
+    vacioEs(txt) { estado.vacio = txt; pintar(); },
     buscar(texto) {
       estado.q = texto || '';
       inputBuscar.value = estado.q;

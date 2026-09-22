@@ -40,8 +40,20 @@
 
     <nav class="lado-nav" id="nav" aria-label="Secciones"></nav>
 
+    <!--  El rango de fechas manda sobre TODO el panel, no sobre una tabla:
+          si cada bloque tuviera el suyo, dos cifras de la misma pantalla
+          podrian estar hablando de semanas distintas. -->
+    <div class="rango">
+      <p class="rango-k">Rango de fechas</p>
+      <label class="rango-f"><span>Desde</span><input type="date" id="desde"></label>
+      <label class="rango-f"><span>Hasta</span><input type="date" id="hasta"></label>
+      <div class="rango-atajos" id="atajos"></div>
+      <p class="rango-eco" id="rangoEco"></p>
+    </div>
+
     <div class="lado-pie">
       <span class="stamp" id="stamp"></span>
+      <button class="btn" id="csvBtn" type="button">Descargar CSV</button>
       <button class="btn ghost" id="reloadBtn" type="button">Actualizar</button>
       <button class="btn ghost" id="outBtn" type="button">Salir</button>
     </div>

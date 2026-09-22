@@ -166,6 +166,7 @@ create or replace view public.cm_admin_comentarios as
 select
   c.id,
   c.created_at,
+  c.match_client_id   as match_id,
   s.tester            as persona,
   c.texto,
   c.top_name          as perfume,
@@ -179,6 +180,45 @@ from public.cm_comments c
 join public.cm_sessions s on s.id = c.session_id
 left join public.cm_votes v on v.match_client_id = c.match_client_id
 order by c.created_at desc;
+
+-- 5.1b · La IP tambien en las vistas que ya existian.
+--
+--        Sin esto, la descarga cruzada del panel no puede poner de donde vino
+--        cada match: la IP vive en cm_sessions y estas vistas ya hacen el join,
+--        asi que solo faltaba arrastrar las dos columnas.
+--
+--        Se usa CREATE OR REPLACE y las columnas nuevas van AL FINAL: Postgres
+--        deja añadir columnas a una vista existente, pero no reordenarlas ni
+--        cambiarles el nombre. Metiendolas en medio, esto fallaria con "cannot
+--        change name of view column".
+create or replace view public.cm_admin_matches as
+select
+  m.id, m.created_at,
+  s.tester        as persona,
+  s.device_type   as dispositivo,
+  m.trigger       as motivo,
+  m.attempt_no    as intento,
+  m.top_name      as perfume,
+  m.top_brand     as marca,
+  m.top_score     as afinidad,
+  m.top_price     as precio,
+  m.top_sku       as sku,
+  m.alternatives  as alternativas,
+  m.answers       as respuestas,
+  m.person, m.occasion, m.climate, m.style,
+  m.sillage, m.school, m.risk, m.concentration,
+  round(m.quiz_ms / 1000.0, 1) as segundos,
+  m.candidates_cache as evaluados,
+  v.stars         as estrellas,
+  v.comment       as comentario,
+  v.created_at    as votado_en,
+  s.ip,
+  s.pais,
+  m.client_id     as match_id    -- para cruzar con los comentarios
+from public.cm_matches m
+join public.cm_sessions s on s.id = m.session_id
+left join public.cm_votes v on v.match_client_id = m.client_id
+order by m.created_at desc;
 
 -- 5.2 · De donde entran: una fila por IP.
 create or replace view public.cm_admin_visitas as

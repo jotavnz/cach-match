@@ -384,3 +384,35 @@ export function etiquetaDeNota(nombre) {
 export function imagenDeNota(nombre) {
   return IMAGENES[pelado(nombre)] || null;
 }
+
+/* ===========================================================================
+   LOS ACORDES
+
+   Van en su propio mapa y no dentro de IMAGENES, aunque las dos cosas
+   devuelvan una imagen por un nombre. Son cosas distintas: una NOTA es un
+   ingrediente y su foto es ese ingrediente; un ACORDE es a que huele el
+   conjunto, y su imagen es una ilustracion hecha a proposito para el.
+
+   Y hay siete nombres que son las dos cosas a la vez —cereza, rosa, coco,
+   vainilla, cacao, almendra, cafe—. En un solo mapa, esos devolverian la foto
+   del ingrediente o la ilustracion del acorde segun el orden de las claves,
+   que es justo el tipo de detalle que se rompe solo meses despues.
+
+   Los archivos salen de assets/acordes/ (los masters, 1254px) pasados por
+   scripts/acordes-a-webp.ps1: 224px en WebP, que es lo que hace falta para
+   verlos a 60-110px en pantallas al doble de densidad.
+   =========================================================================== */
+const ACORDES = new Set([
+  'acuatico', 'ahumado', 'almendra', 'amaderado', 'ambarado', 'aromatico',
+  'atalcado', 'cacao', 'cafe', 'calido', 'caramelo', 'cereza',
+  'chipre', 'citrico', 'coco', 'cremoso', 'cuero', 'dulce',
+  'elegante', 'especiado', 'floral', 'fresco', 'frutal', 'gourmand',
+  'incienso', 'intenso', 'limpio', 'oud', 'rosa', 'salado',
+  'tabaco', 'tropical', 'vainilla', 'verde'
+]);
+
+/** La ilustracion de un acorde, o null si no la tiene. */
+export function imagenDeAcorde(nombre) {
+  const n = pelado(nombre);
+  return ACORDES.has(n) ? 'assets/img/acordes/' + n + '.webp' : null;
+}

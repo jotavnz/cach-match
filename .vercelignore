@@ -32,3 +32,4 @@ supabase/
 # El standalone se genera y no es la versión de producción.
 cache-match.html
 cache-match-v3*.html
+assets/acordes/

@@ -9,7 +9,7 @@ import { cleanName, money, initials, sigPair } from './format.js';
 import { capturar } from './captura.js';
 import { trackEvent, trackMatch, trackNewSession, trackSetTester,
          trackVote, trackComment, trackId, trackSid } from './track.js';
-import { colorDeNota, imagenDeNota, etiquetaDeNota } from './notas.js';
+import { colorDeNota, imagenDeNota, imagenDeAcorde, etiquetaDeNota } from './notas.js';
 
 /* ------------------------------------------------------------- paleta ---- */
 
@@ -1457,10 +1457,19 @@ function renderResult(orden, opts = {}) {
                  que es el unico dato de predominancia que el catalogo tiene
                  medido. Se pintan TODOS —suelen ser tres o cuatro, cinco
                  como mucho— asi que aqui no hay ningun recorte a ojo.
-                 La tira se desliza por si los nombres son largos, y cada
-                 circulo lleva el color de su familia olfativa, nunca una
-                 foto: un acorde es una abstraccion y ponerle una imagen
-                 concreta es mentir sobre lo que significa. Ver notas.js. -->
+                 La tira se desliza por si los nombres son largos.
+
+                 Cada circulo lleva SU ilustracion. Aqui decia que no debia
+                 llevar ninguna, y para lo que habia entonces tenia razon: eran
+                 fotos de ingredientes, y la foto de un tronco no es
+                 "amaderado" —un acorde es a que huele el conjunto, no una cosa
+                 que se pueda fotografiar—. Lo que hay ahora es una ilustracion
+                 hecha para cada uno de los 34 acordes del catalogo, que es
+                 justo lo contrario de una foto concreta.
+
+                 El color de la familia se queda debajo: es lo que se ve
+                 mientras carga, y lo que queda si algun acorde nuevo llega sin
+                 imagen. Ver notas.js. -->
             ${top.accords?.length ? `<div class="acordes">
               <p class="acordes-k">Acordes<button class="acordes-ayuda" type="button"
                     aria-describedby="acordesTip">?</button><span class="acordes-tip"
@@ -1468,11 +1477,15 @@ function renderResult(orden, opts = {}) {
                     sueltos. Van del que más se nota al que menos.</span></p>
               <div class="notas" tabindex="0" role="group"
                  aria-label="Lo que más se nota de ${esc(cleanName(top))}">
-              ${top.accords.map(n => `
+              ${top.accords.map(n => {
+                const ilus = imagenDeAcorde(n);
+                return `
               <span class="nota">
-                <span class="nota-img" style="--nota-bg:${colorDeNota(n)}"></span>
+                <span class="nota-img${ilus ? ' has-foto' : ''}" style="--nota-bg:${colorDeNota(n)}">${
+                  ilus ? `<img src="${esc(ilus)}" alt="" loading="lazy"
+                           onerror="this.closest('.nota-img').classList.remove('has-foto'); this.remove()">` : ''}</span>
                 <span class="nota-k">${esc(etiquetaDeNota(n))}</span>
-              </span>`).join('')}
+              </span>`; }).join('')}
               </div>
             </div>` : ''}
 

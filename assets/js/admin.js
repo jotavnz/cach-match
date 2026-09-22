@@ -176,16 +176,89 @@ const ESTADOS = {
   'sin empezar': 'No empezó'
 };
 
+/* --------------------------------------------------------- rango de fechas */
+
+/*  El rango manda sobre todo el panel a la vez. Vacio = todo, que es lo que
+ *  hay al entrar: mas vale enseñar de mas y que lo acoten, que arrancar
+ *  filtrado por una fecha que nadie eligio y que se lea como "no hay datos". */
+const rango = { desde: null, hasta: null };
+
+/** ¿Cae esta fecha dentro del rango? Sin rango, todo cae dentro. */
+function enRango(iso) {
+  if (!rango.desde && !rango.hasta) return true;
+  if (!iso) return false;
+  const t = new Date(iso).getTime();
+  if (rango.desde && t < rango.desde) return false;
+  if (rango.hasta && t > rango.hasta) return false;
+  return true;
+}
+
+/*  Las vistas que son un agregado del total —resumen, perfumes, respuestas,
+ *  embudo— NO se pueden filtrar por fecha aqui: vienen ya sumadas de la base y
+ *  recortarlas en el navegador daria un numero que no significa nada. Las que
+ *  se filtran son las que traen una fila por hecho, con su fecha. */
+function filtrarPorFecha(f) {
+  return {
+    ...f,
+    matches:     (f.matches || []).filter(m => enRango(m.created_at)),
+    sesiones:    (f.sesiones || []).filter(s => enRango(s.created_at)),
+    comentarios: (f.comentarios || []).filter(c => enRango(c.created_at)),
+    flojos:      (f.flojos || []).filter(v => enRango(v.created_at)),
+    visitas:     (f.visitas || []).filter(v => enRango(v.ultima))
+  };
+}
+
+const ATAJOS = [
+  { id: 'todo', txt: 'Todo',    dias: null },
+  { id: 'hoy',  txt: 'Hoy',     dias: 0 },
+  { id: '7',    txt: '7 días',  dias: 7 },
+  { id: '30',   txt: '30 días', dias: 30 }
+];
+
+function montarAtajos() {
+  $('atajos').innerHTML = ATAJOS.map(a =>
+    `<button class="atajo${a.id === 'todo' ? ' is-on' : ''}" data-atajo="${a.id}" type="button">${a.txt}</button>`
+  ).join('');
+  $('atajos').querySelectorAll('[data-atajo]').forEach(b => {
+    b.addEventListener('click', () => {
+      const a = ATAJOS.find(x => x.id === b.dataset.atajo);
+      if (a.dias === null) { $('desde').value = ''; $('hasta').value = ''; }
+      else {
+        const hoy = new Date();
+        const ini = new Date(hoy);
+        ini.setDate(hoy.getDate() - a.dias);
+        $('desde').value = iso(ini);
+        $('hasta').value = iso(hoy);
+      }
+      aplicarRango(b.dataset.atajo);
+    });
+  });
+}
+
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function aplicarRango(atajo) {
+  const d = $('desde').value, h = $('hasta').value;
+  // El "hasta" incluye el dia entero: si no, elegir hoy y hoy no devolveria
+  // nada de lo de esta tarde.
+  rango.desde = d ? new Date(d + 'T00:00:00').getTime() : null;
+  rango.hasta = h ? new Date(h + 'T23:59:59.999').getTime() : null;
+  $('atajos').querySelectorAll('.atajo').forEach(b =>
+    b.classList.toggle('is-on', atajo ? b.dataset.atajo === atajo
+                                      : (!d && !h && b.dataset.atajo === 'todo')));
+  pintar();
+}
+
 /* ------------------------------------------------------------- secciones */
 
 const SECCIONES = [
   { id: 'resumen',     txt: 'Resumen' },
   { id: 'personas',    txt: 'Personas',    n: () => datos.personas?.length },
-  { id: 'comentarios', txt: 'Comentarios', n: () => datos.comentarios?.length },
+  { id: 'comentarios', txt: 'Comentarios', n: () => mostrado.comentarios?.length },
   { id: 'perfumes',    txt: 'Perfumes',    n: () => datos.perfumes?.length },
   { id: 'respuestas',  txt: 'Respuestas' },
-  { id: 'matches',     txt: 'Matches',     n: () => datos.matches?.length },
-  { id: 'visitas',     txt: 'Visitas e IP', n: () => datos.visitas?.length }
+  { id: 'matches',     txt: 'Matches',     n: () => mostrado.matches?.length },
+  { id: 'visitas',     txt: 'Visitas e IP', n: () => mostrado.visitas?.length }
 ];
 
 let seccion = 'resumen';
@@ -450,19 +523,43 @@ function montarTablas() {
 
 /* ----------------------------------------------------------------- pintar */
 
+/** Lo que se pinta: los datos crudos recortados al rango elegido. */
+let mostrado = {};
+
 function pintar() {
+  mostrado = filtrarPorFecha(datos);
   pintarKpis();
   pintarEmbudo();
   pintarAbandono();
   tablas.personas.datos(datos.personas);
-  tablas.sesiones.datos(datos.sesiones);
-  tablas.comentarios.datos(datos.comentarios);
+  tablas.sesiones.datos(mostrado.sesiones);
+  tablas.comentarios.datos(mostrado.comentarios);
   tablas.perfumes.datos(datos.perfumes);
   tablas.respuestas.datos(datos.respuestas);
-  tablas.flojos.datos(datos.flojos);
-  tablas.matches.datos(datos.matches);
-  tablas.visitas.datos(datos.visitas);
+  tablas.flojos.datos(mostrado.flojos);
+  tablas.matches.datos(mostrado.matches);
+  tablas.visitas.datos(mostrado.visitas);
   contadoresNav();
+
+  /*  Con el rango puesto, "todavia no hay X" seria falso: los hay, pero fuera
+   *  de esas fechas. Se cambia el mensaje en las tablas que el rango recorta. */
+  const acotadoTxt = 'Nada en ese rango de fechas.';
+  [['sesiones', 'Todavía no ha pasado nadie.'],
+   ['comentarios', 'Todavía no ha escrito nadie.'],
+   ['matches', 'Todavía no hay matches.'],
+   ['flojos', 'Ningún match por debajo de 4 estrellas. Bien.'],
+   ['visitas', 'Todavía no hay visitas registradas.']]
+    .forEach(([k, original]) =>
+      tablas[k].vacioEs((rango.desde || rango.hasta) ? acotadoTxt : original));
+
+  /*  Se dice en voz alta que hay dos clases de cifra en pantalla. Callarlo
+   *  seria peor: alguien pondria "7 dias" y leeria el 53% de satisfaccion
+   *  como si fuera el de esa semana. */
+  const acotado = rango.desde || rango.hasta;
+  $('rangoEco').textContent = acotado
+    ? `${n0(mostrado.matches.length)} matches en el rango. Personas, perfumes y `
+      + `respuestas siguen siendo el total: vienen ya sumados de la base.`
+    : 'Sin acotar: se ve todo.';
 
   const t = datos.resumen.ultima_actividad;
   $('stamp').textContent = t ? 'última actividad ' + fecha(t) : 'sin actividad';
@@ -479,14 +576,14 @@ function pintar() {
 
 function pintarKpis() {
   const r = datos.resumen;
-  const terminados = (datos.sesiones || []).filter(s => s.estado === 'completo').length;
-  const dejados = (datos.sesiones || []).filter(s => s.estado === 'abandono').length;
+  const terminados = (mostrado.sesiones || []).filter(s => s.estado === 'completo').length;
+  const dejados = (mostrado.sesiones || []).filter(s => s.estado === 'abandono').length;
   const k = [
     ['Personas', n0(r.nombres_distintos)],
     ['Tests terminados', n0(terminados)],
     ['Lo dejaron a medias', n0(dejados)],
     ['Votos', n0(r.votos)],
-    ['Comentarios', n0((datos.comentarios || []).length)],
+    ['Comentarios', n0((mostrado.comentarios || []).length)],
     ['Estrellas', r.estrellas_promedio ? n1(r.estrellas_promedio) + ' <small>de 5</small>' : '—'],
     ['Satisfacción', r.satisfaccion_pct !== null && r.satisfaccion_pct !== undefined
       ? n0(r.satisfaccion_pct) + '<small>%</small>' : '—'],
@@ -525,6 +622,83 @@ function pintarAbandono() {
   barras($('abandono'),
     (datos.abandono || []).map(a => [`${a.paso || 0}. ${dimEs(a.pregunta)}`, a.abandonos]),
     'Nadie ha dejado el test a medias.');
+}
+
+/* -------------------------------------------------------------- descarga */
+
+/**
+ * Una celda de CSV.
+ *
+ * Se entrecomilla SIEMPRE, no solo cuando parece hacer falta. Los comentarios
+ * traen comas, saltos de linea y comillas —es texto que escribe la gente— y
+ * decidir caso por caso es justo donde se cuela el que rompe la tabla entera.
+ */
+function celda(v) {
+  if (v === null || v === undefined) return '""';
+  const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
+/**
+ * La descarga: una fila por match, con todo lo que se sabe de el ya cruzado.
+ *
+ * Se cruza aqui y no en SQL porque el panel ya tiene las vistas cargadas, y
+ * sobre todo porque asi baja exactamente lo que se esta viendo: el mismo rango
+ * de fechas, sin tener que explicar por que el archivo trae otra cosa que la
+ * pantalla.
+ */
+function descargarCsv() {
+  const porMatch = new Map();
+  for (const c of (mostrado.comentarios || [])) {
+    if (!c.match_id) continue;
+    // Varias personas pueden comentar el mismo resultado si se comparte el
+    // enlace: se juntan en vez de que el ultimo pise a los demas.
+    porMatch.set(c.match_id, [...(porMatch.get(c.match_id) || []), c.texto]);
+  }
+
+  const cols = [
+    ['fecha',        m => m.created_at],
+    ['persona',      m => m.persona],
+    ['perfume',      m => m.perfume],
+    ['marca',        m => m.marca],
+    ['sku',          m => m.sku],
+    ['afinidad_pct', m => m.afinidad],
+    ['precio',       m => m.precio],
+    ['estrellas',    m => m.estrellas],
+    ['comentario',   m => (porMatch.get(m.match_id) || []).join(' | ')],
+    ['motivo',       m => m.motivo],
+    ['intento',      m => m.intento],
+    ['segundos',     m => m.segundos],
+    ['evaluados',    m => m.evaluados],
+    ['dispositivo',  m => m.dispositivo],
+    ['ip',           m => m.ip],
+    ['pais',         m => m.pais],
+    ...Object.keys(DIM_ES).map(k => [k, m => m[k]])
+  ];
+
+  const filas = [cols.map(c => celda(c[0])).join(',')];
+  for (const m of (mostrado.matches || [])) {
+    filas.push(cols.map(([, f]) => celda(f(m))).join(','));
+  }
+
+  /*  El BOM del principio es para Excel: sin el abre el CSV en la codificacion
+   *  del sistema y los acentos salen rotos —"Caché" se lee "CachÃ©"— justo en
+   *  las columnas de texto que mas se miran. */
+  const blob = new Blob(['﻿' + filas.join('\r\n')],
+    { type: 'text/csv;charset=utf-8' });
+
+  const trozo = (rango.desde || rango.hasta)
+    ? `${$('desde').value || 'inicio'}_a_${$('hasta').value || 'hoy'}`
+    : 'todo';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `cache-match_${trozo}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+
+  const b = $('csvBtn');
+  b.textContent = `${filas.length - 1} filas ✓`;
+  setTimeout(() => { b.textContent = 'Descargar CSV'; }, 2200);
 }
 
 /* ---------------------------------------------------------------- eventos */
@@ -588,3 +762,8 @@ montarTablas();
     irA(location.hash.slice(1) || 'resumen');
   } catch { salir(); }
 })();
+
+$('csvBtn').addEventListener('click', descargarCsv);
+$('desde').addEventListener('change', () => aplicarRango());
+$('hasta').addEventListener('change', () => aplicarRango());
+montarAtajos();

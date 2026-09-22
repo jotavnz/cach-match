@@ -55,7 +55,7 @@ FILES=()
 while IFS= read -r -d '' f; do FILES+=("$f"); done < <(
   find index.html admin.html vercel.json assets \
        data/catalog.json data/fragrantica.json \
-       -path 'assets/notas' -prune -o \
+       -path 'assets/notas' -prune -o -path 'assets/acordes' -prune -o \
        -type f ! -name '*.csv' ! -name '*.pdf' ! -name '*.md' \
               ! -name '.DS_Store' -print0 |
   sort -z
