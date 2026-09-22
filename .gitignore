@@ -34,3 +34,8 @@ assets/notas/
 node_modules/
 package.json
 package-lock.json
+
+# Originales de los acordes: 34 PNG, 69 MB. Lo que sirve el navegador son las
+# webp de assets/img/acordes/. El despliegue ya los poda, pero sin esto se
+# pueden colar al repositorio.
+assets/acordes/
