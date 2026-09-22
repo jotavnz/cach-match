@@ -1448,7 +1448,18 @@ body.on-result .topbar { display: none; }
 
 @media (min-width: 960px) and (max-height: 780px) {
   .post { width: min(100%, 62vh); }
-  .advice { display: none; }   /* lo primero que sobra cuando falta alto */
+  /*  Aqui se escondia `.advice` "por si falta alto". Era de una maqueta
+   *  anterior y sobra: medido de 780 a 560px de alto con el parrafo puesto,
+   *  el ultimo boton sigue quedando a unos 100px del borde. Nada se salia.
+   *
+   *  Y costaba caro. El embed de la tienda es un iframe, y el iframe mide
+   *  menos que la pantalla: en cuanto bajaba de 780 desaparecia el parrafo
+   *  que explica POR QUE ese perfume — justo el texto que da sentido al
+   *  resultado— mientras todo lo demas seguia en su sitio. Se veia como si
+   *  faltara, no como una decision.
+   *
+   *  Si alguna vez vuelve a faltar alto, lo que sobra no es esto: son los
+   *  margenes. */
 }
 
 /*  Los dos secundarios miden lo mismo que el principal: solo cambia el

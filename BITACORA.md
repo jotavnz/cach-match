@@ -1059,9 +1059,10 @@ a `assets/css/`— apuntaban un nivel por encima de la pagina.
 `BASE` esta al principio del script. Si el dominio de produccion cambia, se
 cambia ahi.
 
-**Al cambiar algo del sitio hay que regenerar el embed y volver a incrustarlo.**
-No se actualiza solo: es una copia. Esto costo una vuelta entera — el sitio
-estaba bien y el embed seguia con el fallo.
+**OJO: el embed de la tienda NO es este archivo.** `cacheperfume.com/pages/match`
+lleva un **iframe** a `https://cach-match.vercel.app/`, asi que lo que se
+despliega llega al embed solo. `cache-match.html` es para mandar por correo o
+abrir con doble clic, y ese si es una copia que hay que regenerar a mano.
 
 Comprobado con Chrome sobre el archivo generado: 99% con su parrafo, los
 acordes, y las 4 fotos de nota cargando. Cero errores en consola.
@@ -1124,6 +1125,29 @@ quinta se apaga con `nth-child(n + 5)`, que aqui es exacto y no una
 aproximacion. Y como el catalogo no pasa de cinco acordes, no hay sexta.
 
 En movil se queda el deslizamiento: ahi el gesto se descubre solo.
+
+## 6 quinquies. El parrafo del resultado desaparecia en el embed
+
+En la tienda salia todo menos la frase que explica POR QUE ese perfume — «Con
+lo que nos contaste…». Lo escondia una regla del propio CSS:
+
+```css
+@media (min-width: 960px) and (max-height: 780px) {
+  .advice { display: none; }   /* lo primero que sobra cuando falta alto */
+}
+```
+
+En escritorio, con menos de 780px de **alto**, fuera el parrafo. Y el embed es
+un iframe mas bajo que la pantalla, asi que caia siempre del lado malo.
+
+**La regla ya no hacia falta.** Medido de 780 a 560px de alto con el parrafo
+puesto: el ultimo boton sigue quedando a unos 100px del borde. Nada se salia.
+Era de una maqueta anterior, de cuando la tarjeta no escalaba con `vh`.
+
+Lo que hay que aprender de aqui: **esconder contenido "por si no cabe" envejece
+mal**. La maqueta cambia, la regla se queda, y el dia que salta se lee como un
+fallo y no como una decision — nadie va a buscar un `display: none` a 900
+lineas de distancia. Si vuelve a faltar alto, lo que sobra son los margenes.
 
 ## 7. Convenciones que conviene no romper
 
