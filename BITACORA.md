@@ -1259,9 +1259,20 @@ el «Consíguelo en Caché», el parrafo Y los acordes todavia quedan 761. Lo
 unico que cabia era quitar la foto, que es justo lo que se comparte.
 
 Asi que en movil se COMPONE una pieza de 360x640 —que a escala 3 son 1080x1920
-exactos— con las mismas piezas: la foto con su tira de notas, la marca, el
-nombre, la afinidad, «Lo que nos dijiste» y la firma. En escritorio se sigue
-capturando la pantalla tal cual, que ahi si cabe y queda bien.
+exactos— con lo que de verdad vende: la cabecera del post con el avatar y
+`cacheperfume`, la foto con su tira de notas, la marca, el nombre, la
+afinidad, **la descripcion**, **los acordes con sus ilustraciones**, **los
+otros tres que tambien le quedan** y la firma. «Lo que nos dijiste» se queda
+solo en escritorio: en una historia ocupa el sitio de lo que interesa a quien
+la ve, que es el perfume.
+
+En escritorio se sigue capturando la pantalla tal cual, que ahi si cabe y
+queda bien.
+
+**El avatar se CLONA de la pantalla, no se construye.** Un `<img>` con
+`marca.svg` puesto a mano no llega a rasterizarse dentro del SVG. Clonando el
+elemento de verdad, `pintarMascaras()` lo reconoce y le cuelga el SVG ya
+coloreado — el mismo camino por el que sale bien en escritorio.
 
 **Tres cosas que costaron y conviene no repetir:**
 
