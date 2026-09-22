@@ -791,6 +791,31 @@ cada envio renueva la ventana. Envejecer el `ts` a mano sin esperar antes a
 que salga el lote da un falso negativo — me paso, y la caducidad parecia rota
 cuando funcionaba.
 
+### Limpiar lo que ensuciaron esos fallos
+
+Los arreglos valen de aqui en adelante; lo ya guardado sigue sucio. Para eso
+esta `supabase/07_limpiar_basura.sql`, que **borra y no se puede deshacer**,
+asi que va en partes y no se corre de golpe:
+
+1. **Mirar** — tres consultas que no tocan nada: cuantas sesiones estan
+   completamente vacias, cuantos votos sobran y como cambiaria la media de
+   estrellas al quitarlos. Correr esto primero.
+2. **Sesiones** — borra las que no tienen ni un evento, ni un match, ni un
+   voto. Exige mas de una hora de antiguedad: una sesion recien abierta puede
+   estar mandando todavia su primer lote, y borrarla se llevaria por delante
+   lo que viene detras.
+3. **Votos** — deja uno por perfume y persona, el mas reciente: es la ultima
+   opinion, y lo que habria quedado si el fallo no hubiera existido.
+
+Las partes 2 y 3 van comentadas a proposito. Hay que descomentarlas a mano.
+
+**La media de estrellas va a cambiar** al correr la parte 3, porque la de
+ahora cuenta los repetidos. La consulta 1.2 dice de antemano cuanto.
+
+Comprobado que las dos versiones —la que se entrega y la de los dos DELETE
+activos— parsean como Postgres. No se ha corrido contra la base: eso lo hace
+quien mire los numeros primero.
+
 ## 6. Pendiente
 
 **Antes de producción**
