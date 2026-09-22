@@ -845,7 +845,17 @@ TODOS los votos: total **cero**. Y el INSERT da 409 de clave foranea, o sea
 que insertar si se puede. Insertar si y actualizar no: por eso el primer voto
 de cada perfume llegaba al panel y los cambios no.
 
-**Arreglo: correr `supabase/08_voto_no_se_actualiza.sql`.**
+**Arreglo: correr `supabase/09_voto_arreglo_completo.sql`**, que sustituye al
+06 y al 08: quita duplicados si los hubiera, crea el indice unico si falta,
+crea las dos politicas y lo verifica todo en la misma corrida.
+
+**Y no insistir desde el cliente.** Se probo que, si el UPDATE no toca nada,
+`parchearVoto()` insertara la fila. Fue peor: a `parchearVoto()` solo se llega
+cuando la fila YA existe —o la insertamos nosotros, o el INSERT dio `23505`—,
+asi que insertar otra vez no repara nada; crea un voto duplicado del mismo
+resultado. Sin el indice unico esa fila se queda, el panel une los votos al
+match por `match_client_id` y acaba enseñando el viejo para siempre mientras
+la pantalla dice que guardo el nuevo. Cero filas es un fallo y se dice.
 
 **Y la pantalla ya no miente.** `parchearVoto()` mira cuantas filas toco. Cero
 puede ser que la fila no exista todavia —y entonces la crea— o que la base no
