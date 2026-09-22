@@ -1404,7 +1404,7 @@ function renderResult(orden, opts = {}) {
                 pegada al final de la tarjeta.
                 Ocupa ese hueco con flex:1, asi que el marcador se va solo a la
                 derecha y ya no necesita el margin-left:auto de antes. -->
-          <form class="coment-form" id="comentForm">
+          <form class="coment-form" id="comentForm" hidden>
             <input class="coment-input" id="comentInput" type="text" maxlength="2000"
                    placeholder="Añade un comentario…" aria-label="Tu comentario"
                    autocomplete="off">
@@ -1419,11 +1419,21 @@ function renderResult(orden, opts = {}) {
                 recalcularle el sitio en cada scroll y en cada cambio de
                 tamaño, y aqui se mueve solo con lo que señala. -->
           <div class="fb-tip" id="fbTip" hidden>
-            <svg class="fb-tip-flecha" viewBox="0 0 44 30" fill="none" aria-hidden="true">
-              <path d="M40 4C34 21 22 27 8 25" stroke="currentColor" stroke-width="2.4"
-                    stroke-linecap="round"/>
-              <path d="M14 19 7 25.4 14.8 28" stroke="currentColor" stroke-width="2.4"
-                    stroke-linecap="round" stroke-linejoin="round"/>
+            <!--  Cada trazo va dos veces: primero grueso en el color del panel
+                  y encima fino en tinta. Ese es el borde. La flecha cae sobre
+                  la foto del perfume, que puede ser de cualquier color, y en
+                  negro sobre negro no se veia. -->
+            <svg class="fb-tip-flecha" viewBox="0 0 44 32" fill="none" aria-hidden="true">
+              <g stroke="var(--panel)" stroke-width="7"
+                 stroke-linecap="round" stroke-linejoin="round">
+                <path d="M40 5C34 22 22 28 9 26"/>
+                <path d="M15 20 8 26.4 15.8 29"/>
+              </g>
+              <g stroke="currentColor" stroke-width="2.6"
+                 stroke-linecap="round" stroke-linejoin="round">
+                <path d="M40 5C34 22 22 28 9 26"/>
+                <path d="M15 20 8 26.4 15.8 29"/>
+              </g>
             </svg>
             <span class="fb-tip-txt">Deja tu feedback</span>
           </div>
@@ -1661,6 +1671,9 @@ function renderResult(orden, opts = {}) {
 /* ------------------------------------------------------------ feedback --- */
 
 let tipTimer = null;
+/**  Retira el globo. Lo define armarFeedback() y lo llama el boton de
+ *   comentar: es lo unico que lo hace desaparecer. */
+let quitarTip = () => {};
 
 /**
  * El globo de "Deja tu feedback".
@@ -1685,84 +1698,100 @@ function armarFeedback() {
   if (comentado) return;
 
   /**
-   * Coloca el globo sobre el icono, en coordenadas de ventana.
+   * Coloca el globo, en coordenadas de ventana.
    *
-   * Es `position: fixed`, asi que no hay un "encima de la barra" que valga: se
-   * mide el boton y se sitúa. Y hay que rehacerlo en cada scroll, porque el
-   * boton se mueve y el globo no.
+   * Es `position: fixed`, asi que no existe un "encima de la barra" que el CSS
+   * pueda resolver solo: hay que medir y situar. Y rehacerlo en cada scroll,
+   * porque la tarjeta se mueve y el globo no.
    *
-   * La flecha va en espejo (scaleX(-1)), asi que su punta —dibujada en la
-   * esquina inferior izquierda, en 7/44 del viewBox— acaba en la inferior
-   * DERECHA, o sea a 37/44 del ancho. Ese es el punto que tiene que caer sobre
-   * el centro del icono.
+   * DOS anclajes distintos, y esa es la correccion:
+   *
+   *   - En horizontal manda el ICONO, para que la punta caiga sobre el. La
+   *     punta esta dibujada abajo a la izquierda, en 7/44 del viewBox.
+   *   - En vertical manda la BARRA entera, no el icono. Colgandolo del icono
+   *     el globo acababa montado sobre la fila de iconos y tapaba justo lo que
+   *     queria señalar. Ahora se apoya por encima del borde de la barra, con
+   *     un hueco de por medio.
    */
+  const GAP = 2;   // pegado a la barra: la flecha tiene que llegar al icono
+
   const colocar = () => {
     const b = btn.getBoundingClientRect();
+    const barra = btn.closest('.post-bar');
+    const cajaBarra = barra ? barra.getBoundingClientRect() : b;
     const flecha = tip.querySelector('.fb-tip-flecha');
     // getBoundingClientRect y no offsetWidth: la flecha es un <svg> y
     // offsetWidth solo existe en HTMLElement. Daba NaN, el left salia invalido
     // y el navegador se quedaba con el del CSS sin avisar de nada.
     const anchoFlecha = flecha ? flecha.getBoundingClientRect().width : 0;
-    const alto = tip.getBoundingClientRect().height;
+    const caja = tip.getBoundingClientRect();
 
     /*  Si el icono no esta a la vista, el globo se esconde en vez de quedarse
      *  clavado en el borde: fijo a la ventana, un globo que señala a algo que
      *  no esta en pantalla es una flecha apuntando a nada. Vuelve solo en
      *  cuanto el icono reaparece. */
-    const fueraDePantalla = b.bottom < 8 || b.top > innerHeight - 8;
-    tip.style.visibility = fueraDePantalla ? 'hidden' : '';
-    if (fueraDePantalla) return;
+    if (b.bottom < 8 || b.top > innerHeight - 8) {
+      tip.style.visibility = 'hidden';
+      return;
+    }
+    tip.style.visibility = '';
 
-    tip.style.left = Math.max(4, b.left + b.width / 2 - anchoFlecha * 37 / 44) + 'px';
-    tip.style.top  = Math.max(4, b.top - alto + 2) + 'px';   // apoyado justo encima
+    const izq = b.left + b.width / 2 - anchoFlecha * 7 / 44;
+    // Que no se salga por la derecha en un telefono estrecho.
+    const tope = innerWidth - caja.width - 8;
+    tip.style.left = Math.max(8, Math.min(izq, tope)) + 'px';
+
+    /*  Lo que se cuadra contra la barra es el GLOBO, no la caja entera. La
+     *  flecha es mas alta y cuelga por debajo de el: eso es lo que le permite
+     *  bajar hasta el icono sin que el texto se meta en la fila. Midiendo la
+     *  caja entera, el texto subia tanto como la flecha y la punta se quedaba
+     *  a media altura, señalando la foto. */
+    const globo = tip.querySelector('.fb-tip-txt');
+    const altoGlobo = globo ? globo.getBoundingClientRect().height : caja.height;
+    tip.style.top = Math.max(4, cajaBarra.top - altoGlobo - GAP) + 'px';
   };
 
-  const quitar = () => {
+  /*  El globo NO se va solo: ni por tiempo ni porque la persona toque o mueva
+   *  algo. Es la unica pista de que ahi se puede dejar feedback, y yendose a
+   *  los pocos segundos se la perdia justo quien estaba leyendo el resultado
+   *  con calma. Lo retira una sola cosa: tocar el boton de comentar, que es
+   *  cuando ya cumplio.
+   *
+   *  Lo unico que se escucha es el scroll, y no para cerrarlo sino para
+   *  recolocarlo: esta fijo a la ventana y el icono al que señala se mueve. */
+  const siguen = ['scroll', 'resize'];
+  quitarTip = () => {
     clearTimeout(tipTimer);
+    siguen.forEach(e => window.removeEventListener(e, colocar, { passive: true, capture: true }));
     if (tip.hidden) return;
     tip.classList.add('se-va');
     setTimeout(() => { tip.hidden = true; }, 400);
     btn.classList.remove('is-vivo');
-    fuera();
-  };
-
-  /*  El scroll ya no lo cierra: lo recoloca. Con el globo fijo a la ventana,
-   *  cerrarlo al primer scroll lo haria desaparecer antes de que a nadie le
-   *  diera tiempo a leerlo —basta un roce del dedo—. Se va cuando la persona
-   *  hace algo de verdad, o cuando pasan los 10 segundos. */
-  const eventos = ['pointerdown', 'touchstart', 'keydown'];
-  const siguen = ['scroll', 'resize'];
-  const fuera = () => {
-    eventos.forEach(e => window.removeEventListener(e, quitar, { passive: true, capture: true }));
-    siguen.forEach(e => window.removeEventListener(e, colocar, { passive: true, capture: true }));
   };
 
   tipTimer = setTimeout(() => {
+    /*  Se despliega invisible, se mide, se coloca y SOLO entonces se enseña.
+     *  Enseñandolo antes de colocarlo se pintaba un fotograma donde lo deja el
+     *  CSS y luego saltaba a su sitio: eso es lo que se veia como que "carga
+     *  mal". Con visibility:hidden ocupa y mide igual, que es lo que hace
+     *  falta para poder situarlo antes de que se vea. */
+    tip.style.visibility = 'hidden';
     tip.hidden = false;
     colocar();
 
     btn.classList.add('is-vivo');
     trackEvent('feedback_tip');
 
-    // Se escuchan DESPUES de mostrarlo: si no, el mismo clic que llevo hasta
-    // aqui lo cierra antes de que se vea.
-    setTimeout(() => {
-      eventos.forEach(e => window.addEventListener(e, quitar, { passive: true, capture: true }));
-      siguen.forEach(e => window.addEventListener(e, colocar, { passive: true, capture: true }));
-    }, 60);
-
-    // Diez segundos: lo justo para leerlo, terminar de mirar el resultado y
-    // decidir. A los 5,5 se iba antes de que a nadie le diera tiempo.
-    tipTimer = setTimeout(quitar, 10000);
+    siguen.forEach(e => window.addEventListener(e, colocar, { passive: true, capture: true }));
   }, 1000);
 }
 
 /**
  * Conecta el campo de comentario.
  *
- * Ahora vive dentro de la barra y esta siempre a la vista, asi que hay que
- * engancharlo en cada render del resultado —la barra se pinta de nuevo entera—
- * y no una sola vez al desplegarlo, como cuando empezaba plegado.
+ * Se engancha en CADA render del resultado, porque la barra se vuelve a pintar
+ * entera cada vez. Empieza plegado: el hueco de la barra se queda vacio hasta
+ * que la persona toca el boton de comentar, que es lo que pide el globo.
  */
 function armarComentario() {
   const form = document.getElementById('comentForm');
@@ -1776,18 +1805,24 @@ function armarComentario() {
   form.addEventListener('submit', enviarComentario);
 }
 
-/** El boton de la barra ya no despliega nada: lleva el cursor al campo. */
+/**
+ * Despliega el campo dentro de la barra y retira el globo.
+ *
+ * Es el unico camino a las dos cosas: el campo no existe hasta que se pide, y
+ * el globo no se va hasta que se pide. Asi la barra esta limpia mientras nadie
+ * quiere comentar, y la pista sigue ahi para el que todavia no la ha visto.
+ */
 function abrirComentario() {
+  const form = document.getElementById('comentForm');
   const input = document.getElementById('comentInput');
-  const tip = document.getElementById('fbTip');
-  const btn = el.resultBody.querySelector('.post-coment');
 
-  clearTimeout(tipTimer);
-  if (tip) tip.hidden = true;
-  if (btn) btn.classList.remove('is-vivo');
-  if (!input) return;
+  quitarTip();
+  if (!form || !input) return;
 
-  trackEvent('comentario_abrir');
+  if (form.hidden) {
+    form.hidden = false;
+    trackEvent('comentario_abrir');
+  }
   input.focus();
 }
 

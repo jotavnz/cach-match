@@ -1172,7 +1172,11 @@ body.on-result .topbar { display: none; }
 .post-ico svg { width: 100%; height: 100%; }
 .post-like { color: var(--vino); fill: currentColor; }
 .post-like svg { fill: currentColor; }
-.post-save { margin-left: 0; }   /* el campo de comentario ya empuja */
+/*  Vuelve el margin-left:auto. Lo quite dando por hecho que el campo (flex:1)
+ *  empujaria el marcador a la derecha, pero el campo empieza OCULTO: sin nada
+ *  que empuje, el marcador se subia junto a los otros tres y la barra perdia
+ *  su forma. Con el campo desplegado los dos conviven sin pelearse. */
+.post-save { margin-left: auto; }
 
 /* --- comentar --- */
 
@@ -1216,7 +1220,11 @@ body.on-result .topbar { display: none; }
   position: fixed;
   z-index: 40;
   display: flex;
-  align-items: flex-end;              /* la punta abajo, junto al icono */
+  /*  Alineados por ARRIBA, no por abajo. Pegados por abajo, el globo bajaba
+   *  tanto como la flecha y no habia forma de que la punta llegara al icono
+   *  sin que el texto se metiera en la barra. Asi la flecha, que es mas alta,
+   *  cuelga por debajo del globo y alcanza el icono ella sola. */
+  align-items: flex-start;
   gap: .3rem;
   color: var(--tinta);
   pointer-events: none;               /* no tapa lo que hay debajo */
@@ -1235,11 +1243,10 @@ body.on-result .topbar { display: none; }
   border-radius: var(--r-pill);
   box-shadow: var(--lift);
 }
-/*  En espejo. Dibujada, la punta cae en la esquina inferior IZQUIERDA, y con
- *  el globo a la derecha eso la dejaba apuntando hacia fuera. Volteada, la
- *  punta queda en la esquina inferior DERECHA —la que se apoya sobre el icono
- *  de comentar— y el texto conserva todo el ancho para extenderse. */
-.fb-tip-flecha { width: 2.75rem; height: 1.875rem; flex: none; transform: scaleX(-1); }
+/*  Sin voltear: la punta baja hacia la IZQUIERDA, que es donde queda el icono
+ *  de comentar respecto del globo. La probe en espejo y apuntaba justo al lado
+ *  contrario. */
+.fb-tip-flecha { width: 2.75rem; height: 3.4rem; flex: none; }
 
 @keyframes fbEntra {
   from { opacity: 0; transform: translateY(-.4rem) scale(.92); }
@@ -1259,6 +1266,11 @@ body.on-result .topbar { display: none; }
 /*  Ocupa el hueco que ya quedaba entre los iconos y el marcador. El flex:1 es
  *  lo que empuja el marcador a la derecha; por eso .post-save ya no lleva
  *  margin-left:auto, que ahora pelearia con esto. */
+/*  El [hidden] del HTML y esta regla tienen la misma especificidad, asi que
+ *  gana la que va despues en el archivo — y era esta. El campo se veia aunque
+ *  el atributo estuviera puesto. */
+.coment-form[hidden] { display: none; }
+
 .coment-form {
   flex: 1;
   min-width: 0;                 /* sin esto el flex no lo deja encoger nunca */
@@ -1710,6 +1722,22 @@ body.on-result .topbar { display: none; }
   padding: 0 7.9cqw;
 }
 .post-ico { width: 4.9cqw; height: 4.9cqw; }
+
+/*  El campo, en las MISMAS unidades que el resto de la barra.
+ *
+ *  Estaba en rem dentro de una maqueta que escala con el ancho de la tarjeta,
+ *  asi que en el telefono quedaba desproporcionado: el recuadro se comia el
+ *  aire entre los iconos y la barra se veia apretada. En cqw crece y encoge
+ *  con todo lo demas, que es lo que hace que la fila respire igual en
+ *  cualquier tamaño. */
+.coment-form {
+  gap: 1.6cqw;
+  padding: 0 1.2cqw 0 4cqw;
+  border-radius: 999px;
+}
+.coment-input { font-size: 3.4cqw; padding: 1.5cqw 0; }
+.coment-send { width: 6.4cqw; height: 6.4cqw; }
+.coment-send svg { width: 4.2cqw; height: 4.2cqw; }
 .post-like svg { fill: currentColor; }
 
 /* El ancho lo marca el alto libre, manteniendo la proporcion 4:5. */
@@ -1799,6 +1827,22 @@ body.on-result .topbar { display: none; }
   align-items: center;
 }
 .post-ico { width: 5.5cqw; height: 5.5cqw; color: var(--tinta); }
+
+/*  El campo, en las MISMAS unidades que el resto de la barra.
+ *
+ *  Estaba en rem dentro de una maqueta que escala con el ancho de la tarjeta,
+ *  asi que en el telefono quedaba desproporcionado: el recuadro se comia el
+ *  aire entre los iconos y la barra se veia apretada. En cqw crece y encoge
+ *  con todo lo demas, que es lo que hace que la fila respire igual en
+ *  cualquier tamaño. */
+.coment-form {
+  gap: 1.6cqw;
+  padding: 0 1.2cqw 0 4cqw;
+  border-radius: 999px;
+}
+.coment-input { font-size: 3.4cqw; padding: 1.5cqw 0; }
+.coment-send { width: 6.4cqw; height: 6.4cqw; }
+.coment-send svg { width: 4.2cqw; height: 4.2cqw; }
 /* El corazon va marcado: es la unica accion de la barra que ya esta dada. */
 .post-like { color: var(--vino); }
 
