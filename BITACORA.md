@@ -1236,6 +1236,32 @@ utilidades que no prometen nada:
 | escritorio sin Web Share | «Guarda la imagen y adjúntala donde quieras» |
 | siempre | Guardar imagen · Copiar enlace |
 
+**A la politica de permisos solo se le hace caso si CONOCE `web-share`.** Esta
+fue la causa de que no saliera nada en Android: `allowsFeature('web-share')`
+devuelve `false` cuando el rasgo no esta en la lista del navegador, y eso no
+significa «prohibido» sino «no se de que me hablas». Hay navegadores que
+comparten perfectamente y no lo tienen registrado. Tomando ese `false` por un
+no, se saltaba el camino nativo en navegadores donde funcionaba.
+
+`marcoDejaCompartir()` mira primero `features()`: si `web-share` no esta en la
+lista, se ignora la politica y se intenta. Si no le dejan, `share()` lanza y se
+cae al panel — que es lo que hay que hacer con una duda: probar.
+
+**Probado los cinco casos:**
+
+| navegador | resultado |
+|---|---|
+| Android Chrome, politica sin `web-share` | hoja del sistema, 718 KB |
+| Android Chrome, politica con `web-share` | hoja del sistema, 718 KB |
+| iPhone Safari, sin `featurePolicy` ni `canShare` | hoja del sistema, 718 KB |
+| escritorio, `share` si pero archivos no | panel con guardar y copiar |
+| navegador sin Web Share | panel con guardar y copiar |
+
+**Con `?debug=1` el panel dice que ve el navegador:** `share`, `canShare`,
+archivos, politica, si esta en un marco y si es un navegador incrustado. Cuando
+alguien reporta «no me sale nada para WhatsApp», eso lo responde en una linea
+desde su propio telefono.
+
 **No exigir `navigator.canShare`.** Se exigia, y dejaba fuera a medio mundo:
 Safari tiene `share` desde hace años pero `canShare` **solo desde la 16.4**. En
 un iPhone algo mayor se saltaba el camino nativo aunque hubiera funcionado, y

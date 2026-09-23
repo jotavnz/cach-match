@@ -2329,6 +2329,29 @@ function syncUrl() {
  * WhatsApp o Fotos. En escritorio no hay soporte para compartir archivos,
  * asi que se descarga el PNG y se copia el enlace al portapapeles.
  */
+/**
+ * ¿El marco permite compartir?
+ *
+ * Solo se hace caso a la politica cuando el navegador CONOCE `web-share`.
+ * Preguntar por un rasgo que no esta en su lista devuelve `false`, y eso no
+ * significa «prohibido» sino «no se de que me hablas»: hay navegadores que
+ * comparten perfectamente y no lo tienen registrado. Tomando ese `false` por
+ * un no, se saltaba el camino nativo en navegadores donde funcionaba — y la
+ * persona acababa en el panel sin forma de mandarlo a WhatsApp.
+ *
+ * Safari, que no implementa `featurePolicy` en absoluto, cae por el primer
+ * return: se intenta y, si no le dejan, `share()` lanza y se cae al panel.
+ */
+function marcoDejaCompartir() {
+  const fp = document.featurePolicy;
+  if (!fp || typeof fp.allowsFeature !== 'function') return true;
+  try {
+    const conocidos = typeof fp.features === 'function' ? fp.features() : null;
+    if (conocidos && !conocidos.includes('web-share')) return true;
+    return fp.allowsFeature('web-share');
+  } catch { return true; }
+}
+
 async function share() {
   const btn = () => el.resultBody.querySelector('[data-act="share"]');
   const say = (txt, ms = 2200) => {
@@ -2402,8 +2425,7 @@ async function share() {
    *  aunque hubiera funcionado, y la persona acababa en el panel con solo
    *  «guardar» y «copiar». Si no se puede, `share()` lanza y se cae al panel:
    *  probar no cuesta nada, no probar cuesta la funcion entera. */
-  const permitido = !document.featurePolicy
-    || document.featurePolicy.allowsFeature('web-share');
+  const permitido = marcoDejaCompartir();
   const puede = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
 
   if (permitido && navigator.share && puede) {
@@ -2789,7 +2811,7 @@ function mostrarTarjeta(blob, url, top) {
   const puedeNativo = !!(navigator.share
     && (!navigator.canShare
         || navigator.canShare({ files: [new File([blob], 'x.png', { type: 'image/png' })] }))
-    && (!document.featurePolicy || document.featurePolicy.allowsFeature('web-share')));
+    && marcoDejaCompartir());
 
   const caja = document.createElement('div');
   caja.className = 'tarjeta-lienzo';
@@ -2885,6 +2907,29 @@ function mostrarTarjeta(blob, url, top) {
       .catch(() => decir('No se pudo copiar el enlace'));
     trackEvent('share_red', { option_value: 'enlace' });
   });
+
+  /*  Con ?debug=1 el panel dice QUE VE el navegador.
+   *
+   *  Cuando alguien reporta «no me sale nada para WhatsApp» no hay forma de
+   *  saber si le falta `share`, si `canShare` dice que no, si el marco lo
+   *  bloquea o si es un navegador incrustado —el de Instagram o el de
+   *  WhatsApp— que no lo trae. Esto lo responde en una linea desde su propio
+   *  telefono, sin tener que reproducirlo. */
+  if (new URLSearchParams(location.search).has('debug')) {
+    const fp = document.featurePolicy;
+    const dx = document.createElement('p');
+    dx.className = 'compartir-nota';
+    dx.style.opacity = '.9';
+    dx.textContent = 'share:' + (typeof navigator.share)
+      + ' · canShare:' + (typeof navigator.canShare)
+      + ' · archivos:' + (navigator.canShare
+          ? navigator.canShare({ files: [new File([blob], 'x.png', { type: 'image/png' })] })
+          : '?')
+      + ' · policy:' + (fp ? fp.allowsFeature('web-share') : 'no existe')
+      + ' · marco:' + enMarco
+      + ' · ' + (navigator.userAgent.match(/(FBAV|FBAN|Instagram|Line|WhatsApp|GSA)/) || ['normal'])[0];
+    caja.querySelector('.tarjeta-caja').appendChild(dx);
+  }
 
   caja.querySelector('.tarjeta-x').focus();
   trackEvent('share_panel', { option_value: 'abierto' });
