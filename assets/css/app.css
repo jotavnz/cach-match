@@ -1211,10 +1211,16 @@ body.on-result .topbar { display: none; }
   border-radius: 50%;
   background: rgba(28, 26, 24, .06);
   box-shadow: 0 0 0 1px var(--hairline-mid);
-  opacity: 0;
+  /*  Encendido siempre, no solo con el globo. El globo esta apagado por el
+   *  problema de Safari (ver GLOBO_FEEDBACK en ui.js), y sin el, el halo es lo
+   *  unico que separa este icono de los otros tres, que son adorno. Va mas
+   *  suave que cuando acompañaba al globo: alli subrayaba un aviso, aqui solo
+   *  tiene que decir "esto se toca". */
+  opacity: .7;
   transition: opacity var(--t-mid) var(--ease);
   pointer-events: none;
 }
+.post-coment:hover::before,
 .post-coment.is-vivo::before { opacity: 1; }
 .post-coment:hover { transform: scale(1.06); }
 .post-coment:active { transform: scale(.94); }
@@ -1231,6 +1237,12 @@ body.on-result .topbar { display: none; }
  *  barra" contra la ventana. Lo pone armarFeedback() midiendo el boton, y lo
  *  vuelve a poner en cada scroll para que la punta no se quede señalando al
  *  aire. Las coordenadas son de la ventana, asi que top/left se fijan por JS. */
+/*  El [hidden] del HTML pierde contra .fb-tip { display: flex } —misma
+ *  especificidad, gana la que va despues— asi que el globo seguia en la
+ *  maqueta aunque llevara el atributo: 177px de caja fija que nadie veia.
+ *  Justo el tipo de cosa que descuadra el viewport de Safari. */
+.fb-tip[hidden] { display: none; }
+
 .fb-tip {
   position: fixed;
   z-index: 40;

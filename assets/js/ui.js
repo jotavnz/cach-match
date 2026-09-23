@@ -1703,19 +1703,36 @@ let tipTimer = null;
  *   comentar: es lo unico que lo hace desaparecer. */
 let quitarTip = () => {};
 
+/*  APAGADO.
+ *
+ *  En Safari el globo rompe la pagina: se va la escala y la vista se queda
+ *  encogida. Es un elemento `position: fixed` que se coloca midiendo, y en
+ *  Safari el viewport visual no coincide con el de maqueta —cambia al hacer
+ *  scroll, al aparecer el teclado, al gesto de pellizcar—, asi que la caja
+ *  puede acabar fuera del ancho y el navegador responde alejando el zoom.
+ *
+ *  Se apaga entero en vez de parchearlo a ciegas: no tengo un Safari donde
+ *  reproducirlo, y dejar puesto algo que estropea la pantalla en un navegador
+ *  que no puedo probar es peor que quedarse sin la pista.
+ *
+ *  Para volver a encenderlo: poner esto en true. El codigo de abajo se queda
+ *  entero y funcionando; lo que haya que arreglar antes es que el globo no
+ *  dependa de coordenadas de ventana —colgarlo de la barra con position
+ *  absolute, dentro del flujo— que es justo lo que Safari no lleva mal.
+ *
+ *  El halo del boton se queda encendido a solas, en app.css: sin globo, es lo
+ *  unico que distingue el icono de comentar de los tres que son adorno. */
+const GLOBO_FEEDBACK = false;
+
 /**
  * El globo de "Deja tu feedback".
  *
- * Aparece un segundo despues del resultado —no de golpe con el, que compite
- * con el perfume— y se va solo a los 5,5 s. Tambien se va en cuanto la persona
- * hace CUALQUIER cosa: tocar, mover el raton, rodar la rueda o el teclado. Un
- * aviso que sigue ahi cuando ya estas haciendo otra cosa no es un aviso, es un
- * estorbo.
- *
- * El halo del boton vive mientras vive el globo y un poco mas: el globo dice
- * que hay algo que tocar, el halo dice cual.
+ * Aparece cuando la maqueta deja de moverse y no se va solo: lo retira el
+ * boton de comentar, que es cuando ya cumplio.
  */
 function armarFeedback() {
+  if (!GLOBO_FEEDBACK) return;
+
   const tip = document.getElementById('fbTip');
   const btn = el.resultBody.querySelector('.post-coment');
   if (!tip || !btn) return;
