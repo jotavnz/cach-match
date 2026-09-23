@@ -1243,6 +1243,20 @@ body.on-result .topbar { display: none; }
  *  Justo el tipo de cosa que descuadra el viewport de Safari. */
 .fb-tip[hidden] { display: none; }
 
+/*  APAGADO, y con candado.
+ *
+ *  En Safari el globo descuadra la vista: se va la escala y la pagina se queda
+ *  encogida. En ui.js ya esta GLOBO_FEEDBACK = false, que por si solo bastaria;
+ *  esta linea es la segunda vuelta de llave, para que no pueda aparecer en
+ *  ningun sitio ni en ningun dispositivo aunque alguien encienda la bandera sin
+ *  acordarse de esto.
+ *
+ *  El codigo se queda entero, aqui y en ui.js: esto es esconderlo, no
+ *  quitarlo. Para volver a encenderlo hay que borrar ESTA regla Y poner la
+ *  bandera en true —y antes conviene que el globo deje de depender de
+ *  coordenadas de ventana, que es con lo que Safari se pelea. */
+.fb-tip { display: none !important; }
+
 .fb-tip {
   position: fixed;
   z-index: 40;

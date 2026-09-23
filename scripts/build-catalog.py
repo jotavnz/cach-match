@@ -312,6 +312,11 @@ def sellar_portada(total):
     patron = r"<strong data-catalog-count>.*?</strong>"
     sellado, n = re.subn(patron, nuevo, html, flags=re.S)
 
+    if n == 0:
+        # La portada ya no enseña la cifra: decirla antes de empezar condiciona
+        # lo que la gente contesta, y es justo eso lo que se esta midiendo. No
+        # es un fallo, asi que no se avisa de nada.
+        return
     if n != 1:
         print(f"  AVISO: data-catalog-count aparece {n} veces en index.html, "
               f"no se sello")
