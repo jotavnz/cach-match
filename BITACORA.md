@@ -1269,6 +1269,17 @@ la ve, que es el perfume.
 En escritorio se sigue capturando la pantalla tal cual, que ahi si cabe y
 queda bien.
 
+**El frasco del match se centra con FLEX, nunca con `transform`.** Esa fue la
+causa de que no cargara en movil: las transformaciones se pierden al
+rasterizar en algunos navegadores, y sin el `translate(-50%,-50%)` la imagen
+se iba fuera del marco recortado. La pista estaba en que los tres frascos de
+abajo SI salian: esos no llevan transform. Regla para la pieza: nada de
+transformaciones, se colocan las cosas con flex.
+
+**El texto lleva `overflow: hidden` de red.** Con cuatro acordes —los hay— el
+rotulo «También te quedan» caia encima de las etiquetas. Ahora, si un perfume
+trae mas de lo previsto, lo de abajo se recorta en vez de montarse.
+
 **Los otros tres van con su foto.** Sin ellas quedaba un hueco blanco enorme
 entre los acordes y el pie: la pieza mide 640 fijos y el texto no llegaba a
 llenarlos. Tres frascos mas lo llenan y de paso enseñan producto, que es de lo

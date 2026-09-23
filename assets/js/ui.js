@@ -2372,16 +2372,23 @@ function montarHistoria() {
   caja.appendChild(cab);
 
   /* ---- la foto, a sangre, con la tira de notas ------------------------- */
-  const ALTO_FOTO = 226;
+  const ALTO_FOTO = 222;
   const marco = document.createElement('div');
+  /*  El frasco se centra con FLEX, no con `transform: translate(-50%,-50%)`.
+   *
+   *  Las transformaciones se pierden al rasterizar en algunos navegadores —en
+   *  el movil de la tienda desaparecia el frasco del match mientras los tres
+   *  de abajo, que no llevan transform, salian bien—. Sin el desplazamiento
+   *  la imagen se iba fuera del marco recortado y no se veia nada. Centrando
+   *  con flex no hay nada que se pueda perder. */
   marco.style.cssText = `flex:none;position:relative;width:360px;height:${ALTO_FOTO}px;`
-    + 'overflow:hidden;background:#fff;';
+    + 'overflow:hidden;background:#fff;display:flex;align-items:center;'
+    + 'justify-content:center;';
   if (top?.image) {
     const frasco = document.createElement('img');
     frasco.src = top.image;
     frasco.alt = '';
-    frasco.style.cssText = 'position:absolute;left:50%;top:50%;'
-      + 'transform:translate(-50%,-50%);height:196px;width:auto;'
+    frasco.style.cssText = 'height:192px;width:auto;max-width:56%;display:block;'
       + 'object-fit:contain;mix-blend-mode:normal;';
     marco.appendChild(frasco);
   }
@@ -2408,18 +2415,21 @@ function montarHistoria() {
 
   /* ---- el texto -------------------------------------------------------- */
   const texto = document.createElement('div');
+  /*  `overflow:hidden` aqui es la red: si un perfume trae mas texto del
+   *  previsto, lo de abajo se recorta en vez de montarse encima. Pasaba con
+   *  cuatro acordes: el rotulo «También te quedan» caia sobre las etiquetas. */
   texto.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;'
-    + 'gap:10px;padding:14px 18px 14px;';
+    + 'gap:9px;padding:13px 18px 12px;overflow:hidden;';
 
   const cabecera = document.createElement('div');
   cabecera.style.cssText = 'flex:none;';
   cabecera.innerHTML = `
-    <p style="margin:0;font-size:.5625rem;font-weight:500;letter-spacing:.16em;
+    <p style="margin:0;font-size:.5313rem;font-weight:500;letter-spacing:.12em;
               text-transform:uppercase;color:#9a958c;">${esc(top?.brand || '')}</p>
-    <p style="margin:.1rem 0 0;font-size:1.4rem;line-height:1.02;font-weight:800;
+    <p style="margin:.1rem 0 0;font-size:1.3rem;line-height:1.02;font-weight:800;
               letter-spacing:-.02em;color:#1c1a18;">${esc(cleanName(top || {}))}</p>
     <p style="margin:.2rem 0 0;display:flex;align-items:baseline;gap:.35rem;">
-      <b style="font-size:1.15rem;font-weight:800;color:#1c1a18;">${top?.score ?? ''}%</b>
+      <b style="font-size:1.05rem;font-weight:800;color:#1c1a18;">${top?.score ?? ''}%</b>
       <span style="font-size:.6875rem;color:#6f6a63;">de afinidad</span>
     </p>`;
   texto.appendChild(cabecera);
@@ -2428,7 +2438,7 @@ function montarHistoria() {
   const dicho = (cuerpo.querySelector('.advice')?.textContent || '').trim();
   if (dicho) {
     const desc = document.createElement('p');
-    desc.style.cssText = 'flex:none;margin:0;font-size:.6875rem;line-height:1.45;'
+    desc.style.cssText = 'flex:none;margin:0;font-size:.6563rem;line-height:1.42;'
       + 'color:#3d3a36;';
     desc.textContent = dicho;
     texto.appendChild(desc);
@@ -2438,14 +2448,14 @@ function montarHistoria() {
   const acs = (top?.accords || []).slice(0, 4);
   if (acs.length) {
     const fila = document.createElement('div');
-    fila.style.cssText = 'flex:none;display:flex;gap:14px;';
+    fila.style.cssText = 'flex:none;display:flex;gap:11px;';
     fila.innerHTML = acs.map(a => {
       const img = imagenDeAcorde(a);
       return `<span style="display:flex;flex-direction:column;align-items:center;gap:3px;">
-        <span style="width:44px;height:44px;border-radius:50%;overflow:hidden;display:block;
+        <span style="width:39px;height:39px;border-radius:50%;overflow:hidden;display:block;
                      background:${colorDeNota(a)};">${
           img ? `<img src="${esc(img)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">` : ''}</span>
-        <span style="font-size:.5rem;color:#3d3a36;text-align:center;
+        <span style="font-size:.4688rem;color:#3d3a36;text-align:center;line-height:1.1;
                      text-transform:capitalize;">${esc(etiquetaDeNota(a))}</span>
       </span>`;
     }).join('');
@@ -2463,12 +2473,12 @@ function montarHistoria() {
     mas.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;'
       + 'justify-content:flex-end;gap:6px;';
     mas.innerHTML = `
-      <p style="margin:0;font-size:.5rem;font-weight:500;letter-spacing:.16em;
+      <p style="margin:0;font-size:.4688rem;font-weight:500;letter-spacing:.1em;
                 text-transform:uppercase;color:#9a958c;">También te quedan</p>
       <div style="display:flex;gap:8px;">
         ${otras.map(o => `
         <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
-          <span style="display:block;height:78px;border-radius:10px;background:#fff;
+          <span style="display:block;height:72px;border-radius:10px;background:#fff;
                        overflow:hidden;position:relative;">
             ${o.image
               ? `<img src="${esc(o.image)}" alt="" style="position:absolute;inset:6px;
@@ -2490,8 +2500,8 @@ function montarHistoria() {
 
   // La marca cierra la pieza: una historia sin firma no se sabe de quien es.
   const firma = document.createElement('p');
-  firma.style.cssText = 'flex:none;margin:8px 0 0;text-align:center;'
-    + 'font-size:.5rem;font-weight:600;letter-spacing:.3em;'
+  firma.style.cssText = 'flex:none;margin:7px 0 0;text-align:center;'
+    + 'font-size:.4688rem;font-weight:600;letter-spacing:.2em;'
     + 'text-transform:uppercase;color:#9a958c;';
   firma.textContent = 'Caché Perfume';
   texto.appendChild(firma);
