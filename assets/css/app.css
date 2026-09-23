@@ -3222,15 +3222,33 @@ body.con-tarjeta { overflow: hidden; }
 .compartir-b { color: #56534e; }
 .compartir-b:hover { color: var(--ink); }
 
-/*  El enlace de salir del marco. Discreto: es un rodeo, no la via principal. */
-.tarjeta-salir {
-  color: rgba(255, 255, 255, .8);
+/*  La via que SI manda la imagen, cuando el marco bloquea la hoja del sistema.
+ *
+ *  Estaba como un enlace pequeño al final y no se veia: la gente tocaba el
+ *  icono de WhatsApp —que solo puede llevar texto, porque ninguna red admite
+ *  adjuntos por enlace— y le llegaba el mensaje sin la pieza. Va arriba y como
+ *  boton macizo, y debajo una linea que dice lo que hacen los otros. */
+.compartir-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-5);
+  width: 100%;
+}
+.compartir-top[hidden] { display: none; }
+.compartir-ppal {
+  margin-top: 0;
+  text-decoration: none;
+  background: #fff;
+  color: var(--ink);
+}
+.compartir-ppal:hover { background: #fff; opacity: .92; }
+.compartir-nota {
+  margin: 0;
+  color: rgba(255, 255, 255, .6);
   font-size: var(--fs-micro, .75rem);
   text-align: center;
-  text-decoration: underline;
-  text-underline-offset: .25em;
 }
-.tarjeta-salir:hover { color: #fff; }
 
 .compartir-eco {
   min-height: 1.2em;

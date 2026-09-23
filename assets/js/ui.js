@@ -2719,6 +2719,12 @@ function mostrarTarjeta(blob, url, top) {
     <div class="tarjeta-caja">
       <img class="tarjeta-img" src="${src}" alt="Tu match">
       <p class="tarjeta-pie">Mantén pulsada la imagen para guardarla</p>
+      <div class="compartir-top" hidden>
+        <a class="cta compartir-ppal" target="_blank" rel="noopener">
+          Enviar con la imagen
+        </a>
+        <p class="compartir-nota">Los de abajo mandan solo el enlace</p>
+      </div>
       <nav class="compartir" aria-label="Compartir">
         ${redes.map(r => r.href
           ? `<a class="compartir-b" href="${esc(r.href)}" data-k="${r.k}"
@@ -2779,14 +2785,11 @@ function mostrarTarjeta(blob, url, top) {
   const bloqueado = document.featurePolicy
     && !document.featurePolicy.allowsFeature('web-share');
   if (enMarco && bloqueado) {
-    const salir = document.createElement('a');
-    salir.className = 'tarjeta-salir';
-    salir.href = location.href;
-    salir.target = '_blank';
-    salir.rel = 'noopener';
-    salir.textContent = 'Abrir aparte para enviar la imagen';
-    salir.addEventListener('click', () => trackEvent('share_abrir_aparte'));
-    caja.querySelector('.tarjeta-caja').appendChild(salir);
+    const arriba = caja.querySelector('.compartir-top');
+    const ppal = arriba.querySelector('.compartir-ppal');
+    ppal.href = location.href;
+    ppal.addEventListener('click', () => trackEvent('share_abrir_aparte'));
+    arriba.hidden = false;
   }
 
   caja.querySelector('.tarjeta-x').focus();

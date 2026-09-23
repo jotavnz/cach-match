@@ -1196,12 +1196,19 @@ allow="clipboard-write; web-share"
 Con eso, tocar Compartir en movil abre la hoja del sistema y WhatsApp recibe
 imagen y texto juntos. Sin eso se cae al panel, que solo puede mandar texto.
 
-**Y si no se puede tocar el tema, hay rodeo.** Dentro del marco bloqueado el
-panel enseña «Abrir aparte para enviar la imagen»: abre la MISMA pantalla, con
-el mismo resultado —el enlace lleva su hash—, en una pestaña propia. Ahi no hay
-iframe, el permiso viene dado y la hoja del sistema se abre sin pedirle nada a
-nadie. El enlace solo sale cuando hace falta: si el marco lo permite, este panel
-ni llega a abrirse.
+**Y si no se puede tocar el tema, hay rodeo.** Dentro del marco bloqueado, el
+panel enseña arriba un boton macizo, **«Enviar con la imagen»**: abre la MISMA
+pantalla con el mismo resultado —el enlace lleva su hash— en una pestaña
+propia, donde no hay iframe, el permiso viene dado y la hoja del sistema se
+abre sin pedirle nada a nadie. Debajo de los iconos va una linea: «Los de abajo
+mandan solo el enlace».
+
+Estaba primero como un enlace pequeño al final y no servia: la gente tocaba el
+icono de WhatsApp —que solo puede llevar texto— y le llegaba el mensaje sin la
+pieza. **Si la via buena no se ve, no existe.**
+
+Solo sale cuando hace falta: si el marco lo permite, este panel ni llega a
+abrirse.
 
 Mientras tanto la primera direccion del mensaje es la ficha del perfume, y esa
 si trae `og:image` en Shopify: WhatsApp enseña al menos el frasco como vista
