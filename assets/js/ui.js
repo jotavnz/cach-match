@@ -1751,6 +1751,10 @@ function armarFeedback() {
     // getBoundingClientRect y no offsetWidth: la flecha es un <svg> y
     // offsetWidth solo existe en HTMLElement. Daba NaN, el left salia invalido
     // y el navegador se quedaba con el del CSS sin avisar de nada.
+    /*  Las tres medidas se toman SIN la animacion puesta —la clase .entra se
+     *  añade despues— porque getBoundingClientRect devuelve la caja ya
+     *  transformada. Midiendo a mitad del vaiven, el globo se colocaba
+     *  respecto de una posicion falsa y luego corregia: parte del baile. */
     const anchoFlecha = flecha ? flecha.getBoundingClientRect().width : 0;
     const caja = tip.getBoundingClientRect();
 
@@ -1787,10 +1791,30 @@ function armarFeedback() {
    *
    *  Lo unico que se escucha es el scroll, y no para cerrarlo sino para
    *  recolocarlo: esta fijo a la ventana y el icono al que señala se mueve. */
+
+  /*  Recolocar como mucho una vez por fotograma. Sin esto, el scroll dispara
+   *  colocar() decenas de veces por segundo y cada una fuerza un calculo de
+   *  maqueta: el globo iba a tirones detras del dedo. */
+  let pedido = 0;
+  const recolocar = () => {
+    if (pedido) return;
+    pedido = requestAnimationFrame(() => { pedido = 0; colocar(); });
+  };
+
   const siguen = ['scroll', 'resize'];
+
+  /*  La barra tambien se mueve sola: las fotos de la tarjeta van con
+   *  loading="lazy" y al entrar empujan la maqueta hacia abajo. Sin vigilar
+   *  eso, el globo quedaba colocado contra una barra que ya no estaba ahi y
+   *  habia que esperar a un scroll para que se corrigiera. */
+  const vigia = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(recolocar)
+    : null;
+
   quitarTip = () => {
     clearTimeout(tipTimer);
-    siguen.forEach(e => window.removeEventListener(e, colocar, { passive: true, capture: true }));
+    siguen.forEach(e => window.removeEventListener(e, recolocar, { passive: true, capture: true }));
+    if (vigia) vigia.disconnect();
     if (tip.hidden) return;
     tip.classList.add('se-va');
     setTimeout(() => { tip.hidden = true; }, 400);
@@ -1798,19 +1822,52 @@ function armarFeedback() {
   };
 
   tipTimer = setTimeout(() => {
-    /*  Se despliega invisible, se mide, se coloca y SOLO entonces se enseña.
-     *  Enseñandolo antes de colocarlo se pintaba un fotograma donde lo deja el
-     *  CSS y luego saltaba a su sitio: eso es lo que se veia como que "carga
-     *  mal". Con visibility:hidden ocupa y mide igual, que es lo que hace
-     *  falta para poder situarlo antes de que se vea. */
+    /*  El orden importa: desplegar invisible, medir, colocar y SOLO entonces
+     *  enseñar y animar. Al reves, el globo aparecia donde lo deja el CSS,
+     *  luego saltaba a su sitio y encima lo hacia con la animacion puesta
+     *  —que mueve la caja y falsea la medida—. Eso, todo junto, es lo que se
+     *  veia como que bailaba antes de quedarse quieto.
+     *
+     *  Con visibility:hidden el elemento ocupa y mide igual que si se viera,
+     *  que es justo lo que hace falta para situarlo sin enseñarlo. */
+    tip.classList.remove('entra', 'se-va');
     tip.style.visibility = 'hidden';
     tip.hidden = false;
-    colocar();
 
-    btn.classList.add('is-vivo');
-    trackEvent('feedback_tip');
+    /*  Y se espera a que la maqueta se pare antes de enseñarlo.
+     *
+     *  Las fotos de la tarjeta van con loading="lazy": entran de una en una y
+     *  cada una empuja la barra hacia abajo. Enseñando el globo al segundo
+     *  exacto, aparecia y acto seguido recorria 39px persiguiendo a la barra.
+     *  Eso era el baile, no la animacion.
+     *
+     *  Asi que se vigila la barra fotograma a fotograma y solo se enseña
+     *  cuando lleva un cuarto de segundo sin moverse. Con tope de 2,5 s: si
+     *  algo sigue cambiando —un GIF, una foto que no termina— mas vale
+     *  enseñarlo aunque tiemble un poco que no enseñarlo nunca. */
+    const barraRef = btn.closest('.post-bar');
+    const limite = performance.now() + 2500;
+    let ultimo = null, quietoDesde = 0;
 
-    siguen.forEach(e => window.addEventListener(e, colocar, { passive: true, capture: true }));
+    const cuandoPare = () => {
+      const y = barraRef ? barraRef.getBoundingClientRect().top : 0;
+      const ahora = performance.now();
+      if (y !== ultimo) { ultimo = y; quietoDesde = ahora; }
+
+      if (ahora - quietoDesde < 250 && ahora < limite) {
+        requestAnimationFrame(cuandoPare);
+        return;
+      }
+      colocar();
+      tip.classList.add('entra');
+      btn.classList.add('is-vivo');
+      trackEvent('feedback_tip');
+    };
+    requestAnimationFrame(cuandoPare);
+
+    siguen.forEach(e => window.addEventListener(e, recolocar, { passive: true, capture: true }));
+    const barra = btn.closest('.post-bar');
+    if (vigia && barra) { vigia.observe(barra); vigia.observe(document.body); }
   }, 1000);
 }
 

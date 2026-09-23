@@ -1191,16 +1191,31 @@ body.on-result .topbar { display: none; }
   background: none;
   cursor: pointer;
   border-radius: var(--r-pill);
-  box-shadow: 0 0 0 0 rgba(28, 26, 24, 0);
-  transition: box-shadow var(--t-mid) var(--ease), transform var(--t-fast) var(--ease);
+  transition: transform var(--t-fast) var(--ease);
 }
 /*  Area tocable de 44px sin agrandar el icono: el dedo es mas gordo que el
  *  dibujo, y en la barra los iconos van a 24. */
 .post-coment::after { content: ''; position: absolute; inset: -.625rem; }
-.post-coment.is-vivo {
-  box-shadow: 0 0 0 .3125rem rgba(28, 26, 24, .06),
-              0 0 0 1px var(--hairline-mid);
+
+/*  El halo, en PORCENTAJE del propio boton y no en rem.
+ *
+ *  Era un box-shadow de .3125rem fijo, y en el telefono el icono se mide en
+ *  cqw: al cambiar el tamaño de la ventana el boton crecia o encogia con su
+ *  contenedor y el aro se quedaba clavado en 5px. De ahi la sensacion de que
+ *  el halo se movia por su cuenta. Con inset en % escala exactamente con lo
+ *  que rodea, mida lo que mida. */
+.post-coment::before {
+  content: '';
+  position: absolute;
+  inset: -32%;
+  border-radius: 50%;
+  background: rgba(28, 26, 24, .06);
+  box-shadow: 0 0 0 1px var(--hairline-mid);
+  opacity: 0;
+  transition: opacity var(--t-mid) var(--ease);
+  pointer-events: none;
 }
+.post-coment.is-vivo::before { opacity: 1; }
 .post-coment:hover { transform: scale(1.06); }
 .post-coment:active { transform: scale(.94); }
 
@@ -1228,10 +1243,10 @@ body.on-result .topbar { display: none; }
   gap: .3rem;
   color: var(--tinta);
   pointer-events: none;               /* no tapa lo que hay debajo */
-  /*  Late cinco veces y se queda quieto; el que lo retira a los 10 s es
-   *  armarFeedback(), no esta animacion. */
-  animation: fbEntra var(--t-mid) var(--ease-spring) both,
-             fbLate 1.6s var(--ease) .5s 5;
+  /*  SIN animacion aqui. Se la pone armarFeedback() con la clase .entra, y
+   *  solo DESPUES de haberlo colocado: animando desde el principio, el globo
+   *  arrancaba en el sitio que le deja el CSS y se veia recorrer media
+   *  pantalla hasta el suyo. Ese era el baile. */
 }
 .fb-tip-txt {
   background: var(--tinta);
@@ -1248,15 +1263,19 @@ body.on-result .topbar { display: none; }
  *  contrario. */
 .fb-tip-flecha { width: 2.75rem; height: 3.4rem; flex: none; }
 
+/*  Entra solo con opacidad y un palmo de subida. El scale que tenia antes
+ *  movia tambien en horizontal —escala desde el centro— y era otra parte del
+ *  baile: la punta no caia sobre el icono hasta que terminaba. */
 @keyframes fbEntra {
-  from { opacity: 0; transform: translateY(-.4rem) scale(.92); }
-  to   { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-/*  El titileo: tres golpes suaves y para. Un parpadeo que no termina cansa en
- *  una pantalla de resultado y acaba leyendose como un error de la pagina. */
-@keyframes fbLate {
-  0%, 100% { transform: none; }
-  50%      { transform: translateY(-.28rem); }
+/*  Flota, no late. El rebote de antes eran cinco golpes secos que llamaban la
+ *  atencion de mas; esto es un vaiven lento de tres pixeles que solo sugiere
+ *  que el globo esta suelto por encima de la tarjeta. */
+@keyframes fbFlota {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
 }
 .fb-tip.se-va { animation: fbSale var(--t-mid) var(--ease) both; }
 @keyframes fbSale { to { opacity: 0; transform: translateY(-.3rem) scale(.96); } }
@@ -3270,4 +3289,14 @@ body.con-tarjeta { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .tarjeta-lienzo { transition: none; }
+}
+
+/*  La animacion del globo llega por clase, no en la regla base: asi se puede
+ *  colocar primero y animar despues. Ver armarFeedback() en ui.js. */
+.fb-tip.entra {
+  animation: fbEntra .34s var(--ease-out) both,
+             fbFlota 3.6s var(--ease) .34s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-tip.entra { animation: none; }
 }
