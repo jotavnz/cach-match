@@ -3183,17 +3183,17 @@ body.con-tarjeta { overflow: hidden; }
   display: flex;
   align-items: stretch;
   max-width: 100%;
-  padding: .25rem;
+  padding: .1875rem;
   border-radius: 999px;
   background: #fff;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .26);
 }
 .compartir-b {
   display: grid;
   place-items: center;
   flex: 1 1 0;
   min-width: 0;
-  padding: .7rem .55rem;
+  padding: .8125rem .5rem;
   border: 0;
   background: none;
   color: var(--ink);
@@ -3201,18 +3201,16 @@ body.con-tarjeta { overflow: hidden; }
   text-decoration: none;
   transition: transform var(--t-fast) ease;
 }
-.compartir-b svg { width: 1.5rem; height: 1.5rem; display: block; }
-.compartir-b + .compartir-b { box-shadow: inset 1px 0 0 rgba(28, 26, 24, .10); }
+.compartir-b svg { width: 1.25rem; height: 1.25rem; display: block; }
+/*  La linea separa, pero no en los extremos: entre botones y nada mas. */
+.compartir-b + .compartir-b { box-shadow: inset 1px 0 0 rgba(28, 26, 24, .09); }
 .compartir-b:hover { transform: translateY(-2px); }
 .compartir-b:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 999px; }
 
-/* Los colores de cada casa. El de descargar y el de enlace van en tinta. */
-.compartir-b[data-k="whatsapp"]  { color: #25D366; }
-.compartir-b[data-k="telegram"]  { color: #229ED9; }
-.compartir-b[data-k="facebook"]  { color: #1877F2; }
-.compartir-b[data-k="instagram"] { color: #C13584; }
-.compartir-b[data-k="enlace"],
-.compartir-b[data-k="bajar"]     { color: #52504c; }
+/*  Todos del mismo gris de tinta, sin color de marca: al lado de una interfaz
+ *  que es tinta sobre crema, seis logos de colores se comian la foto. */
+.compartir-b { color: #56534e; }
+.compartir-b:hover { color: var(--ink); }
 
 .compartir-eco {
   min-height: 1.2em;

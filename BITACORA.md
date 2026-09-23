@@ -1177,8 +1177,13 @@ Dos arreglos, y el segundo es el que hace falta de verdad:
 
 ### La barra de compartir
 
-El panel lleva una pildora blanca con seis destinos, cada logo en su color de
-marca: **WhatsApp, Telegram, Facebook, Instagram, copiar enlace y descargar**.
+El panel lleva una pildora blanca con seis destinos: **WhatsApp, Telegram,
+Facebook, Instagram, copiar enlace y descargar**.
+
+**En trazo fino y todos del mismo gris, sin color de marca.** Primero se
+hicieron rellenos y cada uno en su color: se veia ruidoso al lado de una
+interfaz que es toda tinta sobre crema, y el de Instagram —el mas detallado—
+se ensuciaba a ese tamaño hasta parecer cortado.
 
 **Instagram no tiene enlace para compartir. No existe.** No hay forma de
 mandarle contenido desde una web. Lo unico honesto es guardar la imagen y
@@ -1283,6 +1288,11 @@ la ve, que es el perfume.
 
 En escritorio se sigue capturando la pantalla tal cual, que ahi si cabe y
 queda bien.
+
+**El frasco tambien se dimensiona al final, contra el marco ya medido.** Ocupa
+el 88% de su alto, asi que crece cuando hay sitio y nunca se sale. Con un alto
+fijo se cortaba: el marco encoge cuando la descripcion es larga y el frasco se
+quedaba con la medida de antes.
 
 **El alto de la foto se MIDE al final: se come todo lo que sobre.** Se monta
 la pieza, se mide cuanto ocupa el texto y a la foto se le da el resto, con
