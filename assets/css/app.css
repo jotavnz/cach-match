@@ -3222,6 +3222,16 @@ body.con-tarjeta { overflow: hidden; }
 .compartir-b { color: #56534e; }
 .compartir-b:hover { color: var(--ink); }
 
+/*  El enlace de salir del marco. Discreto: es un rodeo, no la via principal. */
+.tarjeta-salir {
+  color: rgba(255, 255, 255, .8);
+  font-size: var(--fs-micro, .75rem);
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.tarjeta-salir:hover { color: #fff; }
+
 .compartir-eco {
   min-height: 1.2em;
   margin: 0;

@@ -2765,6 +2765,30 @@ function mostrarTarjeta(blob, url, top) {
     });
   });
 
+  /*  Salida cuando el marco bloquea compartir con imagen.
+   *
+   *  Dentro de un iframe sin `allow="web-share"` no hay forma de mandar el
+   *  frame y el texto juntos: ninguna red acepta adjuntos por enlace. Pero
+   *  fuera del iframe si se puede, porque en el documento principal el
+   *  permiso viene dado. Asi que se ofrece abrir la misma pantalla en una
+   *  pestaña propia, con el mismo resultado, y alli compartir de verdad.
+   *
+   *  Solo aparece cuando hace falta: si el marco lo permite, este panel ni se
+   *  abre — se va directo a la hoja del sistema. */
+  const enMarco = window.self !== window.top;
+  const bloqueado = document.featurePolicy
+    && !document.featurePolicy.allowsFeature('web-share');
+  if (enMarco && bloqueado) {
+    const salir = document.createElement('a');
+    salir.className = 'tarjeta-salir';
+    salir.href = location.href;
+    salir.target = '_blank';
+    salir.rel = 'noopener';
+    salir.textContent = 'Abrir aparte para enviar la imagen';
+    salir.addEventListener('click', () => trackEvent('share_abrir_aparte'));
+    caja.querySelector('.tarjeta-caja').appendChild(salir);
+  }
+
   caja.querySelector('.tarjeta-x').focus();
   trackEvent('share_panel', { option_value: 'abierto' });
 }
