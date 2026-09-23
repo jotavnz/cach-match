@@ -3117,49 +3117,43 @@ body.ya-bajo .hay-mas {
 
 /* ============== el panel de compartir ==================================== */
 
-/*  Enseña la imagen del resultado para guardarla a mano.
+/*  Enseña la imagen del resultado y ofrece a donde mandarla.
  *
  *  Existe porque compartir "de verdad" no siempre se puede: dentro de un
  *  iframe sin `allow="web-share"` —el embed de la tienda— navigator.share()
  *  falla y la descarga automatica tambien esta bloqueada, asi que tocar
- *  Compartir no hacia nada. Esto funciona en todas partes: en escritorio con
- *  el boton de descargar, y en movil manteniendo pulsada la imagen, que es el
- *  gesto que la gente ya conoce. */
+ *  Compartir no hacia nada. */
 .tarjeta-lienzo {
-  /*  Los nombres de color de esta pantalla viven en `#resultView`, y este
-   *  panel cuelga de `body`: sin repetirlos aqui, `.cta` se quedaba sin
-   *  fondo y los botones salian como texto suelto sobre la foto. */
   --vino:  var(--accent);
   --tinta: var(--ink);
-  --linea: var(--hairline);
   position: fixed;
   inset: 0;
   z-index: 60;
   display: grid;
   place-items: center;
   padding: var(--s-3);
-  background: rgba(20, 19, 17, .88);   /* la foto tiene que ser lo unico que se mire */
+  background: rgba(20, 19, 17, .88);
   opacity: 0;
   transition: opacity var(--t-fast) ease;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .tarjeta-lienzo.is-open { opacity: 1; }
 body.con-tarjeta { overflow: hidden; }
 
 .tarjeta-caja {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--s-3);
-  width: min(100%, 42rem);
+  width: min(100%, 26rem);
   margin: auto;
-  padding: 3rem 0 var(--s-3);   /* sitio para la X, que va por encima */
+  padding: 3.25rem 0 var(--s-3);
 }
 
 /*  La captura tiene la forma de la pantalla: apaisada en escritorio y muy
  *  alargada en movil. Se limita por ANCHO y el panel hace scroll; limitarla
- *  por alto dejaba la de movil en una tira de 141px, ilegible. */
+ *  por alto dejaba la de movil en una tira ilegible. */
 .tarjeta-img {
   display: block;
   width: 100%;
@@ -3170,7 +3164,6 @@ body.con-tarjeta { overflow: hidden; }
 }
 
 .tarjeta-pie {
-  order: 1;              /* debajo de la foto y encima de los botones */
   margin: 0;
   color: rgba(255, 255, 255, .78);
   font-size: var(--fs-micro, .75rem);
@@ -3181,50 +3174,81 @@ body.con-tarjeta { overflow: hidden; }
   .tarjeta-pie { display: none; }
 }
 
-/*  Los botones se quedan pegados abajo. La captura de movil es larguisima
- *  —casi 4.000px— y dejarlos al final obligaba a recorrerla entera para
- *  encontrarlos. */
-.tarjeta-acts {
-  order: 2;
+/*  La barra: una pildora blanca con los destinos, separados por una linea.
+ *  Cada logo en su color de marca, que es por lo que se reconocen antes de
+ *  leer nada. */
+.compartir {
   position: sticky;
-  bottom: 0;
+  bottom: var(--s-4);
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-4);
-  justify-content: center;
-  width: 100%;
-  padding: var(--s-4) 0 var(--s-3);
-  background: linear-gradient(to top, rgba(20, 19, 17, .95) 65%, transparent);
+  align-items: stretch;
+  max-width: 100%;
+  padding: .25rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
 }
-.tarjeta-acts .cta,
-.tarjeta-acts .cta-sec { margin-top: 0; text-decoration: none; }
-.tarjeta-acts .cta { background: #fff; color: var(--ink); }
-.tarjeta-acts .cta:hover { background: #fff; opacity: .9; }
-.tarjeta-acts .cta-sec {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
-  background: transparent;
-  color: #fff;
+.compartir-b {
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: .7rem .55rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform var(--t-fast) ease;
 }
-.tarjeta-acts .cta-sec:hover { background: rgba(255, 255, 255, .14); }
+.compartir-b svg { width: 1.5rem; height: 1.5rem; display: block; }
+.compartir-b + .compartir-b { box-shadow: inset 1px 0 0 rgba(28, 26, 24, .10); }
+.compartir-b:hover { transform: translateY(-2px); }
+.compartir-b:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 999px; }
 
+/* Los colores de cada casa. El de descargar y el de enlace van en tinta. */
+.compartir-b[data-k="whatsapp"]  { color: #25D366; }
+.compartir-b[data-k="telegram"]  { color: #229ED9; }
+.compartir-b[data-k="facebook"]  { color: #1877F2; }
+.compartir-b[data-k="instagram"] { color: #C13584; }
+.compartir-b[data-k="enlace"],
+.compartir-b[data-k="bajar"]     { color: #52504c; }
+
+.compartir-eco {
+  min-height: 1.2em;
+  margin: 0;
+  color: rgba(255, 255, 255, .85);
+  font-size: var(--fs-micro, .75rem);
+  text-align: center;
+}
+
+/*  La X va FIJA a la ventana, no dentro de la caja.
+ *
+ *  Estaba dentro y se salia por arriba: la caja hace scroll, asi que al
+ *  desplazarse quedaba fuera de vista, y con la imagen encima se veia cortada
+ *  y por detras. Fija y con su propio `z-index` no la tapa nada. */
 .tarjeta-x {
-  position: absolute;
-  top: var(--s-4);
-  right: 0;
-  width: 2.25rem;
-  height: 2.25rem;
+  position: fixed;
+  top: max(var(--s-3), env(safe-area-inset-top, 0px));
+  right: var(--s-3);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .16);
   color: #fff;
-  font-size: 1.5rem;
-  line-height: 1;
   cursor: pointer;
+  backdrop-filter: blur(6px);
 }
-.tarjeta-x:hover { background: rgba(255, 255, 255, .24); }
+.tarjeta-x svg { width: 1.25rem; height: 1.25rem; }
+.tarjeta-x:hover { background: rgba(255, 255, 255, .28); }
 .tarjeta-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .tarjeta-lienzo { transition: none; }
+  .compartir-b:hover { transform: none; }
 }

@@ -1140,6 +1140,21 @@ const SVG = (d, extra = '') =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 
+/*  Los logos van RELLENOS y con su propio trazado; los de `ICO` son de
+ *  trazo fino y a este tamaño se perderian. Cada uno en su color de marca:
+ *  en una barra de compartir la gente los reconoce por el color antes que
+ *  por la forma. */
+const LOGO = d => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`;
+
+const REDES = {
+  whatsapp: LOGO('<path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.9-4.45 9.9-9.91C21.95 6.45 17.5 2 12.04 2zm5.8 14.17c-.24.68-1.42 1.3-1.95 1.34-.5.04-.98.22-3.3-.69-2.77-1.09-4.53-3.92-4.67-4.1-.13-.19-1.11-1.48-1.11-2.82 0-1.34.7-2 .95-2.27.25-.27.54-.34.72-.34h.52c.17 0 .39-.06.61.47.24.56.79 1.94.86 2.08.07.14.12.3.02.49-.1.18-.14.3-.29.46-.14.17-.3.37-.43.5-.14.14-.29.29-.12.57.17.27.75 1.23 1.6 2 1.11.98 2.04 1.29 2.33 1.43.29.14.46.12.63-.7.17-.2.72-.85.92-1.14.19-.29.39-.24.65-.14.26.09 1.64.77 1.92.91.29.14.48.21.55.33.07.11.07.65-.17 1.33z"/>'),
+  telegram: LOGO('<path d="M21.94 4.3 18.6 19.63c-.25 1.1-.9 1.38-1.83.86l-5.05-3.72-2.44 2.35c-.27.27-.5.5-1.02.5l.36-5.14 9.35-8.45c.4-.36-.09-.56-.63-.2L5.78 12.11 1.5 10.77c-.93-.29-.95-.93.2-1.38L20.73 2.9c.78-.28 1.46.19 1.21 1.4z"/>'),
+  instagram: LOGO('<path d="M12 2.16c3.2 0 3.58.01 4.85.07 1.17.05 1.8.25 2.23.41.56.22.96.48 1.38.9.42.42.68.82.9 1.38.16.42.36 1.06.41 2.23.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.05 1.17-.25 1.8-.41 2.23-.22.56-.48.96-.9 1.38-.42.42-.82.68-1.38.9-.42.16-1.06.36-2.23.41-1.27.06-1.65.07-4.85.07s-3.58-.01-4.85-.07c-1.17-.05-1.8-.25-2.23-.41-.56-.22-.96-.48-1.38-.9-.42-.42-.68-.82-.9-1.38-.16-.42-.36-1.06-.41-2.23C2.17 15.58 2.16 15.2 2.16 12s.01-3.58.07-4.85c.05-1.17.25-1.8.41-2.23.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.42-.16 1.06-.36 2.23-.41C8.42 2.17 8.8 2.16 12 2.16zm0 1.98c-3.14 0-3.51.01-4.75.07-1.15.05-1.77.24-2.18.4-.55.22-.94.47-1.35.88-.41.41-.66.8-.88 1.35-.16.41-.35 1.03-.4 2.18-.06 1.24-.07 1.61-.07 4.75s.01 3.51.07 4.75c.05 1.15.24 1.77.4 2.18.22.55.47.94.88 1.35.41.41.8.66 1.35.88.41.16 1.03.35 2.18.4 1.24.06 1.61.07 4.75.07s3.51-.01 4.75-.07c1.15-.05 1.77-.24 2.18-.4.55-.22.94-.47 1.35-.88.41-.41.66-.8.88-1.35.16-.41.35-1.03.4-2.18.06-1.24.07-1.61.07-4.75s-.01-3.51-.07-4.75c-.05-1.15-.24-1.77-.4-2.18a3.6 3.6 0 0 0-.88-1.35 3.6 3.6 0 0 0-1.35-.88c-.41-.16-1.03-.35-2.18-.4-1.24-.06-1.61-.07-4.75-.07zm0 3.37a5.49 5.49 0 1 1 0 10.98 5.49 5.49 0 0 1 0-10.98zm0 9.05a3.56 3.56 0 1 0 0-7.12 3.56 3.56 0 0 0 0 7.12zm6.99-9.27a1.28 1.28 0 1 1-2.57 0 1.28 1.28 0 0 1 2.57 0z"/>'),
+  facebook: LOGO('<path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06C2 17.08 5.66 21.25 10.44 22v-7.02H7.9v-2.92h2.54V9.84c0-2.52 1.49-3.91 3.77-3.91 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.78-1.63 1.57v1.9h2.78l-.45 2.92h-2.33V22C18.34 21.25 22 17.08 22 12.06z"/>'),
+  enlace: LOGO('<path d="M10.6 13.4a1 1 0 0 1 0-1.41l2.83-2.83a1 1 0 0 1 1.41 1.41l-2.83 2.83a1 1 0 0 1-1.41 0z"/><path d="M8.5 15.5a3 3 0 0 1 0-4.24l1.42-1.41a1 1 0 0 0-1.42-1.42L7.09 9.85a5 5 0 0 0 7.07 7.07l1.41-1.42a1 1 0 0 0-1.41-1.41L12.74 15.5a3 3 0 0 1-4.24 0z"/><path d="M16.91 14.15a1 1 0 0 0 1.41 0l1.42-1.41a5 5 0 0 0-7.08-7.08L11.26 7.1a1 1 0 0 0 1.41 1.41l1.42-1.41a3 3 0 0 1 4.24 4.24l-1.42 1.41a1 1 0 0 0 0 1.41z"/>'),
+  bajar: LOGO('<path d="M12 3a1 1 0 0 1 1 1v10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1z"/><path d="M4 19a1 1 0 0 1 1-1h14a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1z"/>')
+};
+
 const ICO = {
   corazon: SVG('<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1l8.8 8.8 8.8-8.8a5 5 0 0 0 0-7.1z"/>'),
   comentario: SVG('<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.9 8.9 0 0 1-3.9-.9L3 20.5l1.6-4.8A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/>'),
@@ -2313,7 +2328,7 @@ async function share() {
     }
   }
 
-  mostrarTarjeta(blob, url);
+  mostrarTarjeta(blob, url, top);
   say('Compartir', 0);
 }
 
@@ -2607,9 +2622,28 @@ function bloqueDeRespuestas() {
  * que la gente ya conoce para guardar una foto. Sobre todo, funciona DENTRO
  * de un iframe, donde Web Share y las descargas automaticas estan cerradas.
  */
-function mostrarTarjeta(blob, url) {
+function mostrarTarjeta(blob, url, top) {
   cerrarTarjeta();
   const src = URL.createObjectURL(blob);
+  const texto = top
+    ? `Mi match es ${cleanName(top)} de ${top.brand}. Encuentra el tuyo:`
+    : 'Encuentra tu perfume:';
+  const t = encodeURIComponent(texto);
+  const u = encodeURIComponent(url);
+
+  /*  Instagram no tiene enlace para compartir: no existe. Lo unico que se
+   *  puede hacer es dejar la imagen guardada para que la suba a mano, asi que
+   *  ese boton descarga y lo dice. Los otros tres si tienen su direccion
+   *  oficial de compartir. */
+  const redes = [
+    { k: 'whatsapp',  n: 'WhatsApp',  href: `https://wa.me/?text=${t}%20${u}` },
+    { k: 'telegram',  n: 'Telegram',  href: `https://t.me/share/url?url=${u}&text=${t}` },
+    { k: 'facebook',  n: 'Facebook',  href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
+    { k: 'instagram', n: 'Instagram', act: 'ig' },
+    { k: 'enlace',    n: 'Copiar enlace', act: 'copiar' },
+    { k: 'bajar',     n: 'Descargar', href: src, baja: true }
+  ];
+
   const caja = document.createElement('div');
   caja.className = 'tarjeta-lienzo';
   caja.id = 'tarjetaLienzo';
@@ -2617,14 +2651,21 @@ function mostrarTarjeta(blob, url) {
   caja.setAttribute('aria-modal', 'true');
   caja.setAttribute('aria-label', 'Tu match, listo para compartir');
   caja.innerHTML = `
+    <button class="tarjeta-x" data-act="cerrar-tarjeta" aria-label="Cerrar">
+      ${SVG('<path d="M18 6 6 18M6 6l12 12"/>')}
+    </button>
     <div class="tarjeta-caja">
-      <button class="tarjeta-x" data-act="cerrar-tarjeta" aria-label="Cerrar">×</button>
       <img class="tarjeta-img" src="${src}" alt="Tu match">
       <p class="tarjeta-pie">Mantén pulsada la imagen para guardarla</p>
-      <div class="tarjeta-acts">
-        <a class="cta" download="cache-match.png" href="${src}">Descargar</a>
-        <button class="cta-sec" data-act="copiar-enlace">Copiar enlace</button>
-      </div>
+      <nav class="compartir" aria-label="Compartir">
+        ${redes.map(r => r.href
+          ? `<a class="compartir-b" href="${esc(r.href)}" data-k="${r.k}"
+                ${r.baja ? 'download="cache-match.png"' : 'target="_blank" rel="noopener"'}
+                aria-label="${r.n}" title="${r.n}">${REDES[r.k]}</a>`
+          : `<button class="compartir-b" type="button" data-act="${r.act}" data-k="${r.k}"
+                aria-label="${r.n}" title="${r.n}">${REDES[r.k]}</button>`).join('')}
+      </nav>
+      <p class="compartir-eco" id="compartirEco" role="status"></p>
     </div>`;
   document.body.appendChild(caja);
   document.body.classList.add('con-tarjeta');
@@ -2632,16 +2673,34 @@ function mostrarTarjeta(blob, url) {
 
   /*  Los botones se atan aqui y no en la delegacion de `resultBody`: este
    *  panel cuelga de `body`, asi que los clics nunca pasarian por alli. */
+  const eco = caja.querySelector('#compartirEco');
+  const decir = txt => { eco.textContent = txt; };
+
   caja.querySelector('[data-act="cerrar-tarjeta"]').addEventListener('click', cerrarTarjeta);
-  // Tocar el fondo cierra; tocar la tarjeta, no.
   caja.addEventListener('click', e => { if (e.target === caja) cerrarTarjeta(); });
 
-  const copiar = caja.querySelector('[data-act="copiar-enlace"]');
-  copiar.addEventListener('click', () => {
-    // clipboard-write SI suele estar concedido dentro de un iframe.
+  caja.querySelector('[data-act="copiar"]')?.addEventListener('click', () => {
     navigator.clipboard?.writeText(url)
-      .then(() => { copiar.textContent = 'Enlace copiado'; })
-      .catch(() => { copiar.textContent = 'No se pudo copiar'; });
+      .then(() => decir('Enlace copiado'))
+      .catch(() => decir('No se pudo copiar el enlace'));
+    trackEvent('share_red', { option_value: 'enlace' });
+  });
+
+  caja.querySelector('[data-act="ig"]')?.addEventListener('click', () => {
+    // Descarga y lo explica: Instagram no acepta que le manden nada por enlace.
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = 'cache-match.png';
+    a.click();
+    decir('Imagen guardada. Súbela a tu historia de Instagram.');
+    trackEvent('share_red', { option_value: 'instagram' });
+  });
+
+  caja.querySelectorAll('a.compartir-b').forEach(a => {
+    a.addEventListener('click', () => {
+      if (a.dataset.k === 'bajar') decir('Imagen guardada');
+      trackEvent('share_red', { option_value: a.dataset.k });
+    });
   });
 
   caja.querySelector('.tarjeta-x').focus();

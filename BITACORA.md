@@ -1175,6 +1175,21 @@ Dos arreglos, y el segundo es el que hace falta de verdad:
    descargar en escritorio y «mantén pulsada la imagen» en movil. Funciona en
    todas partes, tambien dentro del iframe.
 
+### La barra de compartir
+
+El panel lleva una pildora blanca con seis destinos, cada logo en su color de
+marca: **WhatsApp, Telegram, Facebook, Instagram, copiar enlace y descargar**.
+
+**Instagram no tiene enlace para compartir. No existe.** No hay forma de
+mandarle contenido desde una web. Lo unico honesto es guardar la imagen y
+decirlo, que es lo que hace ese boton: descarga y responde «Imagen guardada.
+Súbela a tu historia de Instagram.». Los otros tres si tienen su direccion
+oficial (`wa.me`, `t.me/share`, `facebook.com/sharer`).
+
+**La X va FIJA a la ventana, no dentro de la caja.** Estaba dentro y el panel
+hace scroll: al desplazarse se iba de vista, y con la imagen por encima se
+veia cortada y por detras.
+
 ### La imagen ahora es la pantalla, capturada
 
 Antes se dibujaba una pieza aparte de 1080x1920 en canvas
