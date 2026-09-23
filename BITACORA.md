@@ -1180,16 +1180,29 @@ Dos arreglos, y el segundo es el que hace falta de verdad:
 El panel lleva una pildora blanca con seis destinos: **WhatsApp, Telegram,
 Facebook, Instagram, copiar enlace y descargar**.
 
-**En trazo fino y todos del mismo gris, sin color de marca.** Primero se
-hicieron rellenos y cada uno en su color: se veia ruidoso al lado de una
-interfaz que es toda tinta sobre crema, y el de Instagram —el mas detallado—
-se ensuciaba a ese tamaño hasta parecer cortado.
+Los cuatro logos son **los archivos de `assets/svg/`**, incrustados en el
+codigo y no cargados como `<img>`: dentro de la imagen compartida un `<img>` de
+SVG no llega a rasterizarse, y ademas asi heredan el color en vez de traer el
+suyo quemado (`#202020` en el original). El enlace y la descarga no tienen
+archivo, asi que van dibujados con el mismo peso macizo para que la barra no
+mezcle trazos con siluetas.
+
+**Todos del mismo gris, sin color de marca.** Se probaron a color y quedaba
+ruidoso al lado de una interfaz que es toda tinta sobre crema.
+
+**Si hay que añadir otro destino,** el archivo va en `assets/svg/` y se
+incrusta igual: `viewBox` tal cual y los `<path>` sin su clase, que la que
+traen fija el color.
 
 **Instagram no tiene enlace para compartir. No existe.** No hay forma de
 mandarle contenido desde una web. Lo unico honesto es guardar la imagen y
 decirlo, que es lo que hace ese boton: descarga y responde «Imagen guardada.
 Súbela a tu historia de Instagram.». Los otros tres si tienen su direccion
 oficial (`wa.me`, `t.me/share`, `facebook.com/sharer`).
+
+**En escritorio la vista previa va a 64rem y limitada por alto.** La captura de
+escritorio es apaisada, y en la caja de 26rem —que es la buena para la pieza
+vertical de movil— salia diminuta.
 
 **La X va FIJA a la ventana, no dentro de la caja.** Estaba dentro y el panel
 hace scroll: al desplazarse se iba de vista, y con la imagen por encima se

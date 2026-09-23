@@ -3151,6 +3151,16 @@ body.con-tarjeta { overflow: hidden; }
   padding: 3.25rem 0 var(--s-3);
 }
 
+/*  En escritorio la captura es APAISADA y en una caja de 26rem salia diminuta.
+ *  Ahi la imagen manda: se le da todo el ancho que quepa y se limita por alto
+ *  para que no se salga de la ventana. En movil se queda como estaba, porque
+ *  la pieza es vertical y a ancho completo ya llena la pantalla. */
+@media (min-width: 960px) {
+  .tarjeta-caja { width: min(100%, 64rem); }
+  .tarjeta-img  { width: auto; max-width: 100%; max-height: 76vh; }
+  .compartir    { margin-top: var(--s-4); }
+}
+
 /*  La captura tiene la forma de la pantalla: apaisada en escritorio y muy
  *  alargada en movil. Se limita por ANCHO y el panel hace scroll; limitarla
  *  por alto dejaba la de movil en una tira ilegible. */
