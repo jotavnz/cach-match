@@ -2452,21 +2452,37 @@ function montarHistoria() {
     texto.appendChild(fila);
   }
 
-  /* ---- los otros que también le quedan --------------------------------- */
+  /* ---- los otros que también le quedan, CON su foto --------------------
+   *
+   *  Van con foto y no solo con el nombre porque si no quedaba un hueco
+   *  blanco enorme entre los acordes y ellos: la pieza mide 640 fijos y el
+   *  texto no llegaba a llenarlos. Tres frascos mas llenan el sitio y de paso
+   *  enseñan producto, que es de lo que va la imagen. */
   if (otras.length) {
     const mas = document.createElement('div');
-    mas.style.cssText = 'flex:none;margin-top:auto;';
+    mas.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;'
+      + 'justify-content:flex-end;gap:6px;';
     mas.innerHTML = `
-      <p style="margin:0 0 5px;font-size:.5rem;font-weight:500;letter-spacing:.16em;
+      <p style="margin:0;font-size:.5rem;font-weight:500;letter-spacing:.16em;
                 text-transform:uppercase;color:#9a958c;">También te quedan</p>
-      <div style="display:flex;gap:7px;">
+      <div style="display:flex;gap:8px;">
         ${otras.map(o => `
-        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;
-                     border-top:1px solid rgba(28,26,24,.12);padding-top:4px;">
-          <b style="font-size:.5625rem;font-weight:600;color:#1c1a18;
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
+          <span style="display:block;height:78px;border-radius:10px;background:#fff;
+                       overflow:hidden;position:relative;">
+            ${o.image
+              ? `<img src="${esc(o.image)}" alt="" style="position:absolute;inset:6px;
+                   width:calc(100% - 12px);height:calc(100% - 12px);object-fit:contain;
+                   mix-blend-mode:normal;">`
+              : `<span style="position:absolute;inset:0;display:grid;place-items:center;
+                   font-size:.8rem;font-weight:700;color:#9a958c;">${esc(initials(o))}</span>`}
+          </span>
+          <b style="font-size:.5625rem;font-weight:600;color:#1c1a18;line-height:1.15;
                     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
             >${esc(cleanName(o))}</b>
-          <span style="font-size:.5rem;color:#6f6a63;">${esc(o.brand)} · ${o.score}%</span>
+          <span style="font-size:.5rem;color:#6f6a63;margin-top:-3px;display:block;
+                       overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+            >${esc(o.brand)} · ${o.score}%</span>
         </span>`).join('')}
       </div>`;
     texto.appendChild(mas);

@@ -1269,6 +1269,18 @@ la ve, que es el perfume.
 En escritorio se sigue capturando la pantalla tal cual, que ahi si cabe y
 queda bien.
 
+**Los otros tres van con su foto.** Sin ellas quedaba un hueco blanco enorme
+entre los acordes y el pie: la pieza mide 640 fijos y el texto no llegaba a
+llenarlos. Tres frascos mas lo llenan y de paso enseñan producto, que es de lo
+que va la imagen.
+
+**Si una foto no se deja descargar, hay un segundo camino.** `aDatos()` prueba
+primero con `fetch` y, si falla, carga la imagen como `<img crossOrigin>` y la
+saca de un canvas. Hay navegadores —Safari en iPhone sobre todo— donde el
+`fetch` a otro dominio falla aunque la imagen se este viendo en pantalla, y
+entonces el frasco desaparecia de la imagen compartida y quedaba un hueco
+blanco. Se reporto desde un movil mientras en escritorio salia bien.
+
 **El avatar se CLONA de la pantalla, no se construye.** Un `<img>` con
 `marca.svg` puesto a mano no llega a rasterizarse dentro del SVG. Clonando el
 elemento de verdad, `pintarMascaras()` lo reconoce y le cuelga el SVG ya

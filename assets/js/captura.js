@@ -98,19 +98,55 @@ function aplanar(copia) {
   });
 }
 
-/** Un `data:` a partir de una URL, o null si no se deja. */
+/**
+ * Un `data:` a partir de una URL, o null si no se deja.
+ *
+ * Dos caminos, y el segundo importa: hay navegadores —Safari en iPhone sobre
+ * todo— donde el `fetch` a otro dominio falla aunque la imagen se este viendo
+ * en pantalla. Cuando eso pasa, la foto del frasco desaparecia de la imagen
+ * compartida y quedaba un hueco blanco, que es justo lo que se reporto desde
+ * un movil mientras en el escritorio salia bien.
+ *
+ * El respaldo carga la imagen como `<img crossOrigin>` y la pasa por un
+ * canvas: es otra via distinta, con sus propias reglas, y suele funcionar
+ * donde el `fetch` no.
+ */
 async function aDatos(url) {
   try {
     const r = await fetch(url, { mode: 'cors', credentials: 'omit' });
-    if (!r.ok) return null;
-    const blob = await r.blob();
-    return await new Promise(res => {
-      const fr = new FileReader();
-      fr.onload = () => res(fr.result);
-      fr.onerror = () => res(null);
-      fr.readAsDataURL(blob);
-    });
-  } catch { return null; }
+    if (r.ok) {
+      const blob = await r.blob();
+      const d = await new Promise(res => {
+        const fr = new FileReader();
+        fr.onload = () => res(fr.result);
+        fr.onerror = () => res(null);
+        fr.readAsDataURL(blob);
+      });
+      if (d) return d;
+    }
+  } catch { /* se prueba el otro camino */ }
+  return porCanvas(url);
+}
+
+/** Respaldo: cargar la imagen y sacarla del canvas. */
+function porCanvas(url) {
+  return new Promise(res => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const fin = () => res(null);
+    img.onerror = fin;
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        c.getContext('2d').drawImage(img, 0, 0);
+        res(c.toDataURL('image/png'));
+      } catch { fin(); }      // SecurityError: el canvas quedo contaminado
+    };
+    img.src = url;
+    setTimeout(fin, 6000);
+  });
 }
 
 /** El texto de un archivo, o null. */
