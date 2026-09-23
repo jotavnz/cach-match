@@ -1275,6 +1275,17 @@ dejaba todo el hueco en un solo sitio —entre el parrafo y los acordes— y la
 pieza se veia descolgada. Con dos separadores, los acordes quedan centrados en
 lo que sobre, tenga la descripcion dos lineas o cuatro.
 
+**El frasco del match se coloca EXACTAMENTE como los tres de abajo:** caja
+`position:relative` e imagen `position:absolute` con `left`, `top`, `width` y
+`height` en pixeles. Nada de flex, nada de `transform`, nada de `auto`.
+
+Costo tres vueltas llegar aqui, y la leccion es una: **en el movil de la
+tienda solo sobrevive lo que va con numeros.** Con `width:auto` la imagen
+salia de tamaño cero; con `translate(-50%,-50%)` se iba fuera del recorte;
+centrando con flex tampoco aparecia. Los tres frascos de abajo salieron bien
+desde el primer dia, y son los unicos que estaban puestos asi. Cuando algo de
+la pieza no salga, copiar como estan hechos ellos.
+
 **El frasco del match lleva ancho Y alto en pixeles, nunca `auto`.** Es lo que
 de verdad hacia que no saliera en movil: el rasterizador necesita conocer el
 tamaño natural de la imagen para resolver un `width: auto`, y cuando no lo

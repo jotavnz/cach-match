@@ -2374,32 +2374,26 @@ function montarHistoria() {
   /* ---- la foto, a sangre, con la tira de notas ------------------------- */
   const ALTO_FOTO = 222;
   const marco = document.createElement('div');
-  /*  El frasco se centra con FLEX, no con `transform: translate(-50%,-50%)`.
-   *
-   *  Las transformaciones se pierden al rasterizar en algunos navegadores —en
-   *  el movil de la tienda desaparecia el frasco del match mientras los tres
-   *  de abajo, que no llevan transform, salian bien—. Sin el desplazamiento
-   *  la imagen se iba fuera del marco recortado y no se veia nada. Centrando
-   *  con flex no hay nada que se pueda perder. */
   marco.style.cssText = `flex:none;position:relative;width:360px;height:${ALTO_FOTO}px;`
-    + 'overflow:hidden;background:#fff;display:flex;align-items:center;'
-    + 'justify-content:center;';
+    + 'overflow:hidden;background:#fff;';
+
   if (top?.image) {
-    /*  Ancho Y alto EXPLICITOS en pixeles, calculados aqui.
+    /*  Colocado EXACTAMENTE como los tres frascos de abajo: caja
+     *  `position:relative`, imagen `position:absolute` con left/top/width/
+     *  height en pixeles. Nada de flex, nada de `transform`, nada de `auto`.
      *
-     *  Con `width:auto` el frasco no salia en movil. El rasterizador tiene que
-     *  conocer el tamaño natural de la imagen para resolver el `auto`, y
-     *  cuando no lo conoce lo resuelve a cero: la imagen esta, ocupa nada y no
-     *  se ve. La pista fue que los tres frascos de abajo SI salian, y esos
-     *  llevan ancho y alto puestos a mano.
+     *  Es la tercera vuelta sobre lo mismo y la leccion ya esta clara: en el
+     *  movil de la tienda solo sobrevive lo que va con numeros. Con `auto` la
+     *  imagen salia de tamaño cero; con `transform` se iba fuera del recorte;
+     *  centrando con flex tampoco aparecia. Los de abajo siempre salieron
+     *  bien, y son los unicos que estaban puestos asi desde el principio.
      *
-     *  La proporcion se saca del frasco que ya esta cargado en la pantalla,
-     *  asi que no hay que esperar a nada. */
+     *  La proporcion se saca del frasco que ya esta en pantalla; si todavia
+     *  no cargo, se usa 3:4, que es la de casi todas las fotos del catalogo. */
     const vivo = cuerpo.querySelector('.shot-frasco img');
     const w0 = vivo?.naturalWidth || 3;
     const h0 = vivo?.naturalHeight || 4;
-    const MAX_ALTO = 190, MAX_ANCHO = 196;
-    const k = Math.min(MAX_ALTO / h0, MAX_ANCHO / w0);
+    const k = Math.min(190 / h0, 196 / w0);
     const ancho = Math.max(1, Math.round(w0 * k));
     const alto = Math.max(1, Math.round(h0 * k));
 
@@ -2408,10 +2402,14 @@ function montarHistoria() {
     frasco.alt = '';
     frasco.width = ancho;
     frasco.height = alto;
-    frasco.style.cssText = `width:${ancho}px;height:${alto}px;display:block;`
-      + 'object-fit:contain;mix-blend-mode:normal;';
+    frasco.style.cssText = 'position:absolute;'
+      + `left:${Math.round((360 - ancho) / 2)}px;`
+      + `top:${Math.round((ALTO_FOTO - alto) / 2)}px;`
+      + `width:${ancho}px;height:${alto}px;`
+      + 'object-fit:contain;mix-blend-mode:normal;display:block;';
     marco.appendChild(frasco);
   }
+
   const tira = document.createElement('div');
   tira.style.cssText = 'position:absolute;left:13px;top:11px;display:flex;'
     + 'flex-direction:column;gap:6px;';
@@ -2506,8 +2504,6 @@ function montarHistoria() {
     const mas = document.createElement('div');
     mas.style.cssText = 'flex:none;display:flex;flex-direction:column;gap:6px;';
     mas.innerHTML = `
-      <p style="margin:0;font-size:.4688rem;font-weight:500;letter-spacing:.1em;
-                text-transform:uppercase;color:#9a958c;">También te quedan</p>
       <div style="display:flex;gap:8px;">
         ${otras.map(o => `
         <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
