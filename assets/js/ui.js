@@ -2385,10 +2385,30 @@ function montarHistoria() {
     + 'overflow:hidden;background:#fff;display:flex;align-items:center;'
     + 'justify-content:center;';
   if (top?.image) {
+    /*  Ancho Y alto EXPLICITOS en pixeles, calculados aqui.
+     *
+     *  Con `width:auto` el frasco no salia en movil. El rasterizador tiene que
+     *  conocer el tamaño natural de la imagen para resolver el `auto`, y
+     *  cuando no lo conoce lo resuelve a cero: la imagen esta, ocupa nada y no
+     *  se ve. La pista fue que los tres frascos de abajo SI salian, y esos
+     *  llevan ancho y alto puestos a mano.
+     *
+     *  La proporcion se saca del frasco que ya esta cargado en la pantalla,
+     *  asi que no hay que esperar a nada. */
+    const vivo = cuerpo.querySelector('.shot-frasco img');
+    const w0 = vivo?.naturalWidth || 3;
+    const h0 = vivo?.naturalHeight || 4;
+    const MAX_ALTO = 190, MAX_ANCHO = 196;
+    const k = Math.min(MAX_ALTO / h0, MAX_ANCHO / w0);
+    const ancho = Math.max(1, Math.round(w0 * k));
+    const alto = Math.max(1, Math.round(h0 * k));
+
     const frasco = document.createElement('img');
     frasco.src = top.image;
     frasco.alt = '';
-    frasco.style.cssText = 'height:192px;width:auto;max-width:56%;display:block;'
+    frasco.width = ancho;
+    frasco.height = alto;
+    frasco.style.cssText = `width:${ancho}px;height:${alto}px;display:block;`
       + 'object-fit:contain;mix-blend-mode:normal;';
     marco.appendChild(frasco);
   }

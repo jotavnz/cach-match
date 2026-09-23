@@ -1269,6 +1269,18 @@ la ve, que es el perfume.
 En escritorio se sigue capturando la pantalla tal cual, que ahi si cabe y
 queda bien.
 
+**El frasco del match lleva ancho Y alto en pixeles, nunca `auto`.** Es lo que
+de verdad hacia que no saliera en movil: el rasterizador necesita conocer el
+tamaño natural de la imagen para resolver un `width: auto`, y cuando no lo
+conoce lo resuelve a CERO — la imagen esta, ocupa nada, no se ve. La pista
+estuvo siempre delante: los tres frascos de abajo salian bien, y esos llevan
+ancho y alto puestos a mano. La proporcion se saca del frasco que ya esta
+cargado en la pantalla, asi que no hay que esperar a que descargue nada.
+
+**Regla de la pieza: nada de `auto` y nada de `transform`.** Todo con medidas
+explicitas y colocado con flex. Lo que se deje al navegador es lo que se
+pierde al rasterizar, y se pierde en silencio.
+
 **El frasco del match se centra con FLEX, nunca con `transform`.** Esa fue la
 causa de que no cargara en movil: las transformaciones se pierden al
 rasterizar en algunos navegadores, y sin el `translate(-50%,-50%)` la imagen
