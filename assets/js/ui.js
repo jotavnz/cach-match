@@ -2317,7 +2317,8 @@ async function share() {
   }
 
   const file = new File([blob], 'cache-match.png', { type: 'image/png' });
-  const text = `Mi match es ${cleanName(top)} de ${top.brand}. Encuentra el tuyo:`;
+  // El MISMO mensaje que la barra del panel. Se habia quedado con el de antes.
+  const text = mensajeDeCompartir(top);
 
   /*  Web Share solo se intenta si de verdad se puede.
    *
@@ -2332,7 +2333,20 @@ async function share() {
 
   if (permitido && navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], text: text + ' ' + url });
+      /*  Este es el UNICO camino que manda la imagen y el texto juntos.
+       *
+       *  `wa.me` y los demas enlaces de compartir solo llevan texto: ninguna
+       *  red acepta que le adjunten un archivo por URL. Con Web Share se abre
+       *  la hoja del sistema y ahi WhatsApp recibe las dos cosas.
+       *
+       *  Requiere que el marco lo permita. El iframe de la tienda lleva
+       *  `allow="clipboard-write"` y le falta `web-share`, asi que hoy este
+       *  camino no se toma y se cae al panel. Añadirlo alli es lo unico que
+       *  hace falta para que la imagen viaje con el mensaje.
+       *
+       *  Sin `url` aparte: los enlaces ya van dentro del texto y algunas apps
+       *  los pegaban dos veces. */
+      await navigator.share({ files: [file], text });
       say('Compartir', 0);
       return;
     } catch (err) {

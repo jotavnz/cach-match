@@ -1175,6 +1175,31 @@ Dos arreglos, y el segundo es el que hace falta de verdad:
    descargar en escritorio y «mantén pulsada la imagen» en movil. Funciona en
    todas partes, tambien dentro del iframe.
 
+### La imagen y el texto juntos: solo por Web Share
+
+**Ningun enlace de compartir admite adjuntar un archivo.** `wa.me`,
+`twitter.com/intent` y `facebook.com/sharer` llevan texto y direcciones, nada
+mas. Es de las plataformas, no de aqui.
+
+El unico camino que manda **el frame generado y el mensaje en un solo envio**
+es `navigator.share({ files, text })`, que abre la hoja del sistema. Ya esta
+puesto y probado: con el permiso concedido sale `cache-match.png` de ~730 KB
+—la pieza 1080x1920— con el texto completo.
+
+**Y hoy no se toma**, porque el iframe de la tienda lleva
+`allow="clipboard-write"` y le falta `web-share`. Basta con cambiarlo a:
+
+```html
+allow="clipboard-write; web-share"
+```
+
+Con eso, tocar Compartir en movil abre la hoja del sistema y WhatsApp recibe
+imagen y texto juntos. Sin eso se cae al panel, que solo puede mandar texto.
+
+Mientras tanto la primera direccion del mensaje es la ficha del perfume, y esa
+si trae `og:image` en Shopify: WhatsApp enseña al menos el frasco como vista
+previa.
+
 ### La barra de compartir
 
 El panel lleva una pildora blanca con seis destinos: **WhatsApp, Telegram,
