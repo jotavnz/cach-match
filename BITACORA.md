@@ -1236,6 +1236,14 @@ utilidades que no prometen nada:
 | escritorio sin Web Share | «Guarda la imagen y adjúntala donde quieras» |
 | siempre | Guardar imagen · Copiar enlace |
 
+**No exigir `navigator.canShare`.** Se exigia, y dejaba fuera a medio mundo:
+Safari tiene `share` desde hace años pero `canShare` **solo desde la 16.4**. En
+un iPhone algo mayor se saltaba el camino nativo aunque hubiera funcionado, y
+la persona acababa en el panel con solo «guardar» y «copiar» — sin ninguna
+forma de mandarlo a WhatsApp. Ahora `canShare` se consulta **solo si esta**, y
+como veto, no como requisito: si no se puede, `share()` lanza y se cae al
+panel. Probar no cuesta nada; no probar costaba la funcion entera.
+
 **Safari en iPhone no implementa `document.featurePolicy`.** Dentro de un
 iframe que bloquea `web-share` no hay forma de saberlo de antemano:
 `canShare()` dice que si y solo se descubre al intentarlo, cuando `share()`

@@ -2394,10 +2394,19 @@ async function share() {
    *  otro dominio. Entre las dos cosas, tocar Compartir no hacia nada. Es el
    *  caso del embed de la tienda, medido: allowsFeature('web-share') es
    *  false y lo unico concedido es clipboard-write. */
+  /*  Se INTENTA siempre que exista `navigator.share`.
+   *
+   *  Antes hacia falta ademas `navigator.canShare`, y eso dejaba fuera a
+   *  medio mundo: Safari tiene `share` desde hace años pero `canShare` solo
+   *  desde la 16.4. En un iPhone algo mayor se saltaba el camino nativo
+   *  aunque hubiera funcionado, y la persona acababa en el panel con solo
+   *  «guardar» y «copiar». Si no se puede, `share()` lanza y se cae al panel:
+   *  probar no cuesta nada, no probar cuesta la funcion entera. */
   const permitido = !document.featurePolicy
     || document.featurePolicy.allowsFeature('web-share');
+  const puede = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
 
-  if (permitido && navigator.canShare && navigator.canShare({ files: [file] })) {
+  if (permitido && navigator.share && puede) {
     try {
       /*  Este es el UNICO camino que manda la imagen y el texto juntos.
        *
@@ -2775,8 +2784,11 @@ function mostrarTarjeta(blob, url, top) {
    *  Por eso se ofrece el boton igual y, si falla, se cambia por el rodeo en
    *  vez de dejar a la persona con un error y sin salida. */
   const enMarco = window.self !== window.top;
-  const puedeNativo = !!(navigator.canShare
-    && navigator.canShare({ files: [new File([blob], 'x.png', { type: 'image/png' })] })
+  /*  Basta con que exista `navigator.share`. `canShare` solo se consulta si
+   *  esta, y como veto: no como requisito. Ver la nota de share(). */
+  const puedeNativo = !!(navigator.share
+    && (!navigator.canShare
+        || navigator.canShare({ files: [new File([blob], 'x.png', { type: 'image/png' })] }))
     && (!document.featurePolicy || document.featurePolicy.allowsFeature('web-share')));
 
   const caja = document.createElement('div');
@@ -2851,7 +2863,9 @@ function mostrarTarjeta(blob, url, top) {
         boton.replaceWith(a);
         decir('Se abre aparte para poder enviar la imagen');
       } else {
-        decir('No se pudo abrir el menú de compartir. Guarda la imagen.');
+        boton.remove();
+        decir('Tu navegador no deja compartir archivos. Guarda la imagen y '
+            + 'adjúntala en WhatsApp.');
       }
       trackEvent('share_nativo_bloqueado');
     }
