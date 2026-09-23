@@ -1190,6 +1190,21 @@ mezcle trazos con siluetas.
 **Todos del mismo gris, sin color de marca.** Se probaron a color y quedaba
 ruidoso al lado de una interfaz que es toda tinta sobre crema.
 
+**El mensaje lleva el perfume y su ficha:**
+
+> Conseguí mi match ideal, es el **Asad Zanzibar**, lo puedes conseguir en Caché
+> `cacheperfume.com/products/…`. Descubre cuál es el tuyo en
+> `cacheperfume.com/pages/match`.
+
+Los enlaces apuntan a **cacheperfume.com**, no al despliegue: lo que se
+comparte tiene que llevar a la tienda, que es donde se vende. 113 de los 122
+perfumes tienen ficha propia; los otros nueve se quedan sin esa frase en vez de
+mandar a una pagina que no existe.
+
+WhatsApp y X llevan el mensaje entero y **nada mas**: los enlaces ya van
+dentro, y añadir uno al final lo dejaba repetido. Facebook solo admite una
+direccion, asi que recibe la ficha. «Copiar enlace» copia esa misma ficha.
+
 **Si hay que añadir otro destino,** el archivo va en `assets/svg/` y se
 incrusta igual: `viewBox` tal cual y los `<path>` sin su clase, que la que
 traen fija el color.

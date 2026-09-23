@@ -2643,22 +2643,49 @@ function bloqueDeRespuestas() {
  * que la gente ya conoce para guardar una foto. Sobre todo, funciona DENTRO
  * de un iframe, donde Web Share y las descargas automaticas estan cerradas.
  */
+/*  Donde entra la gente al test. Es la pagina de la tienda, no la del
+ *  despliegue: el enlace que se comparte tiene que llevar a Caché, que es
+ *  donde se vende, y no a cach-match.vercel.app. */
+const URL_MATCH = 'https://www.cacheperfume.com/pages/match';
+
+/**
+ * El mensaje que sale al compartir.
+ *
+ * Lleva el perfume por su nombre y, cuando lo tiene, su enlace directo a la
+ * ficha de la tienda: es lo que convierte el match en una venta. 113 de los
+ * 122 del catalogo tienen ficha propia; los otros nueve se quedan sin esa
+ * frase en vez de mandar a una pagina que no existe.
+ */
+function mensajeDeCompartir(top) {
+  const nombre = top ? cleanName(top) : null;
+  if (!nombre) return `Descubre cuál es tu match en ${URL_MATCH}`;
+  const ficha = top.url
+    ? `, lo puedes conseguir en Caché ${top.url}`
+    : '';
+  return `Conseguí mi match ideal, es el ${nombre}${ficha}. `
+    + `Descubre cuál es el tuyo en ${URL_MATCH}`;
+}
+
 function mostrarTarjeta(blob, url, top) {
   cerrarTarjeta();
   const src = URL.createObjectURL(blob);
-  const texto = top
-    ? `Mi match es ${cleanName(top)} de ${top.brand}. Encuentra el tuyo:`
-    : 'Encuentra tu perfume:';
+  const texto = mensajeDeCompartir(top);
   const t = encodeURIComponent(texto);
-  const u = encodeURIComponent(url);
+  /*  El enlace que se comparte es el de la FICHA del perfume si la hay, y si
+   *  no el del test. Los dos estan en cacheperfume.com. */
+  const destino = top?.url || URL_MATCH;
+  const u = encodeURIComponent(destino);
 
   /*  Instagram no tiene enlace para compartir: no existe. Lo unico que se
    *  puede hacer es dejar la imagen guardada para que la suba a mano, asi que
    *  ese boton descarga y lo dice. Los otros tres si tienen su direccion
-   *  oficial de compartir. */
+   *  oficial de compartir.
+   *
+   *  WhatsApp lleva el mensaje entero y NADA mas: los enlaces ya van dentro
+   *  del texto, y repetir uno al final lo dejaba dos veces. */
   const redes = [
-    { k: 'whatsapp',  n: 'WhatsApp',  href: `https://wa.me/?text=${t}%20${u}` },
-    { k: 'x',         n: 'X',         href: `https://twitter.com/intent/tweet?text=${t}&url=${u}` },
+    { k: 'whatsapp',  n: 'WhatsApp',  href: `https://wa.me/?text=${t}` },
+    { k: 'x',         n: 'X',         href: `https://twitter.com/intent/tweet?text=${t}` },
     { k: 'facebook',  n: 'Facebook',  href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
     { k: 'instagram', n: 'Instagram', act: 'ig' },
     { k: 'enlace',    n: 'Copiar enlace', act: 'copiar' },
@@ -2701,7 +2728,7 @@ function mostrarTarjeta(blob, url, top) {
   caja.addEventListener('click', e => { if (e.target === caja) cerrarTarjeta(); });
 
   caja.querySelector('[data-act="copiar"]')?.addEventListener('click', () => {
-    navigator.clipboard?.writeText(url)
+    navigator.clipboard?.writeText(destino)
       .then(() => decir('Enlace copiado'))
       .catch(() => decir('No se pudo copiar el enlace'));
     trackEvent('share_red', { option_value: 'enlace' });
