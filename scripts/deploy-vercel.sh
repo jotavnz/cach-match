@@ -70,23 +70,39 @@ else                                 tam() { stat -f%z "$1"; }; fi
 if command -v sha1sum >/dev/null 2>&1; then sha1() { sha1sum "$1" | cut -d' ' -f1; }
 else                                        sha1() { shasum -a 1 "$1" | cut -d' ' -f1; }; fi
 
-echo "== subiendo =="
+# --------------------------------------------------------------------------
+# Solo se sube lo que Vercel NO tenga ya.
+#
+# Antes se subian los 294 archivos en cada despliegue. Vercel cuenta cada
+# subida contra un tope de 5.000 cada 24 h en el plan gratis, asi que a los
+# diecisiete despliegues el siguiente moria a media subida con "rate_limited"
+# y a esperar un dia. Paso el 23/09/2026.
+#
+# Los archivos se guardan por su SHA y se reutilizan entre despliegues, asi
+# que casi siempre estan todos menos los dos o tres que cambiaron. El camino
+# bueno es al reves de como estaba: primero se pide el despliegue con la lista
+# de hashes, y si falta alguno Vercel responde cuales; solo esos se suben.
+#
+# Si la respuesta no trae la lista en la forma esperada, se sube todo como
+# antes: una suposicion mia equivocada tiene que degradar a lo que ya
+# funcionaba, no dejar sin desplegar.
+# --------------------------------------------------------------------------
+
+echo "== preparando =="
 JSON=""
+SHAS=()
+RUTAS=()
 for f in "${FILES[@]}"; do
   sha=$(sha1 "$f")
   size=$(tam "$f")
-  code=$(curl -s -o "$TMP/up" -w "%{http_code}" -X POST \
-    "https://api.vercel.com/v2/files" \
-    -H "Authorization: Bearer $TOKEN" \
-    -H "Content-Type: application/octet-stream" \
-    -H "x-vercel-digest: $sha" \
-    --data-binary "@$f")
-  printf "  %-42s %8s B  %s\n" "$f" "$size" "$code"
-  case "$code" in 200|201) ;; *) echo "  FALLO: $(cat "$TMP/up")"; exit 1;; esac
+  SHAS+=("$sha")
+  RUTAS+=("$f")
   JSON="$JSON{\"file\":\"$f\",\"sha\":\"$sha\",\"size\":$size},"
 done
+echo "  ${#FILES[@]} archivos"
 
-cat > "$TMP/dep.json" <<EOF
+escribir_peticion() {
+  cat > "$TMP/dep.json" <<EOF
 {
   "name": "cach-match",
   "project": "$PROJECT",
@@ -95,13 +111,62 @@ cat > "$TMP/dep.json" <<EOF
   "files": [${JSON%,}]
 }
 EOF
+}
+
+pedir_despliegue() {
+  curl -s -X POST "https://api.vercel.com/v13/deployments?forceNew=1" \
+    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+    --data-binary "@$TMP/dep.json" > "$TMP/dep.out"
+}
+
+subir_uno() {
+  local f="$1" sha="$2"
+  local code
+  code=$(curl -s -o "$TMP/up" -w "%{http_code}" -X POST \
+    "https://api.vercel.com/v2/files" \
+    -H "Authorization: Bearer $TOKEN" \
+    -H "Content-Type: application/octet-stream" \
+    -H "x-vercel-digest: $sha" \
+    --data-binary "@$f")
+  printf "  %-42s %s\n" "$f" "$code"
+  case "$code" in
+    200|201) return 0;;
+    *) echo "  FALLO: $(cat "$TMP/up")"; return 1;;
+  esac
+}
+
+subir_todos() {
+  echo "== subiendo todo =="
+  local i
+  for i in "${!RUTAS[@]}"; do
+    subir_uno "${RUTAS[$i]}" "${SHAS[$i]}" || exit 1
+  done
+}
 
 echo ""
 echo "== desplegando =="
-curl -s -X POST "https://api.vercel.com/v13/deployments?forceNew=1" \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  --data-binary "@$TMP/dep.json" > "$TMP/dep.out"
+escribir_peticion
+pedir_despliegue
 
+if grep -q '"missing_files"' "$TMP/dep.out"; then
+  # Vercel devuelve los SHA que le faltan; se suben solo esos y se reintenta.
+  FALTAN=$(grep -o '"missing"[^]]*]' "$TMP/dep.out" | grep -oE '[0-9a-f]{40}')
+  if [ -z "$FALTAN" ]; then
+    echo "  faltan archivos pero no dice cuales: se suben todos"
+    subir_todos
+  else
+    echo "  faltan $(echo "$FALTAN" | wc -l) de ${#FILES[@]}; se suben solo esos"
+    for sha in $FALTAN; do
+      for i in "${!SHAS[@]}"; do
+        if [ "${SHAS[$i]}" = "$sha" ]; then
+          subir_uno "${RUTAS[$i]}" "$sha" || exit 1
+          break
+        fi
+      done
+    done
+  fi
+  pedir_despliegue
+fi
 if grep -q '"error"' "$TMP/dep.out"; then
   echo "FALLO:"; grep -o '"error":{[^}]*}' "$TMP/dep.out"; exit 1
 fi
