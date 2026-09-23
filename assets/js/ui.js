@@ -2372,9 +2372,8 @@ function montarHistoria() {
   caja.appendChild(cab);
 
   /* ---- la foto, a sangre, con la tira de notas ------------------------- */
-  const ALTO_FOTO = 222;
   const marco = document.createElement('div');
-  marco.style.cssText = `flex:none;position:relative;width:360px;height:${ALTO_FOTO}px;`
+  marco.style.cssText = 'flex:none;position:relative;width:360px;'
     + 'overflow:hidden;background:#fff;';
 
   if (top?.image) {
@@ -2393,7 +2392,7 @@ function montarHistoria() {
     const vivo = cuerpo.querySelector('.shot-frasco img');
     const w0 = vivo?.naturalWidth || 3;
     const h0 = vivo?.naturalHeight || 4;
-    const k = Math.min(190 / h0, 196 / w0);
+    const k = Math.min(196 / h0, 188 / w0);
     const ancho = Math.max(1, Math.round(w0 * k));
     const alto = Math.max(1, Math.round(h0 * k));
 
@@ -2402,11 +2401,15 @@ function montarHistoria() {
     frasco.alt = '';
     frasco.width = ancho;
     frasco.height = alto;
+    /*  Se centra en el hueco que deja la TIRA, no en los 360 enteros: la
+     *  columna de notas ocupa la izquierda, asi que centrar sobre el ancho
+     *  total dejaba el frasco escorado con un claro a la derecha. */
+    const TIRA = 13 + 52 + 10;        // margen + ancho de la pieza + aire
     frasco.style.cssText = 'position:absolute;'
-      + `left:${Math.round((360 - ancho) / 2)}px;`
-      + `top:${Math.round((ALTO_FOTO - alto) / 2)}px;`
+      + `left:${Math.round(TIRA + (360 - TIRA - ancho) / 2)}px;`
       + `width:${ancho}px;height:${alto}px;`
       + 'object-fit:contain;mix-blend-mode:normal;display:block;';
+    frasco.dataset.alto = String(alto);
     marco.appendChild(frasco);
   }
 
@@ -2436,8 +2439,8 @@ function montarHistoria() {
   /*  `overflow:hidden` aqui es la red: si un perfume trae mas texto del
    *  previsto, lo de abajo se recorta en vez de montarse encima. Pasaba con
    *  cuatro acordes: el rotulo «También te quedan» caia sobre las etiquetas. */
-  texto.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;'
-    + 'gap:9px;padding:13px 18px 12px;overflow:hidden;';
+  texto.style.cssText = 'flex:none;display:flex;flex-direction:column;'
+    + 'gap:10px;padding:14px 18px 13px;';
 
   const cabecera = document.createElement('div');
   cabecera.style.cssText = 'flex:none;';
@@ -2469,30 +2472,22 @@ function montarHistoria() {
    *  en el hueco en vez de pegados al parrafo con todo el aire debajo. Sin
    *  esto, un perfume con la descripcion de dos lineas dejaba un claro enorme
    *  en un solo sitio y la pieza se veia descolgada. */
-  const antes = document.createElement('div');
-  antes.style.cssText = 'flex:1;min-height:0;';
-  texto.appendChild(antes);
-
   const acs = (top?.accords || []).slice(0, 4);
   if (acs.length) {
     const fila = document.createElement('div');
-    fila.style.cssText = 'flex:none;display:flex;gap:11px;';
+    fila.style.cssText = 'flex:none;display:flex;gap:13px;';
     fila.innerHTML = acs.map(a => {
       const img = imagenDeAcorde(a);
       return `<span style="display:flex;flex-direction:column;align-items:center;gap:3px;">
-        <span style="width:39px;height:39px;border-radius:50%;overflow:hidden;display:block;
+        <span style="width:50px;height:50px;border-radius:50%;overflow:hidden;display:block;
                      background:${colorDeNota(a)};">${
           img ? `<img src="${esc(img)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">` : ''}</span>
-        <span style="font-size:.4688rem;color:#3d3a36;text-align:center;line-height:1.1;
+        <span style="font-size:.5rem;color:#3d3a36;text-align:center;line-height:1.1;
                      text-transform:capitalize;">${esc(etiquetaDeNota(a))}</span>
       </span>`;
     }).join('');
     texto.appendChild(fila);
   }
-
-  const despues = document.createElement('div');
-  despues.style.cssText = 'flex:1;min-height:0;';
-  texto.appendChild(despues);
 
   /* ---- los otros que también le quedan, CON su foto --------------------
    *
@@ -2537,6 +2532,28 @@ function montarHistoria() {
 
   caja.appendChild(texto);
   document.body.appendChild(caja);
+
+  /*  El alto de la foto se decide AQUI, midiendo.
+   *
+   *  Antes el sobrante se repartia con separadores flexibles y quedaba aire
+   *  suelto arriba y abajo de los acordes. Ahora el texto ocupa lo que
+   *  necesite y **la foto se come todo lo que sobre**: la pieza siempre llena
+   *  los 640 y no hay claros. Una descripcion larga encoge la foto; una corta
+   *  la agranda, que es lo que se quiere en una historia.
+   *
+   *  Con topes: por debajo de 170 el frasco se ve ridiculo y por encima de
+   *  300 se come el texto. */
+  const cabAlto = cab.getBoundingClientRect().height;
+  const txtAlto = texto.getBoundingClientRect().height;
+  const libre = Math.round(640 - cabAlto - txtAlto);
+  const altoFoto = Math.max(170, Math.min(300, libre));
+  marco.style.height = altoFoto + 'px';
+
+  const frasco = marco.querySelector('img[data-alto]');
+  if (frasco) {
+    const h = Number(frasco.dataset.alto) || 0;
+    frasco.style.top = Math.round((altoFoto - h) / 2) + 'px';
+  }
   return caja;
 }
 

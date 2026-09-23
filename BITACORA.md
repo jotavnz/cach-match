@@ -1269,11 +1269,18 @@ la ve, que es el perfume.
 En escritorio se sigue capturando la pantalla tal cual, que ahi si cabe y
 queda bien.
 
-**El aire sobrante se reparte a los dos lados de los acordes.** La fila va
-entre dos separadores flexibles. Sin eso, un perfume con la descripcion corta
-dejaba todo el hueco en un solo sitio —entre el parrafo y los acordes— y la
-pieza se veia descolgada. Con dos separadores, los acordes quedan centrados en
-lo que sobre, tenga la descripcion dos lineas o cuatro.
+**El alto de la foto se MIDE al final: se come todo lo que sobre.** Se monta
+la pieza, se mide cuanto ocupa el texto y a la foto se le da el resto, con
+topes de 170 y 300. Asi la pieza llena siempre los 640 y no queda aire suelto:
+una descripcion larga encoge la foto, una corta la agranda — que es justo lo
+que se quiere en una historia.
+
+Se probo antes a repartir el sobrante con separadores flexibles a los lados de
+los acordes, y no valia: el hueco seguia viendose, solo que partido en dos.
+
+**El frasco se centra en el hueco que deja la TIRA, no en los 360.** La columna
+de notas ocupa la izquierda; centrando sobre el ancho total el frasco quedaba
+escorado con un claro a la derecha.
 
 **El frasco del match se coloca EXACTAMENTE como los tres de abajo:** caja
 `position:relative` e imagen `position:absolute` con `left`, `top`, `width` y
