@@ -1269,6 +1269,12 @@ la ve, que es el perfume.
 En escritorio se sigue capturando la pantalla tal cual, que ahi si cabe y
 queda bien.
 
+**El aire sobrante se reparte a los dos lados de los acordes.** La fila va
+entre dos separadores flexibles. Sin eso, un perfume con la descripcion corta
+dejaba todo el hueco en un solo sitio —entre el parrafo y los acordes— y la
+pieza se veia descolgada. Con dos separadores, los acordes quedan centrados en
+lo que sobre, tenga la descripcion dos lineas o cuatro.
+
 **El frasco del match lleva ancho Y alto en pixeles, nunca `auto`.** Es lo que
 de verdad hacia que no saliera en movil: el rasterizador necesita conocer el
 tamaño natural de la imagen para resolver un `width: auto`, y cuando no lo

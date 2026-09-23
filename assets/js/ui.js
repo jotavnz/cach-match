@@ -2464,7 +2464,17 @@ function montarHistoria() {
     texto.appendChild(desc);
   }
 
-  /* ---- los acordes, con sus ilustraciones ------------------------------ */
+  /* ---- los acordes, con sus ilustraciones ------------------------------
+   *
+   *  Van entre dos separadores flexibles: lo que sobre de alto se reparte por
+   *  igual ARRIBA y ABAJO de esta fila, asi que los acordes quedan centrados
+   *  en el hueco en vez de pegados al parrafo con todo el aire debajo. Sin
+   *  esto, un perfume con la descripcion de dos lineas dejaba un claro enorme
+   *  en un solo sitio y la pieza se veia descolgada. */
+  const antes = document.createElement('div');
+  antes.style.cssText = 'flex:1;min-height:0;';
+  texto.appendChild(antes);
+
   const acs = (top?.accords || []).slice(0, 4);
   if (acs.length) {
     const fila = document.createElement('div');
@@ -2482,6 +2492,10 @@ function montarHistoria() {
     texto.appendChild(fila);
   }
 
+  const despues = document.createElement('div');
+  despues.style.cssText = 'flex:1;min-height:0;';
+  texto.appendChild(despues);
+
   /* ---- los otros que también le quedan, CON su foto --------------------
    *
    *  Van con foto y no solo con el nombre porque si no quedaba un hueco
@@ -2490,8 +2504,7 @@ function montarHistoria() {
    *  enseñan producto, que es de lo que va la imagen. */
   if (otras.length) {
     const mas = document.createElement('div');
-    mas.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;'
-      + 'justify-content:flex-end;gap:6px;';
+    mas.style.cssText = 'flex:none;display:flex;flex-direction:column;gap:6px;';
     mas.innerHTML = `
       <p style="margin:0;font-size:.4688rem;font-weight:500;letter-spacing:.1em;
                 text-transform:uppercase;color:#9a958c;">También te quedan</p>
