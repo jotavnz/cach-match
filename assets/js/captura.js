@@ -186,10 +186,24 @@ async function pintarMascaras(origen, copia) {
       const color = getComputedStyle(a[i]).color || '#000';
       const pintado = svg.replace(/<svg([^>]*)>/i,
         `<svg$1><style>*{fill:${color};stroke:${color}}</style>`);
+      /*  Se coloca con numeros dentro de su caja, no confiando en la maqueta
+       *  del padre. El pseudo-elemento iba centrado por un `grid`, y al
+       *  meterlo como hijo de verdad quedaba descolgado fuera del circulo.
+       *  Con `position:absolute` y left/top calculados cae donde tiene que
+       *  caer, mida lo que mida el contenedor. */
+      const caja = a[i].getBoundingClientRect();
+      const anchoM = parseFloat(cs.width) || 0;
+      const altoM = parseFloat(cs.height) || 0;
       const img = document.createElement('img');
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pintado);
       img.alt = '';
-      img.style.cssText = `width:${cs.width};height:${cs.height};display:block;`;
+      img.width = Math.round(anchoM);
+      img.height = Math.round(altoM);
+      img.style.cssText = 'position:absolute;display:block;'
+        + `left:${Math.round((caja.width - anchoM) / 2)}px;`
+        + `top:${Math.round((caja.height - altoM) / 2)}px;`
+        + `width:${Math.round(anchoM)}px;height:${Math.round(altoM)}px;`;
+      b[i].style.position = 'relative';
       b[i].appendChild(img);
     }
   }
@@ -238,6 +252,194 @@ async function reglaDeFuente() {
  * `escala` 2 da una imagen nitida en pantallas normales sin dispararse de
  * peso; en movil el nodo es estrecho, asi que se sube a 3.
  */
+/**
+ * Saca las imagenes del SVG y apunta donde hay que dibujarlas.
+ *
+ * **Safari no pinta imagenes dentro de `foreignObject`.** El marco llegaba con
+ * su texto y sus fondos y sin una sola foto: ni el frasco, ni las notas, ni
+ * los acordes. Es un fallo viejo de WebKit y no hay forma de rodearlo desde el
+ * SVG, ni siquiera incrustandolas como `data:`.
+ *
+ * Asi que no se le pide al SVG que las pinte. Se mide donde cae cada una, se
+ * quitan del clon, y despues se dibujan sobre el lienzo con `drawImage`, que
+ * funciona en todas partes. El SVG se queda con lo que si sabe hacer: texto,
+ * fondos y bordes.
+ */
+function apuntarImagenes(raiz) {
+  const base = raiz.getBoundingClientRect();
+  const fichas = [];
+  for (const img of [...raiz.querySelectorAll('img')]) {
+    const r = img.getBoundingClientRect();
+    if (!r.width || !r.height) { img.remove(); continue; }
+    const cs = getComputedStyle(img);
+
+    /*  El redondeo casi nunca esta en la imagen: esta en la caja que la
+     *  recorta —la pieza de nota, el circulo del acorde— con `overflow:
+     *  hidden`. Se busca hacia arriba el primer ancestro que recorte y se usa
+     *  su forma, que es la que se ve. */
+    let clip = null;
+    let n = img.parentElement;
+    while (n && n !== raiz.parentElement) {
+      const c = getComputedStyle(n);
+      if (/hidden|clip/.test(c.overflow + c.overflowX + c.overflowY)) {
+        const nr = n.getBoundingClientRect();
+        clip = { x: nr.left - base.left, y: nr.top - base.top,
+                 w: nr.width, h: nr.height, radio: parseFloat(c.borderRadius) || 0 };
+        break;
+      }
+      n = n.parentElement;
+    }
+
+    fichas.push({
+      src: img.currentSrc || img.src,
+      x: r.left - base.left,
+      y: r.top - base.top,
+      w: r.width,
+      h: r.height,
+      ajuste: cs.objectFit || 'fill',
+      radio: parseFloat(cs.borderRadius) || 0,
+      clip
+    });
+    img.remove();
+  }
+  return fichas;
+}
+
+/**
+ * Los textos que van ENCIMA de una imagen, para repintarlos despues.
+ *
+ * Las imagenes se dibujan sobre el lienzo ya rasterizado, asi que tapan lo que
+ * el SVG hubiera pintado en su sitio. En la pieza solo pasa con las etiquetas
+ * de la tira de notas —LAUREL, MANZANA ROJA— que van sobre la foto: sin esto
+ * desaparecian.
+ *
+ * Se apuntan los que se solapan con alguna imagen y se vuelven a pintar a
+ * mano al final, con su misma tipografia y su sombra.
+ */
+function apuntarTextosEncima(raiz, fichas) {
+  const base = raiz.getBoundingClientRect();
+  const out = [];
+  for (const n of raiz.querySelectorAll('*')) {
+    if (n.children.length) continue;                 // solo hojas con texto
+    const txt = (n.textContent || '').trim();
+    if (!txt) continue;
+    const r = n.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const x = r.left - base.left, y = r.top - base.top;
+    const encima = fichas.some(f =>
+      !(x + r.width < f.x || x > f.x + f.w || y + r.height < f.y || y > f.y + f.h));
+    if (!encima) continue;
+    const cs = getComputedStyle(n);
+    out.push({
+      txt: cs.textTransform === 'uppercase' ? txt.toUpperCase() : txt,
+      x, y, w: r.width,
+      fuente: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize}/${cs.lineHeight} ${cs.fontFamily}`,
+      alto: parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2,
+      tam: parseFloat(cs.fontSize) || 10,
+      color: cs.color,
+      espaciado: parseFloat(cs.letterSpacing) || 0,
+      sombra: cs.textShadow && cs.textShadow !== 'none' ? cs.textShadow : null
+    });
+    n.textContent = '';    // que el SVG no lo pinte dos veces
+  }
+  return out;
+}
+
+/** Pinta un texto con separacion entre letras, que canvas no sabe solo. */
+function textoConEspaciado(ctx, txt, x, y, sep) {
+  if (!sep) { ctx.fillText(txt, x, y); return; }
+  let cx = x;
+  for (const ch of txt) { ctx.fillText(ch, cx, y); cx += ctx.measureText(ch).width + sep; }
+}
+
+/** Ancho de un texto contando la separacion entre letras. */
+function anchoCon(ctx, txt, sep) {
+  return ctx.measureText(txt).width + (sep ? sep * Math.max(0, txt.length - 1) : 0);
+}
+
+/** Repinta los textos que quedaron debajo de las imagenes. */
+function dibujarTextos(ctx, textos, dx, dy) {
+  for (const t of textos) {
+    ctx.save();
+    ctx.font = t.fuente;
+    ctx.fillStyle = t.color;
+    ctx.textBaseline = 'top';
+    if (t.sombra) { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1; }
+
+    // Se parte en lineas igual que lo haria la caja.
+    const palabras = t.txt.split(/\s+/);
+    const lineas = [];
+    let linea = '';
+    for (const w of palabras) {
+      const prueba = linea ? linea + ' ' + w : w;
+      if (linea && anchoCon(ctx, prueba, t.espaciado) > t.w) { lineas.push(linea); linea = w; }
+      else linea = prueba;
+    }
+    if (linea) lineas.push(linea);
+
+    // El hueco sobrante se reparte: la caja centra su contenido en vertical.
+    const alto = lineas.length * t.alto;
+    let y = t.y + dy + Math.max(0, (t.altoCaja || alto) - alto) / 2;
+    for (const l of lineas) {
+      textoConEspaciado(ctx, l, t.x + dx, y + (t.alto - t.tam) / 2, t.espaciado);
+      y += t.alto;
+    }
+    ctx.restore();
+  }
+}
+
+/** Un rectangulo con las esquinas redondeadas, para recortar. */
+function caminoRedondo(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  if (ctx.roundRect) { ctx.roundRect(x, y, w, h, rr); return; }
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+/** Dibuja las imagenes apuntadas sobre el lienzo, respetando `object-fit`. */
+async function dibujarImagenes(ctx, fichas, dx, dy) {
+  for (const f of fichas) {
+    const img = await new Promise(res => {
+      const i = new Image();
+      i.crossOrigin = 'anonymous';
+      i.onload = () => res(i);
+      i.onerror = () => res(null);
+      i.src = f.src;
+      setTimeout(() => res(null), 6000);
+    });
+    if (!img || !img.naturalWidth) continue;
+
+    ctx.save();
+    if (f.clip) {
+      caminoRedondo(ctx, f.clip.x + dx, f.clip.y + dy, f.clip.w, f.clip.h, f.clip.radio);
+      ctx.clip();
+    } else if (f.radio) {
+      caminoRedondo(ctx, f.x + dx, f.y + dy, f.w, f.h, f.radio);
+      ctx.clip();
+    }
+
+    const ar = img.naturalWidth / img.naturalHeight;
+    let w = f.w, h = f.h, x = f.x + dx, y = f.y + dy;
+    if (f.ajuste === 'cover' || f.ajuste === 'contain') {
+      const k = f.ajuste === 'cover'
+        ? Math.max(f.w / img.naturalWidth, f.h / img.naturalHeight)
+        : Math.min(f.w / img.naturalWidth, f.h / img.naturalHeight);
+      w = img.naturalWidth * k;
+      h = img.naturalHeight * k;
+      x += (f.w - w) / 2;
+      y += (f.h - h) / 2;
+    }
+    void ar;
+    ctx.drawImage(img, x, y, w, h);
+    ctx.restore();
+  }
+}
+
 export async function capturar(nodo, {
   escala = 2,
   fondo = '#f2efe6',
@@ -300,6 +502,12 @@ export async function capturar(nodo, {
   banco.appendChild(envoltorio);
   document.body.appendChild(banco);
   const alto = Math.ceil(envoltorio.getBoundingClientRect().height);
+
+  /*  Las imagenes salen del SVG y se dibujan luego sobre el lienzo. Se apuntan
+   *  AQUI, con el envoltorio todavia montado: fuera del documento no tienen
+   *  medidas. Ver `apuntarImagenes`. */
+  const fichas = apuntarImagenes(envoltorio);
+  const textos = apuntarTextosEncima(envoltorio, fichas);
   banco.remove();
 
   const W = w + relleno * 2;
@@ -324,6 +532,8 @@ export async function capturar(nodo, {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(escala, 0, 0, escala, 0, 0);
   ctx.drawImage(img, 0, 0);
+  await dibujarImagenes(ctx, fichas, 0, 0);
+  dibujarTextos(ctx, textos, 0, 0);
 
   return new Promise((res, rej) => {
     canvas.toBlob(b => b ? res(b) : rej(new Error('canvas vacio')), 'image/png');

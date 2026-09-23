@@ -1314,6 +1314,33 @@ cortada y por detras.
 escritorio es apaisada, y en la caja de 26rem —la buena para la pieza vertical
 de movil— salia diminuta.
 
+### Safari no pinta imagenes dentro de `foreignObject`
+
+En iPhone la imagen compartida llegaba con su texto y sus fondos y **sin una
+sola foto**: ni el frasco, ni las notas, ni los acordes, ni las alternativas.
+Es un fallo viejo de WebKit y no hay forma de rodearlo desde el SVG, ni
+siquiera incrustando las fotos como `data:`.
+
+**Asi que no se le pide al SVG que las pinte.** `capturar()` mide donde cae
+cada imagen, la quita del clon, rasteriza el SVG —que se queda con lo que si
+sabe hacer: texto, fondos y bordes— y despues las dibuja sobre el lienzo con
+`drawImage`, que funciona en todas partes. Se respeta el `object-fit` y se
+recorta con la forma del contenedor que la recorta en pantalla, que es donde
+esta el redondeo y no en la imagen.
+
+**Y hay una pasada mas de texto, por orden de capas.** Como las fotos se pintan
+sobre el lienzo ya rasterizado, tapan lo que el SVG hubiera puesto en su sitio:
+las etiquetas de la tira —LAUREL, MANZANA ROJA— desaparecian. Se apuntan los
+textos que se solapan con alguna imagen, se vacian del clon y se repintan al
+final con su tipografia, su separacion entre letras y su sombra.
+
+**La marca del avatar se coloca con numeros.** Iba centrada por un `grid`, y al
+convertir el pseudo-elemento en un hijo de verdad quedaba descolgada fuera del
+circulo. Ahora va `position:absolute` con left y top calculados.
+
+Si algun dia se añade algo que se pinte ENCIMA de una foto y no sea texto
+plano, habra que mirarlo aqui: el orden de capas se rompe en ese punto.
+
 ### La imagen ahora es la pantalla, capturada
 
 Antes se dibujaba una pieza aparte de 1080x1920 en canvas
