@@ -1236,6 +1236,20 @@ utilidades que no prometen nada:
 | escritorio sin Web Share | «Guarda la imagen y adjúntala donde quieras» |
 | siempre | Guardar imagen · Copiar enlace |
 
+**Safari en iPhone no implementa `document.featurePolicy`.** Dentro de un
+iframe que bloquea `web-share` no hay forma de saberlo de antemano:
+`canShare()` dice que si y solo se descubre al intentarlo, cuando `share()`
+lanza `NotAllowedError`. Y ese es justo el caso de la tienda en un iPhone.
+
+Por eso el boton se ofrece igual y, **si falla, se convierte en el rodeo** en
+vez de dejar un error y nada mas. Dejar a alguien mirando un boton que no hace
+nada es peor que no ofrecerlo.
+
+Cuidado al tocar ese manejador: **es `async`, y pasado el `await` el evento ya
+se reciclo**, asi que `e.currentTarget` es `null`. El boton hay que guardarlo
+antes. Sin eso el reemplazo no ocurria y no se notaba en ninguna prueba que no
+llegara a pulsarlo.
+
 **El mensaje** lleva el perfume por su nombre y su ficha en la tienda:
 
 > Conseguí mi match ideal, es el **Cr7 Fearless**, lo puedes conseguir en Caché

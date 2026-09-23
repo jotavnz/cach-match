@@ -2755,6 +2755,16 @@ function mostrarTarjeta(blob, url, top) {
    *  (`navigator.share` con archivos), asi que el panel ofrece eso y, cuando
    *  el marco lo bloquea, la forma de llegar a ello. Lo demas son dos
    *  utilidades que no prometen nada: guardar la imagen y copiar el enlace. */
+  /*  `puedeNativo` es una APUESTA, no un dato.
+   *
+   *  Safari en iPhone no implementa `document.featurePolicy`, asi que dentro
+   *  de un iframe que bloquea `web-share` no hay forma de saberlo de
+   *  antemano: `canShare()` dice que si y solo se descubre al intentarlo,
+   *  cuando `share()` lanza NotAllowedError. Y ese es justo el caso de la
+   *  tienda en un iPhone.
+   *
+   *  Por eso se ofrece el boton igual y, si falla, se cambia por el rodeo en
+   *  vez de dejar a la persona con un error y sin salida. */
   const enMarco = window.self !== window.top;
   const puedeNativo = !!(navigator.canShare
     && navigator.canShare({ files: [new File([blob], 'x.png', { type: 'image/png' })] })
@@ -2805,14 +2815,36 @@ function mostrarTarjeta(blob, url, top) {
   caja.querySelector('[data-act="cerrar-tarjeta"]').addEventListener('click', cerrarTarjeta);
   caja.addEventListener('click', e => { if (e.target === caja) cerrarTarjeta(); });
 
-  caja.querySelector('[data-act="nativo"]')?.addEventListener('click', async () => {
+  caja.querySelector('[data-act="nativo"]')?.addEventListener('click', async e => {
+    /*  El boton se guarda ANTES del await: pasado el `await`, el evento ya se
+     *  reciclo y `e.currentTarget` es null. Sin esto el reemplazo no ocurria y
+     *  la persona se quedaba mirando un boton que no hacia nada. */
+    const boton = e.currentTarget;
     const file = new File([blob], 'cache-match.png', { type: 'image/png' });
     try {
       await navigator.share({ files: [file], text: mensajeDeCompartir(top) });
       trackEvent('share_red', { option_value: 'nativo' });
       cerrarTarjeta();
     } catch (err) {
-      if (err && err.name !== 'AbortError') decir('No se pudo abrir el menú de compartir');
+      if (!err || err.name === 'AbortError') return;   // lo cerro la persona
+      /*  Fallo de verdad. Si estamos dentro de un marco, casi seguro es que
+       *  no le dejan: se cambia el boton por el que abre aparte, donde si
+       *  funciona. Dejar un mensaje de error y nada mas es un callejon. */
+      if (enMarco) {
+        const a = document.createElement('a');
+        a.className = 'cta compartir-ppal';
+        a.href = location.href;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.dataset.act = 'aparte';
+        a.textContent = 'Enviar con la imagen';
+        a.addEventListener('click', () => trackEvent('share_abrir_aparte'));
+        boton.replaceWith(a);
+        decir('Se abre aparte para poder enviar la imagen');
+      } else {
+        decir('No se pudo abrir el menú de compartir. Guarda la imagen.');
+      }
+      trackEvent('share_nativo_bloqueado');
     }
   });
 
