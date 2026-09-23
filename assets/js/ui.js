@@ -2683,28 +2683,25 @@ function mensajeDeCompartir(top) {
 function mostrarTarjeta(blob, url, top) {
   cerrarTarjeta();
   const src = URL.createObjectURL(blob);
-  const texto = mensajeDeCompartir(top);
-  const t = encodeURIComponent(texto);
-  /*  El enlace que se comparte es el de la FICHA del perfume si la hay, y si
-   *  no el del test. Los dos estan en cacheperfume.com. */
   const destino = top?.url || URL_MATCH;
-  const u = encodeURIComponent(destino);
 
-  /*  Instagram no tiene enlace para compartir: no existe. Lo unico que se
-   *  puede hacer es dejar la imagen guardada para que la suba a mano, asi que
-   *  ese boton descarga y lo dice. Los otros tres si tienen su direccion
-   *  oficial de compartir.
+  /*  Aqui NO hay botones de redes, y es a proposito.
    *
-   *  WhatsApp lleva el mensaje entero y NADA mas: los enlaces ya van dentro
-   *  del texto, y repetir uno al final lo dejaba dos veces. */
-  const redes = [
-    { k: 'whatsapp',  n: 'WhatsApp',  href: `https://wa.me/?text=${t}` },
-    { k: 'x',         n: 'X',         href: `https://twitter.com/intent/tweet?text=${t}` },
-    { k: 'facebook',  n: 'Facebook',  href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
-    { k: 'instagram', n: 'Instagram', act: 'ig' },
-    { k: 'enlace',    n: 'Copiar enlace', act: 'copiar' },
-    { k: 'bajar',     n: 'Descargar', href: src, baja: true }
-  ];
+   *  Los habia —WhatsApp, X, Facebook— hechos con sus enlaces de compartir
+   *  (`wa.me` y compañia), y todos tienen el mismo techo: **llevan texto y
+   *  direcciones, nunca un archivo**. Ninguna red admite adjuntos por URL. Asi
+   *  que tocar el icono de WhatsApp mandaba el mensaje sin la pieza, que es
+   *  justo lo que la gente esperaba que fuera con el.
+   *
+   *  Un boton que promete compartir y manda media cosa es peor que no
+   *  tenerlo. Lo unico que envia imagen y texto JUNTOS es la hoja del sistema
+   *  (`navigator.share` con archivos), asi que el panel ofrece eso y, cuando
+   *  el marco lo bloquea, la forma de llegar a ello. Lo demas son dos
+   *  utilidades que no prometen nada: guardar la imagen y copiar el enlace. */
+  const enMarco = window.self !== window.top;
+  const puedeNativo = !!(navigator.canShare
+    && navigator.canShare({ files: [new File([blob], 'x.png', { type: 'image/png' })] })
+    && (!document.featurePolicy || document.featurePolicy.allowsFeature('web-share')));
 
   const caja = document.createElement('div');
   caja.className = 'tarjeta-lienzo';
@@ -2718,21 +2715,25 @@ function mostrarTarjeta(blob, url, top) {
     </button>
     <div class="tarjeta-caja">
       <img class="tarjeta-img" src="${src}" alt="Tu match">
-      <p class="tarjeta-pie">Mantén pulsada la imagen para guardarla</p>
-      <div class="compartir-top" hidden>
-        <a class="cta compartir-ppal" target="_blank" rel="noopener">
-          Enviar con la imagen
-        </a>
-        <p class="compartir-nota">Los de abajo mandan solo el enlace</p>
+      <div class="compartir-top">
+        ${puedeNativo
+          ? `<button class="cta compartir-ppal" type="button" data-act="nativo">
+               Compartir con la imagen</button>`
+          : enMarco
+            ? `<a class="cta compartir-ppal" href="${esc(location.href)}"
+                  target="_blank" rel="noopener" data-act="aparte">
+                 Enviar con la imagen</a>`
+            : ''}
+        <p class="compartir-nota">${puedeNativo || enMarco
+          ? 'Se envía la imagen junto al mensaje'
+          : 'Guarda la imagen y adjúntala donde quieras'}</p>
       </div>
-      <nav class="compartir" aria-label="Compartir">
-        ${redes.map(r => r.href
-          ? `<a class="compartir-b" href="${esc(r.href)}" data-k="${r.k}"
-                ${r.baja ? 'download="cache-match.png"' : 'target="_blank" rel="noopener"'}
-                aria-label="${r.n}" title="${r.n}">${REDES[r.k]}</a>`
-          : `<button class="compartir-b" type="button" data-act="${r.act}" data-k="${r.k}"
-                aria-label="${r.n}" title="${r.n}">${REDES[r.k]}</button>`).join('')}
-      </nav>
+      <div class="compartir-mas">
+        <a class="cta-sec" href="${src}" download="cache-match.png"
+           data-act="bajar">${REDES.bajar}Guardar imagen</a>
+        <button class="cta-sec" type="button" data-act="copiar">
+          ${REDES.enlace}Copiar enlace</button>
+      </div>
       <p class="compartir-eco" id="compartirEco" role="status"></p>
     </div>`;
   document.body.appendChild(caja);
@@ -2747,50 +2748,31 @@ function mostrarTarjeta(blob, url, top) {
   caja.querySelector('[data-act="cerrar-tarjeta"]').addEventListener('click', cerrarTarjeta);
   caja.addEventListener('click', e => { if (e.target === caja) cerrarTarjeta(); });
 
-  caja.querySelector('[data-act="copiar"]')?.addEventListener('click', () => {
+  caja.querySelector('[data-act="nativo"]')?.addEventListener('click', async () => {
+    const file = new File([blob], 'cache-match.png', { type: 'image/png' });
+    try {
+      await navigator.share({ files: [file], text: mensajeDeCompartir(top) });
+      trackEvent('share_red', { option_value: 'nativo' });
+      cerrarTarjeta();
+    } catch (err) {
+      if (err && err.name !== 'AbortError') decir('No se pudo abrir el menú de compartir');
+    }
+  });
+
+  caja.querySelector('[data-act="aparte"]')?.addEventListener('click',
+    () => trackEvent('share_abrir_aparte'));
+
+  caja.querySelector('[data-act="bajar"]').addEventListener('click', () => {
+    decir('Imagen guardada');
+    trackEvent('share_red', { option_value: 'bajar' });
+  });
+
+  caja.querySelector('[data-act="copiar"]').addEventListener('click', () => {
     navigator.clipboard?.writeText(destino)
       .then(() => decir('Enlace copiado'))
       .catch(() => decir('No se pudo copiar el enlace'));
     trackEvent('share_red', { option_value: 'enlace' });
   });
-
-  caja.querySelector('[data-act="ig"]')?.addEventListener('click', () => {
-    // Descarga y lo explica: Instagram no acepta que le manden nada por enlace.
-    const a = document.createElement('a');
-    a.href = src;
-    a.download = 'cache-match.png';
-    a.click();
-    decir('Imagen guardada. Súbela a tu historia de Instagram.');
-    trackEvent('share_red', { option_value: 'instagram' });
-  });
-
-  caja.querySelectorAll('a.compartir-b').forEach(a => {
-    a.addEventListener('click', () => {
-      if (a.dataset.k === 'bajar') decir('Imagen guardada');
-      trackEvent('share_red', { option_value: a.dataset.k });
-    });
-  });
-
-  /*  Salida cuando el marco bloquea compartir con imagen.
-   *
-   *  Dentro de un iframe sin `allow="web-share"` no hay forma de mandar el
-   *  frame y el texto juntos: ninguna red acepta adjuntos por enlace. Pero
-   *  fuera del iframe si se puede, porque en el documento principal el
-   *  permiso viene dado. Asi que se ofrece abrir la misma pantalla en una
-   *  pestaña propia, con el mismo resultado, y alli compartir de verdad.
-   *
-   *  Solo aparece cuando hace falta: si el marco lo permite, este panel ni se
-   *  abre — se va directo a la hoja del sistema. */
-  const enMarco = window.self !== window.top;
-  const bloqueado = document.featurePolicy
-    && !document.featurePolicy.allowsFeature('web-share');
-  if (enMarco && bloqueado) {
-    const arriba = caja.querySelector('.compartir-top');
-    const ppal = arriba.querySelector('.compartir-ppal');
-    ppal.href = location.href;
-    ppal.addEventListener('click', () => trackEvent('share_abrir_aparte'));
-    arriba.hidden = false;
-  }
 
   caja.querySelector('.tarjeta-x').focus();
   trackEvent('share_panel', { option_value: 'abierto' });

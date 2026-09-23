@@ -1214,53 +1214,57 @@ Mientras tanto la primera direccion del mensaje es la ficha del perfume, y esa
 si trae `og:image` en Shopify: WhatsApp enseña al menos el frasco como vista
 previa.
 
-### La barra de compartir
+### El panel de compartir: sin botones que mientan
 
-El panel lleva una pildora blanca con seis destinos: **WhatsApp, Telegram,
-Facebook, Instagram, copiar enlace y descargar**.
+**No hay barra de redes, y es a proposito.** La hubo —WhatsApp, X, Facebook,
+Instagram— hecha con sus enlaces oficiales (`wa.me`, `twitter.com/intent`,
+`facebook.com/sharer`). Todos tienen el mismo techo: **llevan texto y
+direcciones, nunca un archivo**. Ninguna red admite adjuntos por URL. Asi que
+tocar el icono de WhatsApp mandaba el mensaje SIN la pieza, que es justo lo que
+la persona esperaba que fuera con el.
 
-Los cuatro logos son **los archivos de `assets/svg/`**, incrustados en el
-codigo y no cargados como `<img>`: dentro de la imagen compartida un `<img>` de
-SVG no llega a rasterizarse, y ademas asi heredan el color en vez de traer el
-suyo quemado (`#202020` en el original). El enlace y la descarga no tienen
-archivo, asi que van dibujados con el mismo peso macizo para que la barra no
-mezcle trazos con siluetas.
+**Un boton que promete compartir y manda media cosa es peor que no tenerlo.**
 
-**Todos del mismo gris, sin color de marca.** Se probaron a color y quedaba
-ruidoso al lado de una interfaz que es toda tinta sobre crema.
+Lo unico que envia imagen y texto JUNTOS es la hoja del sistema
+(`navigator.share` con archivos). El panel ofrece eso, y lo demas son dos
+utilidades que no prometen nada:
 
-**El mensaje lleva el perfume y su ficha:**
+| situacion | que se ofrece |
+|---|---|
+| se puede compartir con archivos | **no se abre el panel**: va directo a la hoja del sistema |
+| dentro de un iframe que lo bloquea | «Enviar con la imagen» → abre el mismo resultado en una pestaña propia, donde si se puede |
+| escritorio sin Web Share | «Guarda la imagen y adjúntala donde quieras» |
+| siempre | Guardar imagen · Copiar enlace |
 
-> Conseguí mi match ideal, es el **Asad Zanzibar**, lo puedes conseguir en Caché
+**El mensaje** lleva el perfume por su nombre y su ficha en la tienda:
+
+> Conseguí mi match ideal, es el **Cr7 Fearless**, lo puedes conseguir en Caché
 > `cacheperfume.com/products/…`. Descubre cuál es el tuyo en
 > `cacheperfume.com/pages/match`.
 
 Los enlaces apuntan a **cacheperfume.com**, no al despliegue: lo que se
-comparte tiene que llevar a la tienda, que es donde se vende. 113 de los 122
-perfumes tienen ficha propia; los otros nueve se quedan sin esa frase en vez de
-mandar a una pagina que no existe.
+comparte tiene que llevar a la tienda. 113 de los 122 perfumes tienen ficha
+propia; los otros nueve se quedan sin esa frase en vez de mandar a una pagina
+que no existe.
 
-WhatsApp y X llevan el mensaje entero y **nada mas**: los enlaces ya van
-dentro, y añadir uno al final lo dejaba repetido. Facebook solo admite una
-direccion, asi que recibe la ficha. «Copiar enlace» copia esa misma ficha.
+**Lo que desbloquea el camino bueno dentro de la tienda** es una palabra en el
+iframe de `sections/match`:
 
-**Si hay que añadir otro destino,** el archivo va en `assets/svg/` y se
-incrusta igual: `viewBox` tal cual y los `<path>` sin su clase, que la que
-traen fija el color.
+```html
+allow="clipboard-write; web-share"
+```
 
-**Instagram no tiene enlace para compartir. No existe.** No hay forma de
-mandarle contenido desde una web. Lo unico honesto es guardar la imagen y
-decirlo, que es lo que hace ese boton: descarga y responde «Imagen guardada.
-Súbela a tu historia de Instagram.». Los otros tres si tienen su direccion
-oficial (`wa.me`, `t.me/share`, `facebook.com/sharer`).
-
-**En escritorio la vista previa va a 64rem y limitada por alto.** La captura de
-escritorio es apaisada, y en la caja de 26rem —que es la buena para la pieza
-vertical de movil— salia diminuta.
+Con eso, compartir desde el embed abre la hoja del sistema y WhatsApp recibe el
+frame de 1080x1920 y el mensaje en un solo envio. Comprobado simulando el
+permiso: entrega `cache-match.png` de ~730 KB con el texto completo.
 
 **La X va FIJA a la ventana, no dentro de la caja.** Estaba dentro y el panel
-hace scroll: al desplazarse se iba de vista, y con la imagen por encima se
-veia cortada y por detras.
+hace scroll: al desplazarse se iba de vista, y con la imagen por encima se veia
+cortada y por detras.
+
+**En escritorio la vista previa va a 64rem y limitada por alto.** La captura de
+escritorio es apaisada, y en la caja de 26rem —la buena para la pieza vertical
+de movil— salia diminuta.
 
 ### La imagen ahora es la pantalla, capturada
 
