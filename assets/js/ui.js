@@ -1768,7 +1768,16 @@ function armarFeedback() {
     }
     tip.style.visibility = '';
 
-    const izq = b.left + b.width / 2 - anchoFlecha * 7 / 44;
+    /*  El desplazamiento a la derecha va en fracciones del ICONO, no en
+     *  pixeles: el icono se mide en cqw y cambia de tamaño con la tarjeta, asi
+     *  que un numero fijo se veria bien en un movil y torcido en otro.
+     *
+     *  Con la punta justo en el centro, el globo quedaba pegado al borde
+     *  izquierdo de la barra. Medio icono la corre lo suficiente para que
+     *  respire, y la punta cae en el BORDE DERECHO del icono: un poco mas y
+     *  apuntaria al hueco que queda hasta el siguiente. */
+    const CORRIDA = b.width * 0.5;
+    const izq = b.left + b.width / 2 - anchoFlecha * 7 / 44 + CORRIDA;
     // Que no se salga por la derecha en un telefono estrecho.
     const tope = innerWidth - caja.width - 8;
     tip.style.left = Math.max(8, Math.min(izq, tope)) + 'px';
