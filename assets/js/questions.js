@@ -24,7 +24,9 @@
  *                  no lleva ninguno: hombre, mujer y unisex se entienden
  *                  solos, y todo lo que se podia añadir eran cuentas.
  */
-export const QUESTIONS = [
+import { IDIOMA } from './idioma.js';
+
+const QUESTIONS_ES = [
   {
     key: 'person',
     hard: true,
@@ -204,7 +206,7 @@ export const QUESTIONS = [
  *  que el perfume no cumple. Tiene que decir LO MISMO que la opcion de la
  *  pregunta: aqui ponia "solo para mi" y "marca conocida" cuando la pregunta
  *  ya decia otra cosa, y leerlo distinto en dos sitios confunde. */
-export const LABELS = {
+const LABELS_ES = {
   men: 'hombre', women: 'mujer', unisex: 'unisex',
   casual: 'día a día', date: 'cita', party: 'noche',
   heat: 'calor', warm: 'ni frío ni calor', cool: 'frío',
@@ -216,8 +218,179 @@ export const LABELS = {
 };
 
 /** Nombre de cada pregunta para el desglose del resultado. */
-export const DIMENSION_LABELS = {
+const DIMENSION_LABELS_ES = {
   person: 'Para quién', occasion: 'Momento', climate: 'Clima',
   style: 'El olor', sillage: 'Cuánto se nota', school: 'De dónde viene',
   risk: 'La elección', concentration: 'Presencia'
 };
+
+
+/* ===========================================================================
+   LO MISMO, EN INGLÉS
+
+   Sólo el texto. La estructura —las claves, los `value`, el `hard`, el
+   `legacy`— vive arriba y no se repite: duplicar el array entero era
+   garantizar que un día se añadiera una opción en un idioma y no en el otro.
+
+   Lo que se traduce NO es palabra por palabra. Un hint tiene que sonar a
+   alguien de la tienda explicándote algo, y eso en inglés se dice de otra
+   manera: "de los que se quedan en la memoria" no es "of those that stay in
+   memory". Se traduce la intención, que es lo que el comentario de cada
+   opción explica arriba.
+   =========================================================================== */
+const TEXTOS_EN = {
+  person: {
+    eyebrow: 'Who for',
+    title: 'Who is it for?',
+    helper: 'We start here so we don’t show you what won’t work.',
+    options: {
+      men:    { label: 'Men' },
+      women:  { label: 'Women' },
+      unisex: { label: 'Unisex' }
+    }
+  },
+  occasion: {
+    eyebrow: 'Occasion',
+    title: 'Where will you wear it?',
+    helper: 'What works at dinner can be too much for the office.',
+    options: {
+      casual: { label: 'Everyday',
+        hint: 'Work counts here. Something easy that won’t crowd a closed room or wear you out by mid-afternoon.' },
+      date:   { label: 'For a date',
+        hint: 'Warm and close. The kind you notice when someone comes near, not from across the room.' },
+      party:  { label: 'A night out',
+        hint: 'Your night version: more body, more noticeable. Woods, amber and dense sweet notes.' }
+    }
+  },
+  climate: {
+    eyebrow: 'Climate',
+    title: 'Is it hot or cold where you’ll wear it?',
+    helper: 'Heat makes it stronger. Cold makes it last longer.',
+    options: {
+      heat: { label: 'Hot',
+        hint: 'Citrus and fresh notes: the ones heat doesn’t turn heavy.' },
+      warm: { label: 'Neither',
+        hint: 'Flowers, fruit and spice. This is what serves you best all year round.' },
+      cool: { label: 'Cold',
+        hint: 'Amber, woods and leather. Cold doesn’t flatten them, they last longer.' }
+    }
+  },
+  style: {
+    eyebrow: 'The smell',
+    title: 'How do you like it to smell?',
+    helper: 'Pick whatever sounds best. You don’t need to know fragrances.',
+    options: {
+      fresh:  { label: 'Fresh and clean',
+        hint: 'Just out of the shower, clean laundry. Lemon, sea air, cut grass.' },
+      sweet:  { label: 'Sweet',
+        hint: 'Rich and enveloping, the kind that makes people lean in. Vanilla, caramel, fruit.' },
+      floral: { label: 'Floral',
+        hint: 'Flowers: rose, jasmine, orange blossom. We carry few of these, we’ll tell you.' },
+      woody:  { label: 'Woody',
+        hint: 'Warm, dry wood. Understated, but they stay.' }
+    }
+  },
+  sillage: {
+    eyebrow: 'How much it shows',
+    title: 'Do you want it to be noticed?',
+    helper: 'Some people like being smelled from across the room. Some don’t.',
+    options: {
+      close:     { label: 'Noticed up close',
+        hint: 'Only whoever comes near you catches it, not the whole room. This is what most fragrances do.' },
+      statement: { label: 'Have people ask what you’re wearing',
+        hint: 'The kind that announces you walked in, and leaves a trail behind you.' }
+    }
+  },
+  school: {
+    eyebrow: 'Where it’s from',
+    title: 'Arabic or designer?',
+    helper: 'It’s about where the house is from, not how it smells. Both have fresh, sweet and woody ones.',
+    options: {
+      arabic:   { label: 'Arabic',
+        hint: 'Middle Eastern houses: Lattafa, Armaf, Afnan, Rasasi. They tend to have more body, though there are fresh and light ones too.' },
+      designer: { label: 'Designer',
+        hint: 'The usual houses: Armani, Givenchy, Calvin Klein, Paco Rabanne. More fresh and floral options to choose from here.',
+        agotada: 'Right now we have no designer fragrances for {person}.' },
+      none:     { label: 'No preference',
+        hint: 'We’ll show you the best of both. This is the option that leaves you the most choice.' }
+    }
+  },
+  risk: {
+    eyebrow: 'The choice',
+    title: 'Play it safe or take a risk?',
+    helper: 'For a gift, go with something everyone likes. If it’s for you, take the risk.',
+    options: {
+      safe:   { label: 'Play it safe',
+        hint: 'The kind everyone likes. Nobody asks what it is, but nobody minds it either.' },
+      strong: { label: 'Turn heads',
+        hint: 'The kind fewer people wear. People either love it or they don’t, no middle ground.' }
+    }
+  },
+  concentration: {
+    eyebrow: 'Presence',
+    title: 'Light or with presence?',
+    helper: 'It’s not how long it lasts, it’s how heavy it is. You can reapply the light one during the day without it piling up.',
+    options: {
+      light:   { label: 'Light and fresh',
+        hint: 'Feels weightless and won’t saturate a room. If you want to freshen up mid-afternoon, put it on again and it still smells good: it doesn’t build up or turn cloying.' },
+      lasting: { label: 'With presence, made to last',
+        hint: 'Denser, with more base. Put it on in the morning and it’s still there at night.' }
+    }
+  }
+};
+
+/** Versión corta de cada respuesta, en inglés. Dice LO MISMO que su opción. */
+const LABELS_EN = {
+  men: 'men', women: 'women', unisex: 'unisex',
+  casual: 'everyday', date: 'a date', party: 'a night out',
+  heat: 'hot', warm: 'neither hot nor cold', cool: 'cold',
+  fresh: 'fresh and clean', sweet: 'sweet', floral: 'floral', woody: 'woody',
+  close: 'noticed up close', statement: 'very noticeable',
+  arabic: 'Arabic', designer: 'designer', none: 'no preference',
+  safe: 'playing it safe', strong: 'turning heads',
+  light: 'light and fresh', lasting: 'with presence'
+};
+
+const DIMENSION_LABELS_EN = {
+  person: 'Who for', occasion: 'Occasion', climate: 'Climate',
+  style: 'The smell', sillage: 'How much it shows', school: 'Where it’s from',
+  risk: 'The choice', concentration: 'Presence'
+};
+
+/**
+ * Las preguntas ya en el idioma que toca.
+ *
+ * Se resuelve UNA vez al cargar el módulo y no en cada pintada: el idioma no
+ * cambia sin recargar (ver `cambiarIdioma`), así que recalcularlo sería
+ * trabajo por nada, y peor, dejaría la puerta abierta a que dos partes de la
+ * pantalla se pintaran con idiomas distintos.
+ *
+ * Si a una opción le falta traducción se queda la española. No es un caso
+ * hipotético: quien añada una opción nueva la va a escribir primero en
+ * español, y hasta que la traduzca es mejor que salga en español que vacía.
+ */
+function traducir() {
+  if (IDIOMA !== 'en') return QUESTIONS_ES;
+  return QUESTIONS_ES.map(q => {
+    const en = TEXTOS_EN[q.key];
+    if (!en) return q;
+    return {
+      ...q,
+      eyebrow: en.eyebrow ?? q.eyebrow,
+      title:   en.title   ?? q.title,
+      helper:  en.helper  ?? q.helper,
+      options: q.options.map(o => {
+        const oe = en.options?.[o.value];
+        if (!oe) return o;
+        const out = { ...o, label: oe.label ?? o.label };
+        if (oe.hint    !== undefined) out.hint    = oe.hint;
+        if (oe.agotada !== undefined) out.agotada = oe.agotada;
+        return out;
+      })
+    };
+  });
+}
+
+export const QUESTIONS = traducir();
+export const LABELS = IDIOMA === 'en' ? LABELS_EN : LABELS_ES;
+export const DIMENSION_LABELS = IDIOMA === 'en' ? DIMENSION_LABELS_EN : DIMENSION_LABELS_ES;

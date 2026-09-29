@@ -55,7 +55,10 @@ img { display: block; max-width: 100%; }
 .topbar {
   flex: none;
   display: grid;
-  grid-template-columns: 2.5rem 1fr 2.5rem;
+  /*  Cuatro columnas: volver, progreso, saltar e idioma. La ultima es `auto`
+      porque el selector lleva una palabra entera ("English" / "Espanol") y
+      fijarla obligaria a medir la mas larga de las dos lenguas. */
+  grid-template-columns: 2.5rem 1fr auto auto;
   align-items: center;
   gap: var(--s-3);
   padding: var(--s-4) 0;
@@ -63,7 +66,7 @@ img { display: block; max-width: 100%; }
 }
 
 @media (min-width: 768px) {
-  .topbar { grid-template-columns: 3rem 1fr 3rem; padding: var(--s-5) 0; }
+  .topbar { grid-template-columns: 3rem 1fr auto auto; padding: var(--s-5) 0; }
 }
 
 /* Colocacion explicita: con display:none la auto-colocacion metia la barra
@@ -71,6 +74,7 @@ img { display: block; max-width: 100%; }
 #backBtn { grid-column: 1; }
 .track   { grid-column: 2; }
 .skip    { grid-column: 3; }
+.lang-btn { grid-column: 4; }
 
 .nav-btn {
   width: 2.5rem;
@@ -94,6 +98,37 @@ img { display: block; max-width: 100%; }
 }
 .skip:hover { opacity: .6; }
 .skip[hidden] { display: none; }
+
+/*  El selector de idioma.
+ *
+ *  Del tamano y el peso de "Saltar", no de un boton: quien ya esta en su
+ *  idioma no tiene nada que hacer aqui, y lo unico que se le pide a esto es
+ *  no estorbar. Va a media tinta y solo se afirma al pasar por encima.
+ *
+ *  Ensena SIEMPRE el idioma contrario al activo ("English" cuando estas en
+ *  espanol), que es lo que el visitante busca: no es una etiqueta de donde
+ *  estas, es la puerta de salida. */
+.lang-btn {
+  justify-self: end;
+  font-size: var(--fs-eyebrow);
+  font-weight: 500;
+  padding: .5rem .25rem;
+  white-space: nowrap;
+  opacity: .55;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.lang-btn:hover { opacity: 1; }
+.lang-btn[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- idiomas --
+   Los dos textos de la portada viven en el HTML y aqui se esconde el que no
+   toca. Se mira el `lang` de <html>, que el script del <head> deja puesto
+   antes del primer pintado: asi no hay parpadeo en ninguna de las dos.
+
+   `:where()` para que estas reglas no le ganen en especificidad a nada: solo
+   tienen que ganarle a la falta de regla. */
+html[lang="es"] :where(.solo-en) { display: none; }
+html[lang="en"] :where(.solo-es) { display: none; }
 
 /* Progreso: pista fina centrada, del ancho del referente. */
 .track[hidden] { display: none; }

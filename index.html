@@ -4,9 +4,39 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
+<!--  El idioma se decide ANTES de pintar, y por eso este script va aqui
+      suelto y no dentro del modulo.
+
+      Los dos idiomas viven los dos en el HTML de abajo, y el CSS esconde el
+      que sobra mirando el `lang` de <html>. Si esto se resolviera desde
+      ui.js —que es un modulo, o sea diferido— la portada se pintaria en
+      español y saltaria al ingles al acabar de cargar: exactamente el
+      parpadeo que ya nos costo arreglar con la cifra del inventario.
+
+      La regla de prioridad es la misma que aplica idioma.js (URL, gusto
+      guardado, navegador, español) y esta escrita dos veces a proposito:
+      aqui no se puede importar nada. Si se toca una, se toca la otra. -->
+<script>
+(function () {
+  var L = ['es', 'en'], l = null;
+  try { l = new URLSearchParams(location.search).get('lang'); } catch (e) {}
+  l = l && L.indexOf(l.slice(0, 2).toLowerCase()) >= 0 ? l.slice(0, 2).toLowerCase() : null;
+  if (!l) { try { var g = localStorage.getItem('cm_idioma'); if (L.indexOf(g) >= 0) l = g; } catch (e) {} }
+  if (!l) { try { var n = (navigator.language || '').slice(0, 2).toLowerCase();
+                  if (L.indexOf(n) >= 0) l = n; } catch (e) {} }
+  document.documentElement.lang = l || 'es';
+})();
+</script>
+
 <title>Caché Match · Encuentra tu perfume en 8 preguntas</title>
 <meta name="description" content="Ocho preguntas y te decimos qué perfume es el tuyo. Sin catálogos infinitos: cruzamos momento, clima, presencia y familia contra el inventario real de Caché Perfume.">
 <link rel="canonical" href="https://match.cacheperfume.com/">
+
+<!--  Las dos versiones se anuncian entre si. `x-default` apunta a la
+      española, que es la que sirve la raiz. -->
+<link rel="alternate" hreflang="es" href="https://match.cacheperfume.com/">
+<link rel="alternate" hreflang="en" href="https://match.cacheperfume.com/?lang=en">
+<link rel="alternate" hreflang="x-default" href="https://match.cacheperfume.com/">
 
 <meta property="og:type" content="website">
 <meta property="og:title" content="Caché Match · Encuentra tu perfume en 8 preguntas">
@@ -39,6 +69,11 @@
       <div class="track-fill" id="trackFill"></div>
     </div>
     <button class="skip" id="skipBtn" hidden>Saltar</button>
+    <!--  El selector va al final de la barra y sin fondo: es la salida de
+          emergencia de quien cayo en el idioma que no era, no una funcion
+          del test. Lo rellena ui.js con el idioma CONTRARIO al activo, que
+          es lo unico que hace falta con dos idiomas. -->
+    <button class="lang-btn" id="langBtn" type="button" hidden></button>
   </header>
 
   <!-- ------------------------------------------------------------ portada -->
@@ -46,8 +81,15 @@
     <div class="wordmark">
       <b>Caché</b><span>Match</span>
     </div>
-    <h1><span data-question-word data-cap>Ocho</span> preguntas y sabemos cuál es el tuyo.</h1>
-    <p class="lede">
+
+    <!--  Los dos idiomas, los dos en el HTML. El CSS esconde el que no toca
+          (ver .solo-es / .solo-en en app.css) y asi el primer pintado ya es
+          el bueno en las dos lenguas. Son seis cadenas: duplicarlas sale
+          mas barato que un parpadeo. -->
+    <h1 class="solo-es"><span data-question-word data-cap>Ocho</span> preguntas y sabemos cuál es el tuyo.</h1>
+    <h1 class="solo-en"><span data-question-word data-cap>Eight</span> questions and we&rsquo;ll know which one is yours.</h1>
+
+    <p class="lede solo-es">
       <!--  Sin la cifra del inventario, a propósito. Decir "122 perfumes"
             antes de empezar condiciona lo que la gente contesta —suena a
             catálogo corto y baja lo que espera— y es justo eso lo que
@@ -57,12 +99,23 @@
       <span data-question-word>ocho</span> preguntas cortas y te decimos
       cuál de nuestros perfumes es el tuyo.
     </p>
+    <p class="lede solo-en">
+      No endless scrolling: <span data-question-word>eight</span> short
+      questions and we tell you which of our fragrances is yours.
+    </p>
+
     <div class="pills">
-      <button class="confirm" id="startBtn">Empezar</button>
+      <button class="confirm" id="startBtn">
+        <span class="solo-es">Empezar</span><span class="solo-en">Start</span>
+      </button>
     </div>
-    <div class="meta-line">
+    <div class="meta-line solo-es">
       <span>Toma menos de dos minutos</span>
       <span>Sin registro</span>
+    </div>
+    <div class="meta-line solo-en">
+      <span>Takes under two minutes</span>
+      <span>No sign-up</span>
     </div>
   </main>
 

@@ -26,8 +26,11 @@ BASE = "https://cach-match.vercel.app"
 # notas.js va antes que engine.js y ui.js porque las dos importan de ella.
 # Faltaba, y el archivo unico salia sin colorDeNota ni imagenDeNota: el
 # resultado reventaba al pintarse y no se veia nada.
-MODULES = ["track.js", "format.js", "questions.js", "notas.js", "engine.js",
-           "captura.js", "ui.js"]
+# El orden es el de dependencia: al aplanarse los modulos en un solo script
+# no quedan imports que ordenen nada, asi que quien define va antes que quien
+# usa. idioma.js no depende de nadie y vocabulario.js solo de notas.js.
+MODULES = ["idioma.js", "track.js", "format.js", "notas.js", "vocabulario.js",
+           "questions.js", "engine.js", "captura.js", "ui.js"]
 NAMESPACED = "engine.js"     # ui.js lo usa como `engine.foo(...)`
 
 def read(*parts):

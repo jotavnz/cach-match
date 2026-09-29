@@ -15,6 +15,8 @@
  */
 
 import { etiquetaDeNota } from './notas.js';
+import { palabra } from './vocabulario.js';
+import { IDIOMA, t } from './idioma.js';
 
 let PRODUCTS = [];
 
@@ -975,7 +977,7 @@ export function contributions(p, a) {
  *  que es estable -- recargar da el mismo texto -- pero distinta entre
  *  clausulas del mismo parrafo, que es lo que evitaba que salieran todas de
  *  la misma "columna". */
-const DICHOS = {
+const DICHOS_ES = {
   casual: ['es ligero para llevarlo a diario',
            'aguanta una jornada de oficina sin cansar',
            'se lleva bien todos los días'],
@@ -1010,6 +1012,55 @@ const DICHOS = {
             'sigue puesto cuando acaba el día',
             'no hay que reponerlo a media tarde']
 };
+
+/*  Lo mismo en inglés, y con la misma regla: cada cláusula en minúscula, sin
+ *  comas ni conjunciones dentro. La regla no es decorativa —la capa de
+ *  presentación las cose con "and"— y en inglés aprieta más: basta un "and"
+ *  dentro para que la frase final tenga dos seguidos.
+ *
+ *  Van sin sujeto y esa es la regla dura del bloque. El español la aguanta
+ *  solo —"es ligero para llevarlo a diario" ya se entiende— pero el ingles
+ *  no: sin sujeto delante, "is light enough to wear every day" es un
+ *  fragmento, no una frase. Por eso `advice()` antepone "It" al encadenarlas,
+ *  y por eso ninguna puede traer el suyo: "heat does not make it cloying"
+ *  daba "It heat does not make it cloying". */
+const DICHOS_EN = {
+  casual: ['is light enough to wear every day',
+           'holds up through an office day without wearing you out',
+           'works any day of the week'],
+  date:   ['is the kind people remember',
+           'works up close, which is where it counts on a date',
+           'has that something that stays with people'],
+  party:  ['has the presence for a long night',
+           'does not fade halfway through the night',
+           'is built for the hours when everything picks up'],
+  heat:   ['does not turn heavy in the heat',
+           'shrugs off the heat',
+           'stays fresh when the sun is punishing'],
+  cool:   ['opens up better once the temperature drops',
+           'gives more in the cold',
+           'takes to cold air'],
+  close:  ['stays close to the skin',
+           'is caught by whoever comes near you, not the whole room',
+           'keeps to your own space'],
+  proyecta: ['leaves a trail as you pass',
+             'walks into a room before you do',
+             'carries across a room, which is what you asked for'],
+  arabic: ['comes from Arabian perfumery, just as you wanted',
+           'is from an Arabic house, as you asked',
+           'comes from the Arabic side of the catalogue, which is where you looked'],
+  designer: ['is from a designer house, just as you wanted',
+             'is designer perfumery, as you asked',
+             'comes from the designer side, which is where you looked'],
+  light:  ['can be topped up mid-afternoon without building up',
+           'takes a mid-afternoon refresh without turning cloying',
+           'never piles up on you however often you reapply'],
+  lasting: ['stays with you all day',
+            'is still there when the day ends',
+            'needs no topping up mid-afternoon']
+};
+
+const DICHOS = IDIOMA === 'en' ? DICHOS_EN : DICHOS_ES;
 
 /**
  * Explica el match en lenguaje de cliente, no en nombres de variable.
@@ -1076,12 +1127,19 @@ export function reasons(p, a) {
    *  que empiece con el mismo verbo que la siguiente. Sin esto salia "Es
    *  amaderado con aromatico debajo y ES ligero para llevarlo a diario" en el
    *  8% de los parrafos. */
-  const ac = (p.accords || []).slice(0, 2).map(etiquetaDeNota);
+  /*  `palabra` traduce el acorde si toca. El dato sigue en español —es la
+   *  clave del color y de la ilustracion— y solo cambia lo que se lee. */
+  const ac = (p.accords || []).slice(0, 2)
+    .map(x => palabra(etiquetaDeNota(x), IDIOMA, true));
   if (ac.length >= 2) {
     /*  Sin "y" ni comas dentro: es la regla de todas las clausulas y esta la
      *  rompia. Salia "abre fresco Y se asienta en limpio Y se lleva bien
      *  todos los dias", tres conjunciones en una linea. */
-    const formas = [
+    const formas = IDIOMA === 'en' ? [
+      `opens ${ac[0]} over a ${ac[1]} base`,
+      `is ${ac[0]} with ${ac[1]} underneath`,
+      `smells ${ac[0]} over ${ac[1]}`
+    ] : [
       `abre ${ac[0]} sobre un fondo ${ac[1]}`,
       `es ${ac[0]} con ${ac[1]} debajo`,
       `huele ${ac[0]} sobre ${ac[1]}`
@@ -1092,11 +1150,15 @@ export function reasons(p, a) {
     const pool = libres.length ? libres : formas;
     out.unshift(pool[hashString(semilla + '|acorde') % pool.length]);
   } else if (ac.length === 1) {
-    out.unshift(`huele sobre todo ${ac[0]}`);
+    out.unshift(IDIOMA === 'en'
+      ? `smells mostly ${ac[0]}`
+      : `huele sobre todo ${ac[0]}`);
   }
 
   // Ningun resultado puede aparecer sin una explicacion.
-  if (!out.length) out.push('encaja por el conjunto de tus respuestas');
+  if (!out.length) out.push(IDIOMA === 'en'
+    ? 'fits the whole of what you told us'
+    : 'encaja por el conjunto de tus respuestas');
 
   return out.slice(0, 4);
 }
@@ -1128,15 +1190,15 @@ export function bubbles(p, a = {}) {
   // `lasts` es la duracion medida; `conc` es lo que dice el frasco. Se
   // prefiere la medida, igual que hace el motor al puntuar.
   const dura = p.lasts || (p.conc === 'max' ? 'lasting' : p.conc);
-  if (p.conc === 'max')          add('Rinde muchísimo.');
-  else if (dura === 'lasting')   add('Dura muchísimo.');
-  else if (dura === 'light')     add('Ligero, no cansa.');
+  if (p.conc === 'max')          add(t('bRinde'));
+  else if (dura === 'lasting')   add(t('bDura'));
+  else if (dura === 'light')     add(t('bLigero'));
 
   // --- 2. momento ---
   const DEL_MOMENTO = {
-    party:  { etiquetas: ['night', 'party'],    frase: 'Ideal para la noche.' },
-    date:   { etiquetas: ['date'],              frase: 'Ideal para una cita.' },
-    casual: { etiquetas: ['daily', 'office'],   frase: 'Ideal para el día a día.' }
+    party:  { etiquetas: ['night', 'party'],    frase: t('bNoche') },
+    date:   { etiquetas: ['date'],              frase: t('bCita') },
+    casual: { etiquetas: ['daily', 'office'],   frase: t('bDiario') }
   };
   const pedido = DEL_MOMENTO[a.occasion];
   if (pedido && pedido.etiquetas.some(tiene)) add(pedido.frase);
@@ -1146,12 +1208,15 @@ export function bubbles(p, a = {}) {
   }
 
   // --- 3. lo que quede, si alguna de las dos anteriores no salio ---
-  if (tiene('strong') || tiene('intense')) add('Deja estela.');
-  if (tiene('soft'))                       add('Se queda cerca.');
-  if (tiene('premium'))                    add('Huele carísimo.');
-  if (tiene('heat'))                       add('Aguanta el calor.');
-  if (p.school === 'arabic')               add('Perfumería árabe.');
-  if (p.accords && p.accords[0])           add('Huele ' + p.accords[0] + '.');
+  if (tiene('strong') || tiene('intense')) add(t('bEstela'));
+  if (tiene('soft'))                       add(t('bCerca'));
+  if (tiene('premium'))                    add(t('bCarisimo'));
+  if (tiene('heat'))                       add(t('bCalor'));
+  if (p.school === 'arabic')               add(t('bArabe'));
+  /*  El acorde se traduce al pintarlo, como en todas partes: el dato de
+   *  `p.accords` sigue en español porque es la clave de su color. */
+  if (p.accords && p.accords[0])
+    add(t('bHuele', { a: palabra(etiquetaDeNota(p.accords[0]), IDIOMA, true) }));
 
   return out.slice(0, 2);
 }

@@ -58,7 +58,7 @@ const FAMILIAS = [
 const NEUTRA = '#d6cec1';
 
 /** Minusculas y sin acentos, para que el cotejo no dependa de la tilde. */
-const pelado = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+export const pelado = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 const casa = (n, clave) => clave.startsWith('=')
   ? n === pelado(clave.slice(1))

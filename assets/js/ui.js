@@ -10,6 +10,20 @@ import { capturar } from './captura.js';
 import { trackEvent, trackMatch, trackNewSession, trackSetTester,
          trackVote, trackComment, trackId, trackSid } from './track.js';
 import { colorDeNota, imagenDeNota, imagenDeAcorde, etiquetaDeNota } from './notas.js';
+import { palabra } from './vocabulario.js';
+import { IDIOMA, t, unir, numero, cambiarIdioma } from './idioma.js';
+
+/**
+ * Como se escribe una nota o un acorde en la lengua que se esta pintando.
+ *
+ * `etiquetaDeNota` le pone la tilde que el catalogo no trae y `palabra` lo
+ * traduce si toca. El dato de origen NO cambia: sigue en español porque es
+ * la clave del color y de la ilustracion. Aqui solo se decide como se lee.
+ *
+ * `esAcorde` importa: siete palabras —cereza, rosa, coco, vainilla, cacao,
+ * almendra, cafe— son nota y acorde a la vez y no significan lo mismo.
+ */
+const leible = (x, esAcorde = false) => palabra(etiquetaDeNota(x), IDIOMA, esAcorde);
 
 /* ------------------------------------------------------------- paleta ---- */
 
@@ -20,10 +34,9 @@ function sigGradient(p) {
 
 /* -------------------------------------------------------------- estado ---- */
 
-const NUMBER_WORDS = {
-  5: 'cinco', 6: 'seis', 7: 'siete', 8: 'ocho', 9: 'nueve',
-  10: 'diez', 11: 'once', 12: 'doce'
-};
+/*  El numero de preguntas, escrito. Vive en el diccionario porque en ingles
+ *  no es solo otra palabra: va en mayuscula dentro del titular ("Eight
+ *  questions") y en minuscula en el parrafo, y `numero()` resuelve las dos. */
 
 const state = {
   step: 0,          // 0 = portada, 1..N = preguntas, N+1 = resultado
@@ -45,7 +58,7 @@ function cache() {
   ['bloom', 'topbar', 'backBtn', 'skipBtn', 'trackFill',
    'track', 'heroView', 'quizView', 'resultView',
    'qCol', 'eyebrow', 'qtitle', 'helper', 'pills', 'confirmBtn', 'profile',
-   'resultBody', 'startBtn'].forEach(id => { el[id] = document.getElementById(id); });
+   'resultBody', 'startBtn', 'langBtn'].forEach(id => { el[id] = document.getElementById(id); });
 }
 
 /* ------------------------------------------------------------- utilidad --- */
@@ -283,7 +296,7 @@ function renderQuestion() {
     const hint = (o.hint && !motivo) ? `<button class="hint-badge" type="button"
               data-act="hint" data-hint="${esc(o.hint)}"
               aria-expanded="false"
-              aria-label="Qué significa ${esc(o.label)}">?</button>` : '';
+              aria-label="${esc(t('queSignifica', { que: o.label }))}">?</button>` : '';
     return `<div class="opt${motivo ? ' is-agotada' : ''}" style="--i:${i}">
               <button class="pill" aria-pressed="${on}"
                 ${motivo ? 'disabled aria-disabled="true"' : ''}
@@ -335,7 +348,7 @@ function updateConfirmLabel() {
   const q = QUESTIONS[state.step - 1];
   const picked = state.answers[q.key];
   const n = Array.isArray(picked) ? picked.length : 0;
-  el.confirmBtn.textContent = n ? `Ver mi match (${n})` : 'Ver mi match';
+  el.confirmBtn.textContent = n ? `${t('verMiMatch')} (${n})` : t('verMiMatch');
 }
 
 function pick(key, value, multi) {
@@ -501,18 +514,19 @@ function renderNombre() {
   el.skipBtn.hidden = true;
   if (String(el.qCol.dataset.phase || '').startsWith('out-')) el.qCol.dataset.phase = '';
 
-  el.eyebrow.textContent = 'Antes de empezar';
-  el.qtitle.textContent = '¿Cómo te llamas?';
-  el.helper.textContent = 'Para guardar tu resultado y que no se mezcle con el de otra persona.';
+  el.eyebrow.textContent = t('nombreEyebrow');
+  el.qtitle.textContent = t('nombreTitulo');
+  el.helper.textContent = t('nombreAyuda');
   el.confirmBtn.hidden = true;
 
   el.pills.className = 'pills';
   el.pills.innerHTML = `
     <form class="name-form" autocomplete="off">
       <input class="name-input" id="nombreInput" type="text" name="nombre"
-             maxlength="40" placeholder="Tu nombre" aria-label="Tu nombre"
+             maxlength="40" placeholder="${esc(t('nombrePlaceholder'))}"
+             aria-label="${esc(t('nombrePlaceholder'))}"
              autocapitalize="words" enterkeyhint="go">
-      <button class="confirm" type="submit" disabled>Continuar</button>
+      <button class="confirm" type="submit" disabled>${esc(t('continuar'))}</button>
     </form>`;
 
   const form = el.pills.querySelector('.name-form');
@@ -597,7 +611,7 @@ function reset() {
  * Y ninguna repite lo que dice el aviso. Aqui va el veredicto; abajo, que
  * falla; y debajo, por que. Tres capas, sin solaparse.
  */
-const APERTURAS = {
+const APERTURAS_ES = {
   // No falla nada. Se puede afirmar sin reservas, y es el unico caso.
   todo: [
     'Con lo que nos contaste, para nosotros no hay duda: es este.',
@@ -629,6 +643,48 @@ const APERTURAS = {
     'No tenemos lo tuyo ahora mismo. Te enseñamos lo que más se aproxima.'
   ]
 };
+
+/*  Las mismas cuatro bandas en inglés.
+ *
+ *  Lo que NO se traduce es el tono. Las de "lejos" admiten que no tenemos lo
+ *  que pidió, y en inglés la tentación es suavizarlo con un "unfortunately"
+ *  o un "we'd love to": eso convierte una frase honesta en una disculpa
+ *  comercial. Dicen lo mismo, y se acaban donde se acaban.
+ *
+ *  Cada banda tiene el mismo número de frases que su pareja española por una
+ *  razón concreta: la elección se hace con `hash(semilla) % pool.length`, así
+ *  que un enlace compartido en español y abierto en inglés cae en la frase
+ *  equivalente y no en otra cualquiera. */
+const APERTURAS_EN = {
+  todo: [
+    'From what you told us, there is no doubt for us: this is the one.',
+    'This one meets everything you asked for, point by point.',
+    'If we had to bet on one for you, it would be this.',
+    'What you were after was clear, and this one delivers all of it.',
+    'Of everything we carry, this one answers everything you said.'
+  ],
+  casi: [
+    'This is the one that suits you most, with one caveat.',
+    'It is what we would hand you if you walked in and asked, though it misses one thing.',
+    'It suits you on everything but one detail.',
+    'Of what is in the shop this one is yours, with one but.',
+    'This is the one we would pick for you. It does not meet everything, almost.'
+  ],
+  cerca: [
+    'It is not exact, but it is the closest we get with what we have.',
+    'It gets the important part right and falls short on two things.',
+    'Of the whole inventory this is the nearest, without meeting all of it.',
+    'You asked for several things and this covers most, not all.'
+  ],
+  lejos: [
+    'You asked for something quite specific and we do not have it. This is the closest thing there is.',
+    'What you are after is a stretch for us. Of the whole inventory, this is the one that strays least.',
+    'This is not what you asked for: it is the closest we can put in front of you today.',
+    'We do not have yours right now. Here is what comes nearest.'
+  ]
+};
+
+const APERTURAS = IDIOMA === 'en' ? APERTURAS_EN : APERTURAS_ES;
 
 /** De cuantos fallos sale cada apertura. */
 const BANDA = n => n === 0 ? 'todo' : n === 1 ? 'casi' : n === 2 ? 'cerca' : 'lejos';
@@ -696,8 +752,7 @@ function motivoDe(key) {
    *  falta y se borro.
    */
   if (por.hay === 0) {
-    return `Ahora mismo no tenemos nada <b>${esc(dicho(key))}</b>
-      para <b>${esc(dicho('person'))}</b>.`;
+    return t('noTenemosNada', { que: esc(dicho(key)), persona: esc(dicho('person')) });
   }
   const c = por.choque;
   if (!c) return '';
@@ -707,9 +762,8 @@ function motivoDe(key) {
    *  falso, que es peor que no decir nada. */
   if (c.quedan > 4) return '';
 
-  const casi = c.quedan === 0 ? 'no van' : 'casi nunca van';
-  return `En lo que tenemos, <b>${esc(dicho(key))}</b> y
-    <b>${esc(dicho(c.clave))}</b> ${casi} juntos.`;
+  const casi = t(c.quedan === 0 ? 'casiNoVan' : 'casiNuncaVan');
+  return t('noVanJuntos', { a: esc(dicho(key)), b: esc(dicho(c.clave)), casi });
 }
 
 function loQueNoCumple(top) {
@@ -735,8 +789,7 @@ function loQueNoCumple(top) {
   const reales = fallos.filter(k => k !== 'person');
 
   const nota = esUnisex
-    ? `<p class="ojo">Pediste <b>${esc(dicho('person'))}</b> y este es
-        <b>unisex</b>, así que también te puede servir.</p>`
+    ? `<p class="ojo">${t('esUnisex', { persona: esc(dicho('person')) })}</p>`
     : '';
 
   if (!reales.length) return nota;
@@ -753,14 +806,11 @@ function loQueNoCumple(top) {
    *  seguir diciendo lo mismo que la opcion de la pregunta. */
   const dichos = reales.map(k => `<b>${esc(dicho(k))}</b>`);
 
-  const lista = dichos.length === 1 ? dichos[0]
-    : dichos.slice(0, -1).join(', ') + ' y ' + dichos[dichos.length - 1];
+  const lista = unir(dichos);
 
-  const cola = dichos.length === 1
-    ? 'Este no lo cumple, pero acierta en todo lo demás.'
-    : dichos.length === 2
-      ? 'Este no cumple ninguna de las dos, pero acierta en el resto.'
-      : 'Este no cumple esas, pero es lo más cercano que tenemos.';
+  const cola = t(dichos.length === 1 ? 'colaUna'
+              : dichos.length === 2 ? 'colaDos'
+              : 'colaVarias');
 
   /*  El motivo se da de la que MAS pesa de las que fallan: es la que mas le
    *  va a doler y la que mas explicacion merece. El genero no entra, por lo
@@ -769,7 +819,7 @@ function loQueNoCumple(top) {
   const motivo = motivoDe(peor);
 
   return nota +
-         `<p class="ojo">Pediste ${lista}. ${cola}</p>` +
+         `<p class="ojo">${t('pediste', { lista, cola })}</p>` +
          (motivo ? `<p class="ojo-por">${motivo}</p>` : '');
 }
 
@@ -797,10 +847,21 @@ function advice(top) {
    *
    *  Las clausulas vienen del motor sin conjunciones dentro, asi que se
    *  pueden unir sin que choquen las "y". */
-  const usadas = rs.slice(0, 2);
-  const ult = usadas.pop();
-  const frase = usadas.length ? usadas.join(', ') + ' y ' + ult : ult;
-  return apertura + ' ' + frase.charAt(0).toUpperCase() + frase.slice(1) + '.';
+  /*  `unir` sabe si la lengua lleva coma de Oxford; aqui solo se decide
+   *  cuantas clausulas entran. */
+  const frase = unir(rs.slice(0, 2));
+
+  /*  El sujeto, que en ingles no se puede callar.
+   *
+   *  Las clausulas del motor vienen sin sujeto —"es ligero para llevarlo a
+   *  diario"— porque el español lo lleva dentro del verbo. El ingles no: la
+   *  misma clausula suelta da "Is light enough to wear every day", que es un
+   *  fragmento. Se le pone "It" delante y queda una frase.
+   *
+   *  En español se sigue capitalizando la primera letra y ya. */
+  return IDIOMA === 'en'
+    ? `${apertura} It ${frase}.`
+    : `${apertura} ${frase.charAt(0).toUpperCase() + frase.slice(1)}.`;
 }
 
 /**
@@ -825,7 +886,7 @@ function faltantes() {
   const top = engine.rankList(candidatos, state.answers, 3);
   if (!top.length) return '';
   return `<section class="gap">
-    <p class="gap-title">Lo que pide tu perfil y no tenemos</p>
+    <p class="gap-title">${esc(t('gapTitulo'))}</p>
     <ul class="gap-list">${top.map(p => `
       <li>
         <a class="gap-row" data-act="fra" data-sku="${esc(p.sku)}" target="_blank" rel="noopener"
@@ -843,9 +904,7 @@ function faltantes() {
           <span class="gap-score">${p.score}%</span>
         </a>
       </li>`).join('')}</ul>
-    <p class="gap-foot">Estos tres también irían contigo, pero ahora mismo no los tenemos aquí.
-      Ábrelos si quieres leer más sobre cada uno, y si alguno te interesa,
-      dínoslo y vemos cómo conseguírtelo.</p>
+    <p class="gap-foot">${esc(t('gapPie'))}</p>
   </section>`;
 }
 
@@ -869,7 +928,7 @@ function breadcrumb() {
               <span class="crumb-v">${esc(texto)}</span></button>`;
   }).filter(Boolean).join('');
   return `<section class="crumbs-wrap">
-    <p class="crumbs-title">Lo que nos dijiste<span class="crumbs-foot">toca para cambiar</span></p>
+    <p class="crumbs-title">${esc(t('crumbsTitulo'))}<span class="crumbs-foot">${esc(t('crumbsPie'))}</span></p>
     <div class="crumbs">${items}</div>
   </section>`;
 }
@@ -1033,12 +1092,11 @@ function breakdownBody(top) {
   const neutras = filas.filter(f => f.neutral)
     .map(f => DIMENSION_LABELS[f.key] || f.key);
   return `<div class="bd-body">
-      <p class="bd-intro">Esto es lo que pesó cada cosa que nos dijiste.</p>
+      <p class="bd-intro">${esc(t('bdIntro'))}</p>
       <ul class="bd-list">${cuerpo}</ul>
-      ${sinCumplir.length ? `<p class="bd-note">Si eso que no cumple te importa,
-        cambia esa respuesta abajo, en «lo que nos dijiste», y buscamos otra vez.</p>` : ''}
-      ${neutras.length ? `<p class="bd-note">No marcaste preferencia en: ${
-        neutras.join(' y ').toLowerCase()}. Ahí miramos de todo.</p>` : ''}
+      ${sinCumplir.length ? `<p class="bd-note">${esc(t('bdNota'))}</p>` : ''}
+      ${neutras.length ? `<p class="bd-note">${esc(t('bdNeutras', {
+        lista: unir(neutras.map(x => x.toLowerCase())) }))}</p>` : ''}
   </div>`;
 }
 
@@ -1307,10 +1365,10 @@ function renderResult(orden, opts = {}) {
     }
   el.resultBody.innerHTML = `
       <div class="empty rise">
-        <h2 class="qtitle">No encontramos nada con ese perfil.</h2>
-        <p>El filtro de género dejó muy pocos candidatos. Cambia esa respuesta y volvemos a calcular.</p>
+        <h2 class="qtitle">${esc(t('sinNadaTitulo'))}</h2>
+        <p>${esc(t('sinNadaTexto'))}</p>
         <div class="result-actions">
-          <button class="confirm" data-act="reset">Empezar de nuevo</button>
+          <button class="confirm" data-act="reset">${esc(t('empezarDeNuevo'))}</button>
         </div>
       </div>`;
     syncUrl();
@@ -1387,7 +1445,7 @@ function renderResult(orden, opts = {}) {
                  cacheperfume.com y asi es como la busca la gente. Aqui
                  ponia "cacheperfumes". -->
             <b>cacheperfume</b>
-            <small>Tu match</small>
+            <small>${esc(t('tuMatch'))}</small>
           </span>
           <span class="post-more" aria-hidden="true"><i></i><i></i><i></i></span>
         </div>
@@ -1404,7 +1462,7 @@ function renderResult(orden, opts = {}) {
               ${tiras.map(n => `<span class="shot-nota">
                 <img src="${esc(imagenDeNota(n))}" alt="" loading="lazy"
                      onerror="this.closest('.shot-nota').remove()">
-                <b>${esc(etiquetaDeNota(n))}</b>
+                <b>${esc(leible(n))}</b>
               </span>`).join('')}
             </div>` : '';
           })()}
@@ -1423,7 +1481,7 @@ function renderResult(orden, opts = {}) {
         <div class="post-bar">
           <span class="post-ico post-like" aria-hidden="true">${ICO.corazon}</span>
           <button class="post-ico post-coment" data-act="comentar" type="button"
-                  aria-label="Deja tu feedback">${ICO.comentario}</button>
+                  aria-label="${esc(t('comentarioDeja'))}">${ICO.comentario}</button>
           <span class="post-ico" aria-hidden="true">${ICO.enviar}</span>
 
           <!--  El campo vive DENTRO de la barra, en el hueco que ya quedaba
@@ -1434,10 +1492,10 @@ function renderResult(orden, opts = {}) {
                 derecha y ya no necesita el margin-left:auto de antes. -->
           <form class="coment-form" id="comentForm" hidden>
             <input class="coment-input" id="comentInput" type="text" maxlength="2000"
-                   placeholder="Añade un comentario…" aria-label="Tu comentario"
+                   placeholder="${esc(t('comentarioPlaceholder'))}" aria-label="${esc(t('comentarioTuyo'))}"
                    autocomplete="off">
             <button class="coment-send" id="comentSend" type="submit"
-                    aria-label="Publicar comentario">${ICO.enviar}</button>
+                    aria-label="${esc(t('comentarioPublicar'))}">${ICO.enviar}</button>
           </form>
 
           <span class="post-ico post-save" aria-hidden="true">${ICO.guardar}</span>
@@ -1463,7 +1521,7 @@ function renderResult(orden, opts = {}) {
                 <path d="M15 20 8 26.4 15.8 29"/>
               </g>
             </svg>
-            <span class="fb-tip-txt">Deja tu feedback</span>
+            <span class="fb-tip-txt">${esc(t('comentarioDeja'))}</span>
           </div>
         </div>
 
@@ -1481,7 +1539,7 @@ function renderResult(orden, opts = {}) {
       <a class="accion accion-fuerte" data-act="shop" data-sku="${esc(top.sku)}"
          href="${top.url ? esc(top.url)
             : 'https://www.cacheperfume.com/search?q=' + encodeURIComponent(top.brand + ' ' + cleanName(top))}"
-         target="_blank" rel="noopener">Consíguelo en Caché${ICO.flecha}</a>
+         target="_blank" rel="noopener">${esc(t('consiguelo'))}${ICO.flecha}</a>
       </div>
       </div>
 
@@ -1489,8 +1547,8 @@ function renderResult(orden, opts = {}) {
       <div class="flip" id="flipCard">
         <div class="flip-in">
           <section class="face face-a">
-            <p class="eyebrow">Tu match</p>
-            <h2 class="side-title">Esto es lo que buscábamos.</h2>
+            <p class="eyebrow">${esc(t('tuMatch'))}</p>
+            <h2 class="side-title">${esc(t('loQueBuscabamos'))}</h2>
             <p class="match-brand">${esc(top.brand)}</p>
             <h3 class="match-name">${enDosLineas(cleanName(top))}</h3>
             <p class="match-score">
@@ -1518,12 +1576,11 @@ function renderResult(orden, opts = {}) {
                  mientras carga, y lo que queda si algun acorde nuevo llega sin
                  imagen. Ver notas.js. -->
             ${top.accords?.length ? `<div class="acordes">
-              <p class="acordes-k">Acordes<button class="acordes-ayuda" type="button"
+              <p class="acordes-k">${esc(t('acordes'))}<button class="acordes-ayuda" type="button"
                     aria-describedby="acordesTip">?</button><span class="acordes-tip"
-                    id="acordesTip" role="note">A qué huele en conjunto, no sus ingredientes
-                    sueltos. Van del que más se nota al que menos.</span></p>
+                    id="acordesTip" role="note">${esc(t('acordesTip'))}</span></p>
               <div class="notas" tabindex="0" role="group"
-                 aria-label="Lo que más se nota de ${esc(cleanName(top))}">
+                 aria-label="${esc(t('loQueMasSeNota', { que: cleanName(top) }))}">
               ${top.accords.map(n => {
                 const ilus = imagenDeAcorde(n);
                 return `
@@ -1531,7 +1588,7 @@ function renderResult(orden, opts = {}) {
                 <span class="nota-img${ilus ? ' has-foto' : ''}" style="--nota-bg:${colorDeNota(n)}">${
                   ilus ? `<img src="${esc(ilus)}" alt="" loading="lazy"
                            onerror="this.closest('.nota-img').classList.remove('has-foto'); this.remove()">` : ''}</span>
-                <span class="nota-k">${esc(etiquetaDeNota(n))}</span>
+                <span class="nota-k">${esc(leible(n, true))}</span>
               </span>`; }).join('')}
               </div>
             </div>` : ''}
@@ -1540,20 +1597,20 @@ function renderResult(orden, opts = {}) {
               <p class="rate-k">
                 <span data-rate-k aria-live="polite">${VOTO_TXT.limpio}</span>
                 <button class="rate-edit" type="button" data-act="rate-edit"
-                        hidden>Modificar</button>
+                        hidden>${esc(t('votoModificar'))}</button>
               </p>
-              <div class="stars" role="group" aria-label="Valora este match">
+              <div class="stars" role="group" aria-label="${esc(t('votoValora'))}">
                 ${[1, 2, 3, 4, 5].map(n => `
                 <button class="star-btn" data-act="rate" data-n="${n}"
                         aria-label="${n} de 5">${ICO.estrella}</button>`).join('')}
               </div>
             </div>
 
-            <button class="cta" data-act="share">Compartir mi match <span aria-hidden="true">→</span></button>
+            <button class="cta" data-act="share">${esc(t('compartirMiMatch'))} <span aria-hidden="true">→</span></button>
           </section>
 
           <section class="face face-b" aria-hidden="true"><div class="face-scroll">
-            <p class="face-k">Por qué este y no otro</p>
+            <p class="face-k">${esc(t('porQueEsteYNoOtro'))}</p>
             ${breakdownBody(top)}
           </div></section>
         </div>
@@ -1562,17 +1619,16 @@ function renderResult(orden, opts = {}) {
            compartir. Asi la columna gana alto y "Consiguelo en Cache" se
            queda solo a la izquierda, a la altura del ultimo. -->
       <button class="cta-sec flip-btn" data-act="flip" aria-expanded="false"
-              aria-controls="flipCard">${ICO.girar}¿Por qué este?</button>
-      <button class="cta-sec" data-act="reset">${ICO.girar}Hacer otro match</button>
+              aria-controls="flipCard">${ICO.girar}${esc(t('porQueEste'))}</button>
+      <button class="cta-sec" data-act="reset">${ICO.girar}${esc(t('hacerOtroMatch'))}</button>
       </div>
     </div>
 
 
     ${otras.length ? `
     <section class="otras rise" style="--i:3" aria-labelledby="otrasK">
-      <p class="eyebrow" id="otrasK">Estos también te quedan</p>
-      <p class="otras-nota">Cada uno huele distinto y es de otra marca. Toca el
-         que quieras para verlo arriba.</p>
+      <p class="eyebrow" id="otrasK">${esc(t('tambienTeQuedan'))}</p>
+      <p class="otras-nota">${esc(t('otrasNota'))}</p>
       <div class="otras-fila">
         ${(() => { const dichos = new Set(); return otras.map(o => `
         <button class="otra" data-act="promote" data-sku="${esc(o.sku)}">
@@ -1586,7 +1642,7 @@ function renderResult(orden, opts = {}) {
           <span class="otra-nombre">${esc(cleanName(o))}</span>
           <span class="otra-pie">
             <b>${o.score}%</b>
-            <em>${esc(etiquetaDeNota(distingue(o, top, dichos)))}</em>
+            <em>${esc(leible(distingue(o, top, dichos), true))}</em>
           </span>
         </button>`).join(''); })()}
       </div>
@@ -1607,8 +1663,8 @@ function renderResult(orden, opts = {}) {
           composicion acaba justo en el borde de la ventana y no deja ninguna
           pista. Dice CUANTOS hay, no un "desliza" generico, y se va en
           cuanto la persona baja. -->
-    ${hayMas ? `<button class="hay-mas" data-act="bajar" aria-label="Ver las otras propuestas">
-      <span>Otros ${hayMas} que también te quedan</span>
+    ${hayMas ? `<button class="hay-mas" data-act="bajar" aria-label="${esc(t('verOtras'))}">
+      <span>${esc(t('otrosQueQuedan', { n: hayMas }))}</span>
       ${ICO.abajo}
     </button>` : ''}
 `;
@@ -1977,13 +2033,13 @@ async function enviarComentario(e) {
     input.placeholder = 'Comentario enviado';
     send.classList.remove('listo');
     eco.className = 'coment-eco';
-    eco.textContent = 'Gracias, lo leemos todo.';
+    eco.textContent = t('comentarioGracias');
     trackEvent('comentario_enviado', { payload: { largo: texto.length } });
   } else {
     send.disabled = false;
     input.disabled = false;
     eco.className = 'coment-eco mal';
-    eco.textContent = 'No se pudo enviar. Inténtalo de nuevo.';
+    eco.textContent = t('comentarioFallo');
   }
 }
 
@@ -2038,14 +2094,17 @@ function headsUp(list, a) {
   const ajenos = list.filter(p => p.school && p.school !== a.school).length;
   if (!ajenos) return '';
 
-  const pedido = a.school === 'designer' ? 'de diseñador' : 'árabes';
-  const otros = a.school === 'designer' ? 'árabes' : 'de diseñador';
-  const cuantos = ajenos === 1 ? 'uno' : ajenos === list.length ? 'todos' : `${ajenos}`;
+  const pedido = t(a.school === 'designer' ? 'escuelaDisenador' : 'escuelaArabes');
+  const otros  = t(a.school === 'designer' ? 'escuelaArabes' : 'escuelaDisenador');
 
-  return `<p class="heads-up">Nuestra selección ${pedido} es más reducida, así que
-    ${cuantos === 'uno' ? 'completamos con uno' : `completamos con ${cuantos}`}
-    ${otros} que cumplen todo lo demás que nos pediste. <b>Siguen encajando
-    con tu perfil</b>, pero son del otro tipo de casa.</p>`;
+  /*  La frase entera cambia segun cuantos sean, no solo la cifra: en ingles
+   *  un "one" arrastra el singular del sustantivo y del verbo, y un "all"
+   *  pide otra construccion. En español las tres salen iguales. */
+  const clave = ajenos === 1 ? 'escuelaUno'
+              : ajenos === list.length ? 'escuelaTodos'
+              : 'escuelaVarios';
+
+  return `<p class="heads-up">${t(clave, { pedido, cuantos: ajenos, otros })}</p>`;
 }
 
 /* --------------------------------------------------------------- voto ---- */
@@ -2056,10 +2115,10 @@ function headsUp(list, a) {
  *  de contenta y la persona creia haber votado. Por eso "guardada" no se
  *  escribe hasta que el POST vuelve bien. */
 const VOTO_TXT = {
-  limpio:    '¿Qué te parece este match?',
-  guardando: 'Guardando tu voto…',
-  guardado:  'Votación guardada',
-  fallo:     'No se pudo guardar tu voto'
+  limpio:    t('votoLimpio'),
+  guardando: t('votoGuardando'),
+  guardado:  t('votoGuardado'),
+  fallo:     t('votoFallo')
 };
 
 /* La ultima fila mandada, para que "Reintentar" no tenga que reconstruirla. */
@@ -2176,7 +2235,7 @@ function estadoVoto(fase) {
   if (!ed) return;
   // Mientras guarda no se ofrece salida: todavia no hay nada que modificar.
   ed.hidden = fase === 'limpio' || fase === 'guardando';
-  ed.textContent  = fase === 'fallo' ? 'Reintentar' : 'Modificar';
+  ed.textContent  = t(fase === 'fallo' ? 'votoReintentar' : 'votoModificar');
   ed.dataset.act  = fase === 'fallo' ? 'rate-retry' : 'rate-edit';
 }
 
@@ -2375,7 +2434,7 @@ async function share() {
     const b = btn();
     if (!b) return;
     b.textContent = txt;
-    if (ms) setTimeout(() => { const n = btn(); if (n) n.textContent = 'Compartir'; }, ms);
+    if (ms) setTimeout(() => { const n = btn(); if (n) n.textContent = t('compartir'); }, ms);
   };
 
   const list = state.shown.length ? state.shown : engine.rank(state.answers, 4);
@@ -2387,7 +2446,7 @@ async function share() {
     option_value: top.sku,
     payload: { nombre: cleanName(top), marca: top.brand, url }
   });
-  say('Creando…', 0);
+  say(t('creando'), 0);
 
   /*  Lo que se comparte es LA PANTALLA, capturada tal cual: la maqueta de
    *  escritorio en escritorio y la de movil en movil.
@@ -2416,9 +2475,9 @@ async function share() {
     // Suele ser un canvas contaminado: alguna foto no permitio CORS.
     console.error('No se pudo capturar la pantalla:', err);
     if (navigator.clipboard) {
-      try { await navigator.clipboard.writeText(url); say('Enlace copiado'); return; } catch {}
+      try { await navigator.clipboard.writeText(url); say(t('enlaceCopiado')); return; } catch {}
     }
-    say('No se pudo crear');
+    say(t('noSePudoCrear'));
     return;
   }
 
@@ -2461,16 +2520,16 @@ async function share() {
        *  Sin `url` aparte: los enlaces ya van dentro del texto y algunas apps
        *  los pegaban dos veces. */
       await navigator.share({ files: [file], text });
-      say('Compartir', 0);
+      say(t('compartir'), 0);
       return;
     } catch (err) {
-      if (err && err.name === 'AbortError') { say('Compartir', 0); return; }
+      if (err && err.name === 'AbortError') { say(t('compartir'), 0); return; }
       // Cualquier otro fallo cae al panel, que funciona en todas partes.
     }
   }
 
   mostrarTarjeta(blob, url, top);
-  say('Compartir', 0);
+  say(t('compartir'), 0);
 }
 
 /**
@@ -2523,7 +2582,7 @@ function montarHistoria() {
   quien.style.cssText = 'display:block;line-height:1.15;';
   quien.innerHTML = `
     <b style="display:block;font-size:.75rem;font-weight:600;color:#1c1a18;">cacheperfume</b>
-    <small style="display:block;font-size:.625rem;color:#6f6a63;">Tu match</small>`;
+    <small style="display:block;font-size:.625rem;color:#6f6a63;">${esc(t('tuMatch'))}</small>`;
   cab.appendChild(quien);
   caja.appendChild(cab);
 
@@ -2629,7 +2688,7 @@ function montarHistoria() {
                      background:${colorDeNota(a)};">${
           img ? `<img src="${esc(img)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">` : ''}</span>
         <span style="font-size:.5rem;color:#3d3a36;text-align:center;line-height:1.1;
-                     text-transform:capitalize;">${esc(etiquetaDeNota(a))}</span>
+                     text-transform:capitalize;">${esc(leible(a, true))}</span>
       </span>`;
     }).join('');
     texto.appendChild(fila);
@@ -2749,7 +2808,7 @@ function bloqueDeRespuestas() {
   caja.innerHTML = `
     <p style="margin:0 0 .85rem;font-size:.6875rem;font-weight:500;
               letter-spacing:.18em;text-transform:uppercase;color:#9a958c;">
-      Lo que nos dijiste</p>
+      ${esc(t('historiaDijiste'))}</p>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
                 gap:.5rem 1.5rem;">
       ${filas.map(([k, v]) => `
@@ -2786,12 +2845,9 @@ const URL_MATCH = 'https://www.cacheperfume.com/pages/match';
  */
 function mensajeDeCompartir(top) {
   const nombre = top ? cleanName(top) : null;
-  if (!nombre) return `Descubre cuál es tu match en ${URL_MATCH}`;
-  const ficha = top.url
-    ? `, lo puedes conseguir en Caché ${top.url}`
-    : '';
-  return `Conseguí mi match ideal, es el ${nombre}${ficha}. `
-    + `Descubre cuál es el tuyo en ${URL_MATCH}`;
+  if (!nombre) return t('mensajeSinNombre', { url: URL_MATCH });
+  const ficha = top.url ? t('mensajeConFicha', { ficha: top.url }) : '';
+  return t('mensaje', { nombre, ficha, url: URL_MATCH });
 }
 
 function mostrarTarjeta(blob, url, top) {
@@ -2835,31 +2891,31 @@ function mostrarTarjeta(blob, url, top) {
   caja.id = 'tarjetaLienzo';
   caja.setAttribute('role', 'dialog');
   caja.setAttribute('aria-modal', 'true');
-  caja.setAttribute('aria-label', 'Tu match, listo para compartir');
+  caja.setAttribute('aria-label', t('compartirListo'));
   caja.innerHTML = `
-    <button class="tarjeta-x" data-act="cerrar-tarjeta" aria-label="Cerrar">
+    <button class="tarjeta-x" data-act="cerrar-tarjeta" aria-label="${esc(t('cerrar'))}">
       ${SVG('<path d="M18 6 6 18M6 6l12 12"/>')}
     </button>
     <div class="tarjeta-caja">
-      <img class="tarjeta-img" src="${src}" alt="Tu match">
+      <img class="tarjeta-img" src="${src}" alt="${esc(t('compartirAlt'))}">
       <div class="compartir-top">
         ${puedeNativo
           ? `<button class="cta compartir-ppal" type="button" data-act="nativo">
-               Compartir con la imagen</button>`
+               ${esc(t('compartirConImagen'))}</button>`
           : enMarco
             ? `<a class="cta compartir-ppal" href="${esc(location.href)}"
                   target="_blank" rel="noopener" data-act="aparte">
-                 Enviar con la imagen</a>`
+                 ${esc(t('enviarConImagen'))}</a>`
             : ''}
         <p class="compartir-nota">${puedeNativo || enMarco
-          ? 'Se envía la imagen junto al mensaje'
-          : 'Guarda la imagen y adjúntala donde quieras'}</p>
+          ? t('compartirJunto')
+          : t('compartirAdjunta')}</p>
       </div>
       <div class="compartir-mas">
         <a class="cta-sec" href="${src}" download="cache-match.png"
-           data-act="bajar">${REDES.bajar}Guardar imagen</a>
+           data-act="bajar">${REDES.bajar}${esc(t('guardarImagen'))}</a>
         <button class="cta-sec" type="button" data-act="copiar">
-          ${REDES.enlace}Copiar enlace</button>
+          ${REDES.enlace}${esc(t('copiarEnlace'))}</button>
       </div>
       <p class="compartir-eco" id="compartirEco" role="status"></p>
     </div>`;
@@ -2897,14 +2953,13 @@ function mostrarTarjeta(blob, url, top) {
         a.target = '_blank';
         a.rel = 'noopener';
         a.dataset.act = 'aparte';
-        a.textContent = 'Enviar con la imagen';
+        a.textContent = t('enviarConImagen');
         a.addEventListener('click', () => trackEvent('share_abrir_aparte'));
         boton.replaceWith(a);
-        decir('Se abre aparte para poder enviar la imagen');
+        decir(t('compartirAparte'));
       } else {
         boton.remove();
-        decir('Tu navegador no deja compartir archivos. Guarda la imagen y '
-            + 'adjúntala en WhatsApp.');
+        decir(t('compartirSinArchivos'));
       }
       trackEvent('share_nativo_bloqueado');
     }
@@ -2914,14 +2969,14 @@ function mostrarTarjeta(blob, url, top) {
     () => trackEvent('share_abrir_aparte'));
 
   caja.querySelector('[data-act="bajar"]').addEventListener('click', () => {
-    decir('Imagen guardada');
+    decir(t('imagenGuardada'));
     trackEvent('share_red', { option_value: 'bajar' });
   });
 
   caja.querySelector('[data-act="copiar"]').addEventListener('click', () => {
     navigator.clipboard?.writeText(destino)
-      .then(() => decir('Enlace copiado'))
-      .catch(() => decir('No se pudo copiar el enlace'));
+      .then(() => decir(t('enlaceCopiado')))
+      .catch(() => decir(t('noSePudoCopiar')));
     trackEvent('share_red', { option_value: 'enlace' });
   });
 
@@ -2994,7 +3049,7 @@ function bind() {
       const vuelta = card.classList.toggle('is-flipped');
       b.setAttribute('aria-expanded', vuelta ? 'true' : 'false');
       const etiqueta = b.lastChild;   // el nodo de texto, no el icono
-      etiqueta.nodeValue = vuelta ? 'Volver' : '¿Por qué este?';
+      etiqueta.nodeValue = vuelta ? t('volver') : t('porQueEste');
       b.classList.remove('nudge');
       card.classList.remove('is-nudging', 'is-peek');
       clearTimeout(empujon);
@@ -3054,9 +3109,47 @@ function bind() {
 
 /* ----------------------------------------------------------------- boot --- */
 
+/**
+ * Lo poco del HTML que no se puede duplicar como la portada.
+ *
+ * El titulo de la pestana, los `aria-label` de la barra y el boton de
+ * multi-seleccion no admiten dos versiones a la vez: no son texto visible que
+ * el CSS pueda esconder. Se escriben aqui, y en espanol no se toca ninguno
+ * porque el HTML ya trae lo correcto.
+ *
+ * Tambien se monta el selector: ensena el idioma CONTRARIO al activo, que es
+ * lo que el visitante viene a buscar. Aparece siempre, tambien en espanol:
+ * quien entra desde la tienda inglesa y no lee espanol necesita verlo, y
+ * quien no lo necesita no lo mira.
+ */
+function idiomaEnLaPagina() {
+  if (IDIOMA !== 'es') {
+    document.title = t('tituloPagina', { n: QUESTIONS.length });
+    const d = document.querySelector('meta[name="description"]');
+    if (d) d.setAttribute('content', t('metaDescripcion'));
+    if (el.backBtn) el.backBtn.setAttribute('aria-label', t('volver'));
+    if (el.track)   el.track.setAttribute('aria-label', t('progreso'));
+    if (el.skipBtn) el.skipBtn.textContent = t('saltar');
+    if (el.confirmBtn) el.confirmBtn.textContent = t('verMiMatch');
+  }
+
+  const b = el.langBtn;
+  if (!b) return;
+  const otro = IDIOMA === 'en' ? 'es' : 'en';
+  b.textContent = t('idiomaOtro');
+  b.setAttribute('aria-label', t('idiomaCambiar'));
+  b.setAttribute('lang', otro);
+  b.hidden = false;
+  b.addEventListener('click', () => {
+    trackEvent('idioma_cambiado', { payload: { de: IDIOMA, a: otro } });
+    cambiarIdioma(otro);
+  });
+}
+
 async function boot() {
   cache();
   bind();
+  idiomaEnLaPagina();
   // Si esto es una recarga, la pasada sigue: se recuperan sus votos.
   cargarVotos();
 
@@ -3066,11 +3159,14 @@ async function boot() {
    *  parpadeo se veia siempre, porque el HTML solo acierta mientras nadie
    *  agregue ni quite una pregunta. El HTML lleva el valor correcto igual,
    *  para que el primer pintado ya sea el bueno. */
-  const word = NUMBER_WORDS[QUESTIONS.length] || String(QUESTIONS.length);
+  /*  Solo los del idioma activo. La portada lleva las dos versiones en el
+   *  HTML y el CSS esconde la que no toca, pero escondida sigue estando: sin
+   *  este filtro, el titular español oculto acababa diciendo "Eight
+   *  preguntas". No se ve, y por eso mismo nadie lo habria notado. */
+  const mio = IDIOMA === 'en' ? '.solo-es' : '.solo-en';
   document.querySelectorAll('[data-question-word]').forEach(n => {
-    const val = n.hasAttribute('data-cap')
-      ? word[0].toUpperCase() + word.slice(1)
-      : word;
+    if (n.closest(mio)) return;
+    const val = numero(QUESTIONS.length, n.hasAttribute('data-cap'));
     if (n.textContent !== val) n.textContent = val;
   });
 
