@@ -2094,13 +2094,25 @@ function headsUp(list, a) {
   const ajenos = list.filter(p => p.school && p.school !== a.school).length;
   if (!ajenos) return '';
 
-  const pedido = t(a.school === 'designer' ? 'escuelaDisenador' : 'escuelaArabes');
-  const otros  = t(a.school === 'designer' ? 'escuelaArabes' : 'escuelaDisenador');
+  /*  Dos formas de cada escuela, porque la frase las usa en dos sitios que no
+   *  concuerdan igual:
+   *
+   *    `pedido` modifica a "seleccion" y va SIEMPRE en singular.
+   *    `otros`  va detras de un numero y concuerda con el.
+   *
+   *  Con una sola forma salia "Nuestra seleccion ARABES es mas reducida" y
+   *  "completamos con uno ARABES". */
+  const pidioDisenador = a.school === 'designer';
+  const uno = ajenos === 1;
+  const pedido = t(pidioDisenador ? 'escDisenadorSing' : 'escArabeSing');
+  const otros  = pidioDisenador
+    ? t(uno ? 'escArabeSing' : 'escArabePlur')
+    : t(uno ? 'escDisenadorSing' : 'escDisenadorPlur');
 
-  /*  La frase entera cambia segun cuantos sean, no solo la cifra: en ingles
-   *  un "one" arrastra el singular del sustantivo y del verbo, y un "all"
-   *  pide otra construccion. En español las tres salen iguales. */
-  const clave = ajenos === 1 ? 'escuelaUno'
+  /*  La frase entera cambia segun cuantos sean, no solo la cifra: el verbo y
+   *  el demostrativo van con ellos ("que cumple" / "que cumplen"), y cuando
+   *  son todos ya no se "completa" nada, se dice lo que hay. */
+  const clave = uno ? 'escuelaUno'
               : ajenos === list.length ? 'escuelaTodos'
               : 'escuelaVarios';
 

@@ -128,11 +128,18 @@ const ES = {
    *  —es la plantilla de siempre con su cifra— y estan separadas por el
    *  ingles, donde "one Arabic that meet" no es una frase: el numero arrastra
    *  el plural del sustantivo y del verbo. */
-  escuelaUno:        'Nuestra selección {pedido} es más reducida, así que completamos con uno {otros} que cumplen todo lo demás que nos pediste. <b>Siguen encajando con tu perfil</b>, pero son del otro tipo de casa.',
+  escuelaUno:        'Nuestra selección {pedido} es más reducida, así que completamos con uno {otros} que cumple todo lo demás que nos pediste. <b>Sigue encajando con tu perfil</b>, pero es del otro tipo de casa.',
   escuelaVarios:     'Nuestra selección {pedido} es más reducida, así que completamos con {cuantos} {otros} que cumplen todo lo demás que nos pediste. <b>Siguen encajando con tu perfil</b>, pero son del otro tipo de casa.',
-  escuelaTodos:      'Nuestra selección {pedido} es más reducida, así que completamos con todos {otros} que cumplen todo lo demás que nos pediste. <b>Siguen encajando con tu perfil</b>, pero son del otro tipo de casa.',
-  escuelaDisenador:  'de diseñador',
-  escuelaArabes:     'árabes',
+  escuelaTodos:      'Nuestra selección {pedido} es más reducida, así que los que te enseñamos son todos {otros} y cumplen todo lo demás que nos pediste. <b>Siguen encajando con tu perfil</b>, pero son del otro tipo de casa.',
+  /*  Cada escuela en dos formas porque la frase las usa en dos sitios que no
+   *  concuerdan igual: una modifica a «selección» —femenino singular, siempre
+   *  «árabe»— y la otra va detrás de un número y sigue a ese número. Con una
+   *  sola forma salía «Nuestra selección árabes» y «completamos con uno
+   *  árabes». «De diseñador» es invariable y por eso repite. */
+  escDisenadorSing:  'de diseñador',
+  escDisenadorPlur:  'de diseñador',
+  escArabeSing:      'árabe',
+  escArabePlur:      'árabes',
 
   /* --- lo que no tenemos --- */
   gapTitulo:         'Lo que pide tu perfil y no tenemos',
@@ -267,8 +274,13 @@ const EN = {
   escuelaUno:        'Our {pedido} selection is smaller, so we have added one {otros} fragrance that meets everything else you asked for. <b>It still fits your profile</b>, it just comes from the other kind of house.',
   escuelaVarios:     'Our {pedido} selection is smaller, so we have added {cuantos} {otros} fragrances that meet everything else you asked for. <b>They still fit your profile</b>, they just come from the other kind of house.',
   escuelaTodos:      'These are all {otros} fragrances: our {pedido} selection is smaller, and they meet everything else you asked for. <b>They still fit your profile</b>, they just come from the other kind of house.',
-  escuelaDisenador:  'designer',
-  escuelaArabes:     'Arabic',
+  /*  En inglés las cuatro formas coinciden: el plural lo lleva «fragrances»
+   *  dentro de la plantilla, no el adjetivo. Se declaran igual para que la
+   *  frase se arme en los dos idiomas sin preguntar en cuál está. */
+  escDisenadorSing:  'designer',
+  escDisenadorPlur:  'designer',
+  escArabeSing:      'Arabic',
+  escArabePlur:      'Arabic',
 
   /* --- lo que no tenemos --- */
   gapTitulo:         'What your profile asks for and we don’t carry',
