@@ -156,6 +156,7 @@ const ES = {
 
   /* --- el voto --- */
   votoLimpio:        '¿Qué te parece este match?',
+  deAfinidad:        'de afinidad',
   votoGuardando:     'Guardando tu voto…',
   votoGuardado:      'Votación guardada',
   votoFallo:         'No se pudo guardar tu voto',
@@ -297,6 +298,7 @@ const EN = {
 
   /* --- el voto --- */
   votoLimpio:        'What do you think of this match?',
+  deAfinidad:        'match',
   votoGuardando:     'Saving your rating…',
   votoGuardado:      'Rating saved',
   votoFallo:         'We couldn’t save your rating',

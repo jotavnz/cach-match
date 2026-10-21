@@ -21,7 +21,7 @@
   /* --- tinta ------------------------------------------------------------ */
   --ink:        #1c1a18;   /* negro calido, no neutro */
   --ink-soft:   #6f6a63;
-  --ink-faint:  #9a958c;
+  --ink-faint:  #6f6a63;   /* AGT-013: con #9a958c daba 2,55:1 sobre el crema */
 
   /*  El acento de la marca: el nombre del perfume, el boton, las estrellas
    *  y el corazon. Negro, no vino. Es el mismo negro calido de la tinta, a
@@ -42,7 +42,13 @@
   --bg-img:   url('../fondo.jpg');
 
   /* --- tipografia ------------------------------------------------------- */
-  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /*  AGT-003 (QA de la tienda, oct-2026): la misma tipografia que cacheperfume.com. Con Inter 800
+   *  el quiz se veia como otra marca al entrar desde el home. Titulares en DM Sans 500 y la
+   *  palabra de acento en itálica serif (Bodoni Moda), como "A Scent for Every Moment". */
+  --font:  'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --serif: 'Bodoni Moda', 'Times New Roman', Times, serif;
+  --fw-head: 500;   /* titulares (portada, preguntas, resultado) */
+  --fw-name: 700;   /* el nombre del perfume y las cifras */
 
   /* Los seis cuerpos, en su version de telefono. */
   --fs-eyebrow: .8125rem;   /* 13 */

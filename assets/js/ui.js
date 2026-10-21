@@ -1553,7 +1553,7 @@ function renderResult(orden, opts = {}) {
             <h3 class="match-name">${enDosLineas(cleanName(top))}</h3>
             <p class="match-score">
               <b id="scoreNum">0%</b>
-              <span class="score-k">de afinidad</span>
+              <span class="score-k">${esc(t('deAfinidad'))}</span>
             </p>
             <p class="advice">${esc(advice(top))}</p>
             ${loQueNoCumple(top)}

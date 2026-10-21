@@ -296,7 +296,7 @@ html[lang="en"] :where(.solo-es) { display: none; }
 /*  48: interlineado 1.2 y -.02 de tracking, como `.side-title`. */
 .qtitle {
   font-size: var(--fs-title);
-  font-weight: 800;
+  font-weight: var(--fw-head);
   line-height: var(--lh-title);
   letter-spacing: var(--tr-tight);
   max-width: 17ch;
@@ -387,9 +387,12 @@ html[lang="en"] :where(.solo-es) { display: none; }
 }
 
 /*  72: interlineado .99 y sin tracking, como `.match-name`. */
+/* Palabra de acento, como en el home: itálica serif */
+.hero h1 em, .qtitle em { font-family: var(--serif); font-style: italic; font-weight: 600; }
+
 .hero h1 {
   font-size: var(--fs-display);
-  font-weight: 800;
+  font-weight: var(--fw-head);
   line-height: var(--lh-tight);
   letter-spacing: 0;
   max-width: 15ch;
@@ -411,7 +414,7 @@ html[lang="en"] :where(.solo-es) { display: none; }
 }
 .wordmark b {
   font-size: var(--fs-eyebrow);
-  font-weight: 800;
+  font-weight: var(--fw-name);
   letter-spacing: var(--tr-wide);
   text-transform: uppercase;
 }
@@ -704,8 +707,8 @@ html[lang="en"] :where(.solo-es) { display: none; }
 
 .hint-badge {
   flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 2rem;                /* AGT-013: 24px era poco para el dedo */
+  height: 2rem;
   border: 1px solid var(--hairline-mid);
   border-radius: 50%;
   background: transparent;
@@ -1468,7 +1471,7 @@ body.on-result .topbar { display: none; }
 .side-title {
   margin: var(--s-4) 0 var(--s-4);
   font-size: var(--fs-title);
-  font-weight: 800;
+  font-weight: var(--fw-head);
   line-height: var(--lh-title);
   letter-spacing: var(--tr-tight);
   color: var(--tinta);
@@ -1483,7 +1486,7 @@ body.on-result .topbar { display: none; }
 .match-name {
   margin: var(--s-4) 0 0;
   font-size: var(--fs-display);
-  font-weight: 800;
+  font-weight: var(--fw-name);
   line-height: var(--lh-tight);
   letter-spacing: 0;
   text-transform: uppercase;
@@ -1493,18 +1496,18 @@ body.on-result .topbar { display: none; }
   display: flex;
   align-items: baseline;
   gap: var(--s-5);
-  margin: 0;
+  margin: var(--s-3) 0 0;     /* AGT-012: iba pegado al nombre */
 }
 .match-score b {
   font-size: var(--fs-display);
-  font-weight: 800;
+  font-weight: var(--fw-name);
   line-height: var(--lh-tight);
   letter-spacing: 0;
   color: var(--ink);
 }
 .score-k { font-size: var(--fs-lead); color: var(--ink); }
 .advice {
-  margin: var(--s-2) 0 0;
+  margin: var(--s-4) 0 0;     /* AGT-012: el parrafo quedaba pegado al porcentaje */
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   color: var(--ink);
@@ -1877,7 +1880,7 @@ body.on-result .topbar { display: none; }
   box-shadow: inset 0 0 0 .15cqw var(--hairline);
 }
 .post-id b {
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: 3.52cqw;                      /* 24 / 681 */
   font-weight: 600;
   line-height: 1.2;
@@ -1885,7 +1888,7 @@ body.on-result .topbar { display: none; }
   color: var(--tinta);
 }
 .post-id small {
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: 2.94cqw;                      /* 20 / 681 */
   font-weight: 400;
   line-height: 1.2;
@@ -2104,7 +2107,7 @@ body.on-result .topbar { display: none; }
 
   /* --- textos --- */
   #resultView .eyebrow {
-    font-family: 'Inter', var(--font);
+    font-family: var(--font);
     font-size: .9375vw;               /* 18 */
     font-weight: 400;
     letter-spacing: var(--tr-wide);
@@ -2113,16 +2116,16 @@ body.on-result .topbar { display: none; }
     margin: 0;
   }
   .side-title {
-    font-family: 'Inter', var(--font);
+    font-family: var(--font);
     font-size: 2.5vw;                 /* 48 */
-    font-weight: 800;
+    font-weight: var(--fw-head);
     line-height: 1.2;
     letter-spacing: 0;
     color: var(--tinta);
     margin: 1.94vh 0 0;               /* 175-132-22 = 21 */
   }
   .match-brand {
-    font-family: 'Inter', var(--font);
+    font-family: var(--font);
     font-size: .9375vw;
     font-weight: 400;
     letter-spacing: var(--tr-wide);
@@ -2130,9 +2133,9 @@ body.on-result .topbar { display: none; }
     margin-top: 1.85vh;               /* 20 */
   }
   .match-name {
-    font-family: 'Inter', var(--font);
+    font-family: var(--font);
     font-size: 3.75vw;                /* 72 */
-    font-weight: 800;
+    font-weight: var(--fw-name);
     line-height: .99;
     letter-spacing: 0;
     color: var(--vino);               /* el nombre SI es vino */
@@ -2141,21 +2144,21 @@ body.on-result .topbar { display: none; }
   }
   .match-score { margin-top: 0; align-items: baseline; gap: 1.5vw; }
   .match-score b {
-    font-family: 'Inter', var(--font);
+    font-family: var(--font);
     font-size: 3.75vw;                /* 72 */
-    font-weight: 800;
+    font-weight: var(--fw-name);
     line-height: .99;
     letter-spacing: 0;
     color: var(--tinta);
   }
   .score-k {
-    font-family: 'Inter', var(--font);
+    font-family: var(--font);
     font-size: 1.51vw;                /* 29 */
     font-weight: 400;
     color: var(--tinta);
   }
   .advice {
-    font-family: 'Inter', var(--font);
+    font-family: var(--font);
     font-size: 1.25vw;                /* 24 */
     font-weight: 400;
     line-height: 1.2;
@@ -2327,10 +2330,11 @@ body.on-result .topbar { display: none; }
   .side-title   { margin-top: var(--s2); line-height: 1.05; }
   .match-brand  { margin-top: var(--s2); }
   .match-name   { margin-top: var(--s2); }
-  /* El porcentaje y el consejo van pegados al nombre: en el export el 72
-     arranca en 338 y el nombre acaba en 340. No hay hueco, se encabalgan. */
-  .match-score  { margin-top: 0; gap: var(--s5); }
-  .advice       { margin-top: 0; }
+  /* En el export el porcentaje y el consejo iban pegados al nombre (el 72 arrancaba
+     en 338 y el nombre acababa en 340). AGT-012 (QA de la tienda, oct-2026): asi
+     costaba distinguir el nombre del porcentaje; se les da un escalon de 12. */
+  .match-score  { margin-top: var(--s2); gap: var(--s5); }
+  .advice       { margin-top: var(--s2); }
   .acordes      { margin-top: var(--s6); }
   .notas        { margin-left: 0; gap: calc(56 * var(--u)); }
   .nota-k       { margin-top: var(--s1); font-size: var(--t-label); }
@@ -2377,7 +2381,7 @@ body.on-result .topbar { display: none; }
  *  Las estrellas registran la nota: cinco botones que no hicieran nada
  *  serian un adorno, y el dato de si el match gusta es justo el que falta. */
 .rate-k {
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-weight: 400;
   color: var(--tinta);
   margin: 0;
@@ -2722,9 +2726,9 @@ body.on-result .topbar { display: none; }
   mix-blend-mode: multiply;
 }
 .otra-sin {
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: calc(72 * var(--u));
-  font-weight: 800;
+  font-weight: var(--fw-name);
   color: var(--ink-faint);
 }
 
@@ -2738,7 +2742,7 @@ body.on-result .topbar { display: none; }
 }
 .otra-nombre {
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: var(--fw-name);
   line-height: 1.1;
   letter-spacing: var(--tr-tight);
   color: var(--tinta);
@@ -2751,7 +2755,7 @@ body.on-result .topbar { display: none; }
 }
 .otra-pie b {
   font-size: var(--t-title);
-  font-weight: 800;
+  font-weight: var(--fw-name);
   line-height: 1;
   color: var(--tinta);
 }
@@ -2836,7 +2840,7 @@ body.on-result .topbar { display: none; }
   border-top: 1px solid var(--linea);
 }
 .gap-title {
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: var(--t-eyebrow);
   font-weight: 400;
   letter-spacing: var(--tr-wide);
@@ -2874,9 +2878,9 @@ body.on-result .topbar { display: none; }
 }
 .gap-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 8%; }
 .gap-ini {
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: var(--fw-name);
   color: var(--ink-faint);
   opacity: 0;                     /* solo asoma si la foto no llego */
 }
@@ -2884,7 +2888,7 @@ body.on-result .topbar { display: none; }
 
 .gap-txt { display: grid; gap: 2px; min-width: 0; }
 .gap-name {
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: var(--t-body);
   font-weight: 600;
   line-height: 1.2;
@@ -2894,7 +2898,7 @@ body.on-result .topbar { display: none; }
   white-space: nowrap;
 }
 .gap-brand {
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: var(--t-eyebrow);
   font-weight: 400;
   letter-spacing: var(--tr-wide);
@@ -2902,15 +2906,15 @@ body.on-result .topbar { display: none; }
   color: var(--suave);
 }
 .gap-score {
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: var(--fw-name);
   color: var(--tinta);
   font-variant-numeric: tabular-nums;
 }
 .gap-foot {
   margin: var(--s5) 0 0;
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: var(--t-body);
   line-height: 1.35;
   color: var(--suave);
@@ -2931,7 +2935,7 @@ body.on-result .topbar { display: none; }
    del consejo: es la informacion que hacia falta y estaba escondida. */
 .ojo {
   margin: var(--s2) 0 0;
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: var(--t-eyebrow);
   line-height: 1.35;
   color: var(--suave);
@@ -2948,7 +2952,7 @@ body.on-result .topbar { display: none; }
   margin: var(--s-1) 0 0;
   padding-left: var(--s-3);
   border-left: 1px solid var(--hairline-mid);
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: var(--t-eyebrow);
   line-height: 1.45;
   color: var(--ink-faint, var(--suave));
@@ -3015,7 +3019,7 @@ body.on-result .topbar { display: none; }
   position: relative;
   z-index: 1;
   padding: 0 8% 7%;
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: 2.1cqw;
   font-weight: 600;
   line-height: 1.1;
@@ -3112,7 +3116,7 @@ body.on-result .topbar { display: none; }
   border-radius: 9999px;
   background: var(--panel);
   color: var(--tinta);
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -3171,7 +3175,7 @@ body.on-result .topbar { display: none; }
   backdrop-filter: blur(12px);
   box-shadow: var(--lift);
   color: var(--tinta);
-  font-family: 'Inter', var(--font);
+  font-family: var(--font);
   font-size: var(--t-eyebrow);
   font-weight: 600;
   cursor: pointer;
