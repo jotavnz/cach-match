@@ -48,6 +48,7 @@ const sb = window.supabase.createClient(VIVO_URL, VIVO_ANON, {
 const sesiones = new Map();
 let catalogo = new Map();     // sku -> producto, para la foto
 let verWeb = false;
+let pestana = 'ahora';
 let sonido = true;
 let audio = null;
 let canal = null;
@@ -70,6 +71,8 @@ const PONERSE_AL_DIA_MS = 20 * 1000;
 try {
   verWeb = localStorage.getItem('cm_vivo_web') === '1';
   sonido = localStorage.getItem('cm_vivo_sonido') !== '0';
+  const p = localStorage.getItem('cm_vivo_pestana');
+  if (p === 'ahora' || p === 'listos' || p === 'medias') pestana = p;
 } catch { /* modo privado */ }
 
 function guardar(k, v) { try { localStorage.setItem(k, v); } catch { /* nada */ } }
@@ -307,45 +310,49 @@ function foto(sku) {
   return p && p.image ? recurso(p.image) : '';
 }
 
+/*  Todas las tarjetas iguales: mismo ancho, mismo alto y la misma forma.
+ *  Un cuadro a la izquierda —la foto del perfume si ya termino, «5/8» si va
+ *  contestando— y dos lineas a su lado. Antes la del resultado crecia con la
+ *  foto y la lista de alternativas, y una fila de tarjetas no cuadraba. */
 function tarjeta(s, ahora) {
   const e = estado(s, ahora);
   const total = QUESTIONS.length;
-  const q = s.paso ? QUESTIONS[s.paso - 1] : null;
   const donde = s.totem ? `Tótem ${esc(s.totem)}` : 'Web';
-  let cuerpo;
+  let cuadro, l1, l2;
   if (s.resultado) {
     const r = s.resultado;
     const img = foto(r.sku);
-    const otros = (r.alternativas || []).slice(0, 3).map(a => esc(a.name || a.model || '')).filter(Boolean);
-    cuerpo = `
-      <div class="res">
-        ${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ''}
-        <div>
-          <p class="res-nombre">${esc(r.perfume || '')}</p>
-          <p class="meta">${esc(r.marca || '')}${r.afinidad != null ? ` · ${esc(r.afinidad)}% de afinidad` : ''}</p>
-        </div>
-      </div>
-      ${otros.length ? `<p class="meta otros">También: ${otros.join(', ')}</p>` : ''}`;
+    cuadro = img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '';
+    l1 = esc(r.perfume || '');
+    l2 = esc(r.marca || '') + (r.afinidad != null ? ` · ${esc(r.afinidad)}%` : '');
   } else {
-    cuerpo = `<p class="preg">${s.paso ? `${s.paso} de ${total} · ${esc(q ? q.title : '')}` : 'Acaba de empezar'}</p>`;
+    const q = s.paso ? QUESTIONS[s.paso - 1] : null;
+    cuadro = s.paso ? `${s.paso}/${total}` : '·';
+    l1 = s.paso ? `Pregunta ${s.paso} de ${total}` : 'Acaba de empezar';
+    l2 = esc(q ? q.title : '');
   }
+  const cuando = (e.clase === 'activo' || e.clase === 'quieto')
+    ? hace(ahora - (s.ultimo || ahora))
+    : `a las ${hora(s.resultado ? s.resultado.en : s.ultimo)}`;
   return `
     <article class="tarjeta">
       <div class="cab">
         <p class="quien">${esc(nombre(s))}</p>
-        <p class="meta">${donde}</p>
+        <p class="donde">${donde}</p>
       </div>
-      ${cuerpo}
-      <p class="estado ${e.clase}">${esc(e.texto)} <span>${hace(ahora - (s.ultimo || ahora))}</span></p>
+      <div class="medio">
+        <div class="cuadro">${cuadro}</div>
+        <div class="textos"><p class="l1">${l1}</p><p class="l2">${l2}</p></div>
+      </div>
+      <p class="estado ${e.clase}">${esc(e.texto)} <span>${cuando}</span></p>
     </article>`;
 }
 
-function fila(s, ahora) {
-  const que = s.resultado ? esc(s.resultado.perfume || '')
-            : s.paso ? `Se quedó en la ${s.paso} de ${QUESTIONS.length}` : 'No contestó';
-  return `<li class="fila"><span class="h">${hora(s.creada || s.ultimo)}</span>
-    <b>${esc(nombre(s))}</b><span class="d">${s.totem ? 'Tótem ' + esc(s.totem) : 'Web'}</span><span class="q">${que}</span></li>`;
-}
+const PESTANAS = {
+  ahora:  { vacio: 'Nadie está haciendo el Match ahora mismo.<br>Cuando alguien empiece en un tótem, aparece aquí y suena.' },
+  listos: { vacio: 'Todavía nadie ha terminado hoy.' },
+  medias: { vacio: 'Nadie lo ha dejado a medias.' }
+};
 
 function pintar() {
   const ahora = Date.now();
@@ -356,15 +363,22 @@ function pintar() {
     .filter(s => (verWeb || s.totem) && (s.persona || s.paso || s.resultado))
     .sort((a, b) => (b.ultimo || 0) - (a.ultimo || 0));
   const enCurso = s => s.resultado ? ahora - s.resultado.en < RECIEN_MS : ahora - (s.ultimo || 0) < SE_FUE_MS;
-  const ya = todas.filter(enCurso);
-  const antes = todas.filter(s => !enCurso(s));
+  const grupos = {
+    ahora:  todas.filter(enCurso),
+    listos: todas.filter(s => s.resultado).sort((a, b) => b.resultado.en - a.resultado.en),
+    medias: todas.filter(s => !s.resultado && ahora - (s.ultimo || 0) >= SE_FUE_MS)
+  };
 
-  $('ahora').innerHTML = ya.length ? ya.map(s => tarjeta(s, ahora)).join('')
-    : `<p class="vacio">Nadie está haciendo el Match ahora mismo.<br>Cuando alguien empiece en un tótem, aparece aquí y suena.</p>`;
-  $('antes').innerHTML = antes.map(s => fila(s, ahora)).join('');
-  $('antesWrap').hidden = !antes.length;
-  $('cuenta').textContent = ya.filter(s => !s.resultado).length
-    ? `${ya.filter(s => !s.resultado).length} haciendo el Match` : '';
+  for (const b of document.querySelectorAll('#pestanas [data-tab]')) {
+    const k = b.dataset.tab;
+    b.setAttribute('aria-selected', String(k === pestana));
+    b.querySelector('.n').textContent = grupos[k].length || '';
+  }
+  const lista = grupos[pestana];
+  $('lista').innerHTML = lista.length ? lista.map(s => tarjeta(s, ahora)).join('')
+    : `<p class="vacio">${PESTANAS[pestana].vacio}</p>`;
+  const contestando = grupos.ahora.filter(s => !s.resultado).length;
+  $('cuenta').textContent = contestando ? `${contestando} haciendo el Match` : '';
 }
 
 function conexion(est) {
@@ -417,6 +431,13 @@ function enlazar() {
     verWeb = !verWeb; guardar('cm_vivo_web', verWeb ? '1' : '0'); botones(); pintar();
   });
   $('permisoBtn').addEventListener('click', pedirPermiso);
+  $('pestanas').addEventListener('click', e => {
+    const b = e.target.closest('[data-tab]');
+    if (!b) return;
+    pestana = b.dataset.tab;
+    guardar('cm_vivo_pestana', pestana);
+    pintar();
+  });
   // Cualquier toque despierta el sonido: en iPhone se suspende al bloquear.
   document.addEventListener('pointerdown', prepararSonido, { passive: true });
   document.addEventListener('visibilitychange', () => {

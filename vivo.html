@@ -45,15 +45,15 @@
     </div>
   </header>
 
-  <section>
-    <h2>Ahora</h2>
-    <div class="tarjetas" id="ahora"></div>
-  </section>
-
-  <section id="antesWrap" hidden>
-    <h2>Más temprano</h2>
-    <ul class="filas" id="antes"></ul>
-  </section>
+  <!--  Tres vistas de lo mismo, con su cuenta: lo de ahora (lo que importa
+        mientras se atiende), todos los que ya tienen su perfume y los que lo
+        dejaron sin terminar. -->
+  <nav class="pestanas" id="pestanas" role="tablist" aria-label="Qué ver">
+    <button type="button" role="tab" data-tab="ahora">Ahora <span class="n"></span></button>
+    <button type="button" role="tab" data-tab="listos">Terminaron <span class="n"></span></button>
+    <button type="button" role="tab" data-tab="medias">A medias <span class="n"></span></button>
+  </nav>
+  <div class="tarjetas" id="lista" role="tabpanel"></div>
 
   <div class="avisos" id="avisos" aria-live="polite"></div>
 </div>

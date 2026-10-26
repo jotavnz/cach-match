@@ -95,38 +95,63 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
 .conexion.mal::before { background: #b33a3a; }
 @keyframes latido { 70% { box-shadow: 0 0 0 .5rem rgba(47,138,76,0); } 100% { box-shadow: 0 0 0 0 rgba(47,138,76,0); } }
 
-section + section { margin-top: var(--s-6); }
+/* ---------------------------------------------------------------- pestañas */
 
+.pestanas {
+  display: flex; gap: var(--s-5);
+  border-bottom: 1px solid var(--hairline-mid);
+  margin-bottom: var(--s-4);
+  overflow-x: auto;
+}
+.pestanas button {
+  font: inherit; font-size: .9375rem; font-weight: 500;
+  color: var(--ink-soft); background: none; border: 0; cursor: pointer;
+  padding: .65rem 0; margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+.pestanas button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.pestanas .n { color: var(--ink-soft); font-weight: 400; margin-left: .2rem; }
+
+/* ---------------------------------------------------------------- tarjetas */
+
+/*  Todas del mismo ancho (no se estiran en pantallas anchas) y del mismo
+ *  alto, con la misma forma: cabecera, un cuadro con dos lineas al lado y el
+ *  estado abajo. Sobrias: borde fino, sin sombra ni franja de color. */
 .tarjetas {
   display: grid; gap: var(--s-3);
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
-  align-items: start;      /* cada tarjeta de su alto */
+  grid-template-columns: repeat(auto-fill, 18.5rem);
 }
 
-/*  Sobria a proposito: borde fino, sin sombra, sin franja de color ni
- *  etiquetas en mayusculas. El estado se dice con palabras y solo esa
- *  palabra lleva color. */
 .tarjeta {
+  display: flex; flex-direction: column;
+  height: 9.25rem;
   background: var(--surface);
   border: 1px solid var(--hairline-mid);
   border-radius: 8px;
-  padding: var(--s-4);
+  padding: .9rem 1rem;
+  min-width: 0;
 }
 .cab { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
-.quien { margin: 0; font-size: 1.125rem; font-weight: 600;
+.quien { margin: 0; font-size: 1.0625rem; font-weight: 600; min-width: 0;
          overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meta { margin: 0; font-size: .875rem; color: var(--ink-soft); }
-.cab .meta { flex: none; }
+.donde { margin: 0; flex: none; font-size: .8125rem; color: var(--ink-soft); }
 
-.preg { margin: .5rem 0 0; font-size: 1rem; }
+.medio { flex: 1; display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.cuadro {
+  flex: none; width: 3rem; height: 3rem; border-radius: 6px;
+  background: var(--surface-warm);
+  display: grid; place-items: center;
+  font-size: .875rem; font-weight: 600; color: var(--ink-soft);
+  overflow: hidden;
+}
+.cuadro img { width: 100%; height: 100%; object-fit: contain; }
+.textos { min-width: 0; }
+.l1, .l2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l1 { font-size: .9375rem; font-weight: 600; }
+.l2 { font-size: .875rem; color: var(--ink-soft); }
 
-.res { display: flex; gap: var(--s-3); align-items: center; margin-top: .6rem; }
-.res img { width: 3.5rem; height: 3.5rem; object-fit: contain; flex: none;
-           border-radius: 6px; background: var(--surface-warm); }
-.res-nombre { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.25; }
-.otros { margin-top: .5rem; }
-
-.estado { margin: .75rem 0 0; font-size: .875rem; font-weight: 600; color: #8a6d12; }
+.estado { margin: 0; font-size: .8125rem; font-weight: 600; color: #8a6d12; }
 .estado span { font-weight: 400; color: var(--ink-soft); margin-left: .25rem; }
 .estado.activo { color: #2f7a46; }
 .estado.listo  { color: var(--ink); }
@@ -134,18 +159,9 @@ section + section { margin-top: var(--s-6); }
 
 .vacio {
   grid-column: 1 / -1; margin: 0; padding: var(--s-6) var(--s-4);
-  text-align: center; color: var(--ink-soft); font-size: 1.0625rem;
-  border: 1px dashed var(--hairline-mid); border-radius: var(--r-card);
+  text-align: center; color: var(--ink-soft); font-size: 1rem;
+  border: 1px dashed var(--hairline-mid); border-radius: 8px;
 }
-
-.filas { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hairline); }
-.fila {
-  display: grid; grid-template-columns: 3.5rem minmax(0, 12rem) 8rem 1fr; gap: var(--s-3);
-  align-items: baseline; padding: .55rem 0; border-bottom: 1px solid var(--hairline); font-size: .9375rem;
-}
-.fila b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fila .h, .fila .d, .fila .q { color: var(--ink-soft); }
-.fila .q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------------------------------------------------------------- avisos */
 
@@ -167,6 +183,5 @@ section + section { margin-top: var(--s-6); }
 
 @media (max-width: 600px) {
   h1 { font-size: 1.5rem; }
-  .fila { grid-template-columns: 3rem minmax(0, 1fr) auto; }
-  .fila .q { grid-column: 2 / -1; }
+  .tarjetas { grid-template-columns: 1fr; }
 }
