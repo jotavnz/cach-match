@@ -31,8 +31,8 @@
  */
 import { SHOPIFY } from './recursos.js';
 
-const SUPABASE_URL = (SHOPIFY && SHOPIFY.supabaseUrl) || 'https://jxdisdkaduzpzqtcpgiv.supabase.co';
-const SUPABASE_ANON_KEY = (SHOPIFY && SHOPIFY.supabaseAnon) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4ZGlzZGthZHV6cHpxdGNwZ2l2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkwNTI5MjEsImV4cCI6MjEwNDYyODkyMX0.h4nOl71PZfHawMwdl7Q16WerIMvxzodTjvCc9mCgSeM';
+const SUPABASE_URL = (SHOPIFY && SHOPIFY.supabaseUrl) || 'https://rlutyrmhinpshuevjkqp.supabase.co';
+const SUPABASE_ANON_KEY = (SHOPIFY && SHOPIFY.supabaseAnon) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsdXR5cm1oaW5wc2h1ZXZqa3FwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDEyNTMsImV4cCI6MjEwODYxNzI1M30.zZozFUn55YScPdmVTv_9zXO-zOc8x9iqlCxSuTmbtSY';
 const TRACK_VERSION = 'cache-match-v3';
 
 /* Todo el estado vive dentro de este cierre: los modulos se aplanan en un

@@ -20,6 +20,20 @@ parte del theme, en la carpeta local del theme (por defecto ~/shopify/cache):
   templates/collection.cm-datos.liquid  lo que hay en la tienda, en JSON
                                         minimo, para tienda.js
 
+Y la TELEMETRIA (admin.html, lo que hasta oct. 2026 se llamaba «el panel»),
+como pagina escondida de la tienda:
+
+  layout/cm-telemetria.liquid           su propia pagina entera: sin header
+                                        ni footer de la tienda y sin su CSS
+  sections/cache-telemetria.liquid      el marcado de admin.html
+  templates/page.telemetria.json        la pagina que usa ese layout
+  assets/cache-telemetria.js / .css     admin.js + tabla.js, tokens + admin.css
+
+Va con layout propio y no dentro del theme como el Match porque es una
+herramienta de trabajo, no parte de la tienda: asi no necesita nada de lo de
+abajo (ni encerrar estilos ni rem ni vh) y se ve igual que el admin.html de
+siempre. Los datos los protege el login de Supabase, no la pagina.
+
 No sube nada a la tienda: solo escribe en la carpeta local. Probar con
 `shopify theme dev` y subir con `--only`, como dice el CLAUDE.md del theme.
 
@@ -256,6 +270,96 @@ def transformar(css, animaciones):
     return "\n".join(out)
 
 
+TELEMETRIA_MODULOS = ["tabla.js", "admin.js"]
+
+
+def construir_js_telemetria():
+    sa = standalone()
+    partes = []
+    for nombre in TELEMETRIA_MODULOS:
+        codigo, _ = sa.strip_modules(leer("assets", "js", nombre))
+        partes.append(f"/* ===== {nombre} ===== */\n{codigo}")
+    js = "\n\n".join(partes)
+    sa.check_no_redeclarations(js)
+    return ("/* Generado por scripts/build-shopify.py desde assets/js/ del repo cach-match.\n"
+            "   No editar aqui: se sobrescribe en cada armado. */\n"
+            "(() => {\n'use strict';\n" + js + "\n})();\n")
+
+
+def construir_css_telemetria():
+    """Sin encerrar: la Telemetria tiene la pagina para ella sola."""
+    css = leer("assets", "css", "tokens.css") + "\n" + leer("assets", "css", "admin.css")
+    css = re.sub(r"url\(\s*(['\"]?)\.\./([^'\")]+)\1\s*\)",
+                 lambda m: f"url('{aplanar_ruta('assets/' + m.group(2))}')", css)
+    return ("/* Generado por scripts/build-shopify.py desde assets/css/ del repo cach-match.\n"
+            "   No editar aqui: se sobrescribe en cada armado. */\n" + css)
+
+
+def cuerpo_telemetria():
+    html = leer("admin.html")
+    i = html.index("<!-- ------------------------------------------------------------- entrada -->")
+    j = html.index('<script type="module"')
+    return html[i:j].rstrip()
+
+
+LAYOUT_TELEMETRIA = """<!doctype html>
+{%- comment -%}
+  La Telemetria del Caché Match, en una pagina entera para ella sola.
+  GENERADO por scripts/build-shopify.py en el repo cach-match: no editar aqui.
+  Sin header, footer ni CSS de la tienda: es una herramienta de trabajo.
+{%- endcomment -%}
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Caché Match · Telemetría</title>
+  {%- comment -%} los mismos iconos que layout/theme.liquid {%- endcomment -%}
+  <link rel="icon" type="image/svg+xml" href="{{ 'cache-favicon.svg' | asset_url }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ 'cache-favicon-32.png' | asset_url }}">
+  <link rel="apple-touch-icon" href="{{ 'cache-apple-touch-icon.png' | asset_url }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+  {{ 'cache-telemetria.css' | asset_url | stylesheet_tag }}
+  {{ content_for_header }}
+</head>
+<body>
+  {{ content_for_layout }}
+  <script src="{{ 'cache-telemetria.js' | asset_url }}" defer></script>
+</body>
+</html>
+"""
+
+SECCION_TELEMETRIA = """{%- comment -%}
+  La Telemetria del Caché Match (lo que fue admin.html).
+  GENERADO por scripts/build-shopify.py en el repo cach-match: no editar aqui.
+  Solo tiene sentido dentro de templates/page.telemetria.json, que la pone en
+  su propio layout (layout/cm-telemetria.liquid).
+{%- endcomment -%}
+__CUERPO__
+
+{% schema %}
+{
+  "name": "Telemetría",
+  "settings": []
+}
+{% endschema %}
+"""
+
+PAGINA_TELEMETRIA = """{
+  "layout": "cm-telemetria",
+  "sections": {
+    "panel": {
+      "type": "cache-telemetria",
+      "settings": {}
+    }
+  },
+  "order": ["panel"]
+}
+"""
+
+
 #: Lo que tiene que ir ANTES de las reglas del Match (el reinicio) y lo que
 #: va DESPUES porque corrige alguna de ellas para la tienda.
 ANTES = f"""/* Generado por scripts/build-shopify.py desde assets/css/ del repo cach-match.
@@ -475,11 +579,21 @@ def main():
     poner("sections/cache-match-app.liquid", SECCION.replace("__CUERPO__", cuerpo_html()))
     poner("templates/collection.cm-datos.liquid", DATOS_TIENDA)
 
+    poner("assets/cache-telemetria.js", construir_js_telemetria())
+    poner("assets/cache-telemetria.css", construir_css_telemetria())
+    poner("layout/cm-telemetria.liquid", LAYOUT_TELEMETRIA)
+    poner("sections/cache-telemetria.liquid", SECCION_TELEMETRIA.replace("__CUERPO__", cuerpo_telemetria()))
+    # La plantilla JSON es de las que el editor de Shopify puede reescribir:
+    # se escribe solo si no existe, para no pisar lo que se haya tocado alla.
+    if not os.path.exists(os.path.join(THEME, "templates", "page.telemetria.json")):
+        poner("templates/page.telemetria.json", PAGINA_TELEMETRIA)
+
     # Lo que quedo en el theme de un armado anterior y ya no se genera. No se
     # borra solo: en la tienda hay que quitarlo a mano con push --only.
     nuestros = {os.path.basename(x) for x in escritos if x.startswith("assets/")}
     sobran = sorted(f for f in os.listdir(assets)
-                    if (f.startswith("cm-") or f.startswith("cache-match-app.")) and f not in nuestros)
+                    if (f.startswith("cm-") or f.startswith("cache-match-app.")
+                        or f.startswith("cache-telemetria.")) and f not in nuestros)
 
     pesos = {x: os.path.getsize(os.path.join(THEME, x)) for x in escritos}
     grande = max(pesos, key=pesos.get)

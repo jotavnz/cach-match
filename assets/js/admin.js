@@ -1,5 +1,8 @@
 /**
- * Caché Match — panel de admin.
+ * Caché Match — telemetría (hasta oct. 2026 se llamaba «el panel de admin»).
+ *
+ * Lo que hace la gente en el test: sesiones, respuestas, matches, votos y
+ * comentarios. El nombre «admin» queda libre para un administrador aparte.
  *
  * Por que hay contraseña de verdad y no un `if (pass === 'admin123')`:
  *
@@ -23,8 +26,8 @@
 
 import { crearTabla, esc } from './tabla.js';
 
-const SUPABASE_URL = 'https://jxdisdkaduzpzqtcpgiv.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4ZGlzZGthZHV6cHpxdGNwZ2l2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkwNTI5MjEsImV4cCI6MjEwNDYyODkyMX0.h4nOl71PZfHawMwdl7Q16WerIMvxzodTjvCc9mCgSeM';
+const SUPABASE_URL = 'https://rlutyrmhinpshuevjkqp.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsdXR5cm1oaW5wc2h1ZXZqa3FwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDEyNTMsImV4cCI6MjEwODYxNzI1M30.zZozFUn55YScPdmVTv_9zXO-zOc8x9iqlCxSuTmbtSY';
 const ADMIN_EMAIL = 'admin@cacheperfume.com';
 
 const $ = id => document.getElementById(id);

@@ -1999,3 +1999,25 @@ Dentro de la tienda la ficha del producto se abre relativa al sitio
 dominio principal de la tienda es otro (redirige a `www.cacheperfumes.com`):
 cada clic daba un salto de más y, con la tienda en otro idioma, caía en el
 principal.
+
+## 10. Supabase nuevo y la Telemetría (26 de octubre de 2026)
+
+- **Supabase nuevo:** `rlutyrmhinpshuevjkqp`. Se crea con
+  `supabase/00_proyecto_nuevo.sql`: los archivos que se corrieron en el viejo
+  (01, 03, 04, 05, 09, 11, 12, 13), en el mismo orden y pegados. Probado
+  antes en PGlite (un Postgres en Node, con `anon`, `authenticated` y
+  `auth.jwt()` simulados): 22 de 22 comprobaciones, también corriéndolo dos
+  veces. Pegados no aguantaban una segunda corrida (el 03 crea
+  `cm_admin_matches` con menos columnas que el 12), así que lo primero que
+  hace es borrar las vistas del panel, que no guardan datos.
+  El viejo `jxdisdkaduzpzqtcpgiv` se queda con la historia; el admin.html de
+  Vercel sigue leyendo de ahí.
+- **`track.js` y `admin.js`** apuntan al nuevo (solo la URL y la llave
+  `anon`; la `service_role` no va nunca en el código).
+- **El panel pasa a llamarse Telemetría** (`admin.html`): el nombre «admin»
+  queda libre para un administrador aparte que se hará después.
+- **En la tienda** la Telemetría va con su propio layout
+  (`layout/cm-telemetria.liquid`, generado por `build-shopify.py`): página
+  entera, sin header ni footer ni CSS del theme, con `noindex`. Por eso no
+  necesita nada de lo de la sección 9 (encerrar estilos, rem, vh): se ve
+  igual que el admin.html de siempre. Plantilla `templates/page.telemetria.json`.
