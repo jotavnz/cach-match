@@ -445,6 +445,10 @@ votos** y solo el **2% pasa de 10.000**. El umbral de entrada son 250 votos
 
 ## 5. Estado de los datos
 
+> **Desactualizado desde el 26 de octubre de 2026**: el catálogo ya no son
+> los 122 de Venezuela sino la tienda completa. Ver la sección 8. Lo de
+> abajo sigue valiendo para esos 122, que conservan su ficha revisada a mano.
+
 - **122 productos**: 111 perfumes y 11 sets. El motor usa solo los 111.
 - **Un perfume sin foto**: Flavia Ampario.
 - `stock: 1` en los 122. Es una bandera de «está en el inventario», **no una
@@ -1594,3 +1598,404 @@ for (const q of QUESTIONS) for (const o of q.options) {
 
 `LABELS` sí es obligatorio en todas: de ahí salen el resumen del perfil, el
 aviso y el motivo. El `hint` no, porque «Para quién» no lleva.
+
+---
+
+## 8. El catálogo completo de la tienda (26 de octubre de 2026)
+
+El match ya no recomienda el inventario físico de Venezuela (122 artículos,
+111 perfumes) sino **todo lo que vende la tienda**: 1.844 productos de
+Shopify. Los 20 de Venezuela que la tienda ya no vende **se quitaron a
+propósito**: el catálogo es la tienda. Quedan **1.693 en el catálogo y 1.322
+perfumes compiten en el match**.
+
+### Cómo se reconstruye
+
+```
+python3 scripts/fetch-shopify-catalog.py   # la tienda -> data/shopify-catalog.tsv
+python3 scripts/match-fragrantica.py       # fichas    -> data/fragrantica-match.tsv
+python3 scripts/build-catalog.py           # todo      -> data/catalog.json
+python3 scripts/build-fragrantica.py       # "lo que no tenemos" -> data/fragrantica.json
+```
+
+El segundo necesita el volcado de Fragrantica en
+`reference/fragrantica-2026/perfumes.csv` (138 MB, fuera de git). Se baja de
+Kaggle: `ledecanteur/fragrantica-perfumes`, versión de septiembre de 2026,
+140 mil perfumes con notas por capa, acordes con su fuerza y votos de estela
+y duración.
+
+> **Licencia: CC BY-NC-SA 4.0, no comercial.** La del volcado viejo
+> (`assets/fra_cleaned.csv`, `olgagmiufana1`) es la misma. Se decidió usarlo
+> igual; la alternativa con uso comercial es FragDB (fragdb.net), de pago.
+
+### Qué manda sobre qué
+
+| dato | fuente |
+|---|---|
+| título, precio, foto, URL, disponible | la tienda |
+| notas, acordes, estela de los de Venezuela que siguen en la tienda (92 perfumes) | `fragrantica-data.tsv`, revisado a mano. **Manda** |
+| notas, acordes, estela del resto | Fragrantica 2026 por `fragrantica-match.tsv` |
+| notas y acordes de lo que Fragrantica no tiene (186) | la **descripción del producto** en la tienda |
+| etiquetas viejas (viral, regalo…) | `deck-v3.html`, **solo** para los de Venezuela |
+
+`deck-v3.html` trae datos para cientos de productos más, pero son de
+**plantilla**: 705 compartían las mismas notas. Usarlo fuera de los 122
+metía acordes como «elegante» e «intenso» a perfumes que no los tienen.
+
+### El cruce con Fragrantica
+
+Por marca y nombre, estricto: todas las palabras del nombre de la tienda
+tienen que estar en la ficha, y lo que la ficha tenga de más solo puede ser
+relleno («for men», «pour homme») o una palabra. Las **marcas hermanas** se
+buscan también (`MARCAS` en el script): Fragrantica separa Jo Milano Paris,
+Oros, Rue Broca, Halloween o Maison Alhambra, y la tienda los vende bajo la
+casa madre. 1.512 de 1.844 casan. Los
+151 «parecidos» se revisaron a mano; los equivocados están corregidos en
+**`data/fragrantica-overrides.tsv`**, que manda sobre el automático (un id de
+Fragrantica, o `-` para dejarlo sin ficha). Los que no casan son sets, body
+mists y 187 perfumes que no están en el volcado (Bharara Rome, Give Me
+Gourmand, King of Kings Anarchy, lanzamientos de 2026…). Fragrantica no se
+puede consultar en vivo (responde 403).
+
+### La descripción de la tienda, tercera fuente
+
+La descripción de 1.471 productos trae «Main accords / Top / Middle / Base
+notes» con los nombres de Fragrantica (sale de ahí: contra Fragrantica, en
+los 1.276 que tienen las dos, el primer acorde coincide el **89%** y las notas
+se solapan un **88%**). `fetch-shopify-catalog.py` la guarda en
+`shopify-catalog.tsv` y el build la usa **solo** cuando no hay ficha revisada
+ni de Fragrantica: entran así 186. Sin fuerza de acorde ni votos, se toman
+los cuatro primeros acordes y la estela se deduce del fondo. Las listas de
+los sets que describen varios perfumes («yara: orchid») se descartan.
+
+Quedan **73 perfumes sin ficha en ningún sitio (28 disponibles)**. Para ellos
+solo queda meterlos a mano en `fragrantica-data.tsv`, que manda sobre todo.
+
+### Las decisiones, con su número
+
+- **Estela** = sillage votado (1–4) con cortes 1,82 / 2,54 / 3,12. Medido
+  contra la estela del equipo en los 78 que tienen las dos: coincide el 69%
+  y nunca se va más de un escalón.
+- **Acordes**: los dos primeros siempre (el motor pide dos), y el 3.º y 4.º
+  solo con fuerza ≥ 40. Quedan 3-4, como los revisados.
+- **Viral**: más votado que la mediana del catálogo. Relativo, igual que el
+  riesgo.
+- **Un frasco por perfume**: la tienda vende el mismo en 3.4, 1.7 y 6.7 oz.
+  Se queda el disponible más cercano a 3.4 oz (148 fuera). Los de Venezuela
+  no se quitan nunca y **conservan su SKU**, que es la clave de los votos.
+- **Agotados también compiten**: decisión de negocio. `available` viaja en
+  cada producto por si se quiere avisar en pantalla; hoy nada lo lee.
+
+### Las notas
+
+`data/notas.tsv` traduce el nombre de Fragrantica al del catálogo (732
+filas, a mano). Las variantes de origen van al ingrediente base («amalfi
+lemon» → limón, «turkish rose» → rosa), que es el que tiene foto; las que
+tienen foto propia (rosa búlgara, limón italiano) la conservan. Una nota
+nueva sin fila sale avisada al construir. Con las 118 fotos nuevas
+(`assets/img/notas/`, declaradas en `notas.js` y traducidas en
+`vocabulario.js`) **el 98,8% de las menciones tiene foto**. Un `-` en la
+columna `es` descarta el nombre (no es una nota).
+
+### Lo que cambió en el motor, medido
+
+Mismo motor, mismo banco de 2.592 perfiles (`scripts/benchmark.mjs`,
+`scripts/compliance.mjs`):
+
+| | antes (111) | ahora (1.322) |
+|---|---|---|
+| perfumes distintos en el #1 | 99 | 483 |
+| share del más repetido | 10% | 2% |
+| perfiles que honran TODO | 18% | 53% |
+| escuela honrada | 83% | 100% |
+| «vas a lo seguro» honrado | 62% | **54%** ← lo único que baja |
+
+## 8 bis. Afinar el motor con el catálogo completo (26 de octubre de 2026)
+
+### El motor ya elige lo mejor posible
+
+Sobre el banco de 2.592 perfiles, en **ninguno** de los casos en que el #1
+falla alguna respuesta existía otro perfume que las cumpliera todas
+(`unmet()` vacío). Lo que falla es el catálogo o cómo se etiqueta, no el
+orden. Por eso lo que sigue toca **datos**, no pesos.
+
+### «Vas a lo seguro» no puede depender de la estela
+
+El riesgo restaba la estela (en `consenso()` y en `frag_merge.riesgos()`), así
+que **ningún** perfume que proyecta podía ser «seguro»: 0 de 1.322. Y el 97%
+de los fallos de «seguro» eran de quien además pedía «que se note». Pero son
+dos preguntas: el riesgo es el OLOR (común o polarizante) y la estela ya
+tiene la suya. Quitada de las dos: **«seguro» pasa del 54% al 98%** y quien
+cumple todo, del 53% al 61%. `contradictionPenalty()` dejó de castigar
+seguro+que se note y atrevido+solo para mí, que ya no se contradicen (solo
+cambia el % mostrado, el orden no).
+
+### Clima y duración: votos reales, no deducidos
+
+Deducidos de los acordes, «templado» lo reclamaba el **92%** del catálogo y
+«frío» el 28%: la pregunta no separaba. Y la duración deducida coincidía con
+la votada en Fragrantica solo el **67%** de las veces. Ahora mandan los
+votos de la comunidad (`climas_votados()` y `duracion_votada()` en
+`build-catalog.py`), también para los revisados a mano; sin votos se sigue
+deduciendo:
+
+- **Clima**: r = (verano − invierno) / (verano + invierno). Calor si r ≥ 0,1;
+  frío si r ≤ −0,1; templado si |r| ≤ 0,4. Nunca calor y frío a la vez.
+  Queda calor 52% / templado 42% / frío 41% del catálogo.
+- **Duración**: longevidad votada < 3,25 (la mediana) = dura poco.
+
+> **Ojo con la métrica.** Con votos, `compliance.mjs` BAJA: quien cumple todo
+> pasa del 61% al 55% y «dura poco» del 76% al 61%. No es que recomiende
+> peor: antes clima, ocasión y duración salían de los mismos acordes y
+> cuadraban entre sí por construcción (un oud era a la vez frío, fiesta y
+> duradero). `compliance` mide si el ganador lleva las etiquetas pedidas,
+> no si las etiquetas son verdad. Se eligió la verdad. La prueba que sí
+> decide es el voto de estrellas de los clientes (sección 5 bis).
+
+### Los agotados compiten, y se dice
+
+Decisión de negocio: compiten igual. Medido, el #1 está agotado el **60%**
+de las veces (solo 505 de 1.322 perfumes están disponibles). En pantalla:
+píldora «Agotado por ahora» junto a la marca, en el match y en las
+alternativas, y el botón pasa de «Consíguelo en Caché» a «Verlo en Caché»
+(`agotado()` y `marcaAgotado()` en `ui.js`, claves `agotado` y `verEnCache`
+en `idioma.js`).
+
+### Cómo quedó
+
+| | antes (111) | ahora (1.322) |
+|---|---|---|
+| perfumes distintos en el #1 | 99 | 602 |
+| share del más repetido | 10% | 2% |
+| escuela honrada | 83% | 100% |
+| «vas a lo seguro» | 62% | 98% |
+| frío | 84% | 93% |
+| dura poco | 59% | 61% |
+| fiesta | 74% | 81% |
+| cumplen todo | 18% | 55% |
+
+## 8 ter. Desempate por calidad, y «Cítrico» como olor propio (26 de octubre de 2026)
+
+### El motor recomendaba lo raro por accidente
+
+Con 111 perfumes todos habían pasado por la mano de alguien de la tienda.
+Con 1.322 hay muchos que cumplen las mismas respuestas, y entre ellos el
+encaje fino elegía por especificidad (quien reclama menos etiquetas), que en
+un catálogo grande es la ficha más pobre, no el mejor perfume. El #1 tenía
+una mediana de **590 votos** en Fragrantica contra 760 del catálogo.
+
+Ahora el cruce guarda la nota media de Fragrantica (`rating` en
+`fragrantica-match.tsv`; `rating` y `votos` en `catalog.json`) y el motor
+desempata con `calidad()`: nota bayesiana (encogida hacia 4,0 con 400 votos
+de prior) más fama en escala logarítmica. Solo decide **dentro** del escalón
+de respuestas cumplidas, así que el cumplimiento no se mueve. Quien pide
+«que llame la atención» solo recibe la parte de la nota: bueno, pero no el
+de todos.
+
+| peso de la calidad | nota del #1 | votos del #1 | ganadores distintos |
+|---|---|---|---|
+| 0 (antes) | 4,02 | 590 | 602 |
+| **1 (elegido)** | **4,09** | **1.054** | **539** |
+| 2 | 4,12 | 1.191 | 511 |
+
+Se mide con `node scripts/calidad.mjs`.
+
+### «Fresco y limpio» era la mitad del catálogo
+
+Lo reclamaban 650 de 1.322 perfumes, y el 39% de las veces quien lo pedía
+recibía un cítrico. Cítrico es el acorde dominante más común (311 en los dos
+primeros), así que ahora es una quinta opción de «¿Cómo te gusta que
+huela?». Va la **última** de la lista: el enlace compartido guarda la
+posición de la opción, y meterla en medio cambiaría lo que abren los enlaces
+viejos.
+
+| | antes | con «Cítrico» |
+|---|---|---|
+| #1 de «fresco» que es cítrico | 39% | 5% |
+| #1 de «cítrico» que es cítrico | — | 99% |
+| perfiles que honran TODO | 55% | **49%** ← baja |
+| «cita» honrada | 88% | 73% |
+
+> **Lo que cuesta.** Quien pide cítrico para una cita o para la noche pide
+> algo que casi no existe: los cítricos son de día. Los perfiles con
+> «cítrico» honran todo solo el 31% de las veces, y «fresco» baja del 60% al
+> 53% porque ya no puede tirar de los cítricos para cumplir «cita». Se eligió
+> que el olor sea el pedido: es lo que decide si le gusta, y la pantalla ya
+> explica cuándo dos respuestas no van juntas (`porQueNo()`).
+
+También se quitó del hint de «Floral» el «de estos tenemos pocos, te
+avisamos»: era verdad con 21 de 111 y además era una cifra de inventario.
+Con el catálogo completo hay 300.
+
+## 8 quater. Una pregunta de presencia, el momento por votos y «¿Qué olor no soportas?» (26 de octubre de 2026)
+
+Se midió qué tanto se pisan las preguntas entre sí sobre el catálogo
+completo (qué opciones casi implican otra y qué cruces no tienen perfumes
+detrás). Salieron tres problemas y se arreglaron los tres.
+
+### Estela y concentración eran la misma pregunta
+
+El 98% de los perfumes que «se notan mucho» salían también «con presencia»,
+y «que se note mucho» + «ligero» dejaba 6 perfumes de 1.322: la encuesta le
+ponía al cliente una contradicción delante. La de presencia era además la
+que menos movía el resultado (59%) y «ligero» se cumplía el 61%.
+
+Ahora es una sola pregunta, «¿Cuánto quieres que se note?», con tres
+escalones, y cada perfume cae en uno (`presencia()` en `engine.js`):
+ligero (no proyecta y dura poco según los votos), de cerca pero que aguante,
+y que deje estela. Reparto: 638 / 401 / 283. Se queda con la clave `sillage`
+y peso 2. Los enlaces viejos tienen ocho cifras; `legacyPorLargo` en
+`questions.js` los sigue leyendo.
+
+### El momento, por votos de día y noche
+
+«Día a día» lo reclamaba el 79% del catálogo, y la regla de la cita
+excluía cualquier perfume con un acorde cítrico: «cítrico + cita» daba
+**cero**. Fragrantica tiene votos de día y noche para 1.150 de los 1.322;
+`noche_votada()` en `build-catalog.py` calcula r = (noche − día) /
+(noche + día) y `ocasiones_votadas()` en `frag_merge.py` reparte:
+
+- día si r < −0,05, noche si r > −0,15 (en medio, las dos). La comunidad
+  vota mucho más «día» (mediana −0,19), por eso el corte no está en 0.
+- cita: el perfil cálido de siempre, sin excluir cítricos, y solo en la
+  franja de tarde-noche (−0,5 ≤ r ≤ 0,1). Sin el tope de arriba «cita» y
+  «noche» daban el mismo #1 el 57% de las veces; con él, el 40%.
+
+Queda día 62% / cita 32% / noche 45% del catálogo.
+
+Los textos se ajustaron a la regla nueva, en español e inglés. La ayuda de
+«cita» decía «no desde la puerta», pero la cita admite perfumes que
+proyectan (obligarla a ser de cerca la bajaba del 87% al 65%); la de
+«noche» prometía «que se note más» y «maderas, ámbar y dulces», que solo
+llevaba el 63% de los ganadores, porque a qué huele lo decide la pregunta
+del olor. Ahora describen el momento. Lo mismo en las frases del resultado
+(`DICHOS_ES` / `DICHOS_EN`): fuera «funciona de cerca» y «no se apaga a
+mitad de la noche».
+
+### «¿Qué olor no soportas?»
+
+Pregunta múltiple y en negativo, la última (el botón de las múltiples dice
+«Ver mi match», y no marcar nada vale). Seis opciones: lo muy dulce, las
+flores, lo frutal, las especias, el talco, oud/cuero/humo. Se mira en los
+tres primeros acordes; lo oscuro, en todos y en las notas (`EVITA` y
+`evitadosQueTiene()` en `engine.js`). Pesa 3, más que el olor pedido: un
+perfume que no huele exacto a lo que querías te puede gustar, uno que lleva
+lo que odias no. Choca con el olor elegido y se apaga sola cuando no deja
+ninguno («floral» + «no soporto las flores»). Se mide con
+`node scripts/evitar.mjs`:
+
+| opción | respetado | cambia el #1 | cuesta otra respuesta |
+|---|---|---|---|
+| lo muy dulce | 99% | 35% | 13% |
+| las flores | 100% | 22% | 13% |
+| lo frutal | 100% | 21% | 8% |
+| las especias | 100% | 24% | 8% |
+| el talco | 100% | 14% | 6% |
+| oud, cuero o humo | 100% | 13% | 4% |
+
+### Cómo quedó
+
+| | antes (8 preguntas) | ahora (7 + la negativa) |
+|---|---|---|
+| perfiles que honran TODO | 49% | **69%** |
+| cita honrada | 73% | 87% |
+| noche honrada | 79% | 86% |
+| presencia: ligero honrado | 61% | 98% |
+| la presencia cambia el #1 | 59% | 99% |
+| el momento cambia el #1 | 78% | 79% |
+| cita / noche con ganador propio | 40% / 49% | 46% / 49% |
+| votos del #1 (mediana) | 1.088 | 996 |
+
+> **Ojo con la comparación.** Ahora hay una respuesta menos que cumplir en
+> el banco, así que «honran todo» sube también por eso. Lo que no depende de
+> eso: cita y noche suben cada una por su lado, y «ligero» deja de fallar.
+
+> **Telemetría.** `sillage = 'close'` antes era «que se note de cerca» y
+> ahora es «de cerca, pero que aguante»; `concentration` queda vacía en las
+> sesiones nuevas, y `avoid` va dentro de `answers` sin columna propia. Al
+> comparar sesiones de antes y después del 26 de octubre, separarlas.
+
+## 9. El Match dentro del theme de Shopify, sin iframe (26 de octubre de 2026)
+
+Hasta ahora la tienda mostraba el Match en un iframe
+(`sections/cache-match-embed.liquid` del theme) que apuntaba a Vercel. Ahora
+`python3 scripts/build-shopify.py` lo empaqueta como parte del theme, en la
+carpeta local `~/shopify/cache`. No sube nada: se prueba con
+`shopify theme dev` y se sube con `--only`, como dice el CLAUDE.md del theme.
+
+| en el theme | qué es |
+|---|---|
+| `sections/cache-match-app.liquid` | el Match como sección (el HTML de `index.html`) |
+| `assets/cache-match-app.js` / `.css` | todo el código y los estilos |
+| `assets/cm-catalogo.json`, `cm-fragrantica.json`, `cm-reglas.json` | los datos |
+| `assets/cm-nota-*`, `cm-acorde-*`, `cm-img-*`, `cm-fondo.jpg` | las fotos, aplanadas (el theme no admite subcarpetas) |
+| `templates/collection.cm-datos.liquid` | lo que hay en la tienda ahora, en JSON mínimo |
+| `templates/page.match-nativo.json` | página de prueba (`/pages/match?view=match-nativo`) |
+
+No se llama `cache-match.js` a secas: así se llamaban los de una versión
+vieja que se borraron del theme a propósito el 23 de octubre.
+
+### Lo que cambia por no estar en un iframe
+
+- **Estilos encerrados.** Cada regla se prefija con `.cache-match`; `html` y
+  `body` pasan a `div.cache-match` (no a la clase sola: pierden el peso de
+  elemento y `html[lang] :where(.solo-en)` empataba con `.meta-line`, y la
+  portada sacaba las dos líneas, en español y en inglés). Un `all: revert`
+  devuelve cada elemento a los estilos del navegador, que es lo que tenía en
+  el iframe. Solo 9 clases coincidían con el theme (`hero`, `pill`, `chip`…).
+- **1rem = 10px en este theme** (`html { font-size: 62.5% }`, herencia de
+  Dawn). Cada `rem` del CSS se mide contra `--cm-rem` = `1.6rem /
+  --font-body-scale`, el tamaño de letra del navegador, como en el iframe.
+  Las media queries no se tocan (ahí el rem ya es el del navegador). En el JS
+  los `rem` pasan a px: son de la pieza para compartir, que se dibuja en un
+  SVG donde las variables no existen.
+- **`vh` → `--cm-vh`.** El resultado es un lienzo de pantalla completa escalado
+  con `vh`; fuera del iframe 100vh incluye el header y la tarjeta se cortaba.
+  `recursos.medirAlto()` lo pone a lo que queda bajo el header (mínimo 680px
+  en móvil, como el iframe).
+- **Lo que colgaba del `body`** (clases de estado, el panel de compartir, la
+  maqueta de la captura) cuelga de la caja del Match (`recursos.raiz()`);
+  `con-tarjeta` va en los dos, porque bloquea el scroll de la página.
+- **URLs relativas al sitio** (`/cdn/shop/…`). Las de `asset_url` llevan
+  dominio, y si no es el de la página el fetch del catálogo es de otro
+  origen y el navegador lo bloquea (pasó en `theme dev`).
+- **La tipografía de la imagen para compartir.** `captura.reglaDeFuente()`
+  incrustaba las `@font-face` de todas las hojas de la página, y el theme
+  trae un «DM Sans» de solo dos grosores: «de afinidad» salía partido sobre
+  el párrafo. En la tienda solo lee las del Match (Google Fonts, pedida con
+  `crossorigin`).
+
+`assets/js/recursos.js` es la única pieza que sabe en cuál de los dos sitios
+corre: `recurso()` traduce cada ruta, y `window.CACHE_MATCH` (lo escribe la
+sección) trae la base, el idioma, el Supabase y si se registra o no.
+
+### El catálogo, al día con la tienda (`assets/js/tienda.js`)
+
+Al abrir el Match en la tienda se leen las 8 páginas de
+`/collections/all?view=cm-datos` (36 KB cada una; `/products.json` pesaba 620
+KB por página por las descripciones) y:
+
+1. disponible y precio de cada perfume salen de la tienda, no del armado;
+2. lo que ya no se vende deja de competir;
+3. si el tamaño elegido se agotó y otro sigue a la venta, se enseña el otro
+   (`hermanos`, que apunta `una_por_perfume`);
+4. lo que entró después del armado se arma con la descripción del producto
+   (`/products/<handle>.js`, hasta 30 por visita, disponibles primero).
+
+(4) usa las reglas de `build-catalog.py` y `frag_merge.py` copiadas a JS; las
+tablas no se copian, vienen en `data/reglas-tienda.json`, que escribe el
+mismo armado. `node scripts/test-tienda.mjs` arma otra vez en JS los 186 que
+hoy salen de la descripción y los compara campo a campo: **0 diferencias**.
+La lectura del HTML de la descripción también coincide con la de Python en
+250 descripciones reales. Si la tienda devuelve menos del 60% del catálogo,
+no se toca nada.
+
+Medido el mismo día contra la tienda: desde el armado de la mañana ya habían
+cambiado 37 disponibilidades, 3 precios y 3 perfumes pasaban a otro tamaño.
+El resultado espera a la tienda hasta 2,5 s antes de pintarse.
+
+Dentro de la tienda la ficha del producto se abre relativa al sitio
+(`/products/<handle>`). El catálogo trae `www.cacheperfume.com`, pero el
+dominio principal de la tienda es otro (redirige a `www.cacheperfumes.com`):
+cada clic daba un salto de más y, con la tienda en otro idioma, caía en el
+principal.

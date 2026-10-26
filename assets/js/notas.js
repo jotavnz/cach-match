@@ -12,6 +12,7 @@
  * especifico va antes que lo general ("hoja de violeta" es verde, no floral;
  * "te verde" es verde, no frutal).
  */
+import { recurso } from './recursos.js';
 
 /*  Una clave que empieza por "=" exige coincidencia EXACTA. Hace falta para
  *  las notas de nombre corto: con "sal" como subcadena, "salvia" caia en
@@ -339,6 +340,129 @@ export const IMAGENES = {
   'nuez moscada':  'assets/img/notas/nuez-moscada.webp',
   'cuero':         'assets/img/notas/cuero.webp',
 
+  //  --- catalogo completo de la tienda (oct. 2026): 118 mas ----------
+  //  Las notas que faltaban al entrar los 1.844 productos de Shopify con
+  //  sus fichas de Fragrantica. Mismo proceso: masters en assets/notas/
+  //  y scripts/optimizar-notas.mjs.
+  'acacia':                'assets/img/notas/acacia.webp',
+  'acai':                  'assets/img/notas/acai.webp',
+  'aceite de cade':        'assets/img/notas/aceite-de-cade.webp',
+  'alcaravea':             'assets/img/notas/alcaravea.webp',
+  'algodon de azucar':     'assets/img/notas/algodon-de-azucar.webp',
+  'aloe vera':             'assets/img/notas/aloe-vera.webp',
+  'amapola':               'assets/img/notas/amapola.webp',
+  'amarilis':              'assets/img/notas/amarilis.webp',
+  'ambreta':               'assets/img/notas/ambreta.webp',
+  'angelica':              'assets/img/notas/angelica.webp',
+  'arroz':                 'assets/img/notas/arroz.webp',
+  'avellana':              'assets/img/notas/avellana.webp',
+  'azucar':                'assets/img/notas/azucar.webp',
+  'balsamo de gurjun':     'assets/img/notas/balsamo-de-gurjun.webp',
+  'balsamo de tolu':       'assets/img/notas/balsamo-de-tolu.webp',
+  'boronia':               'assets/img/notas/boronia.webp',
+  'calamansi':             'assets/img/notas/calamansi.webp',
+  'calamo':                'assets/img/notas/calamo.webp',
+  'camelia':               'assets/img/notas/camelia.webp',
+  'campanilla':            'assets/img/notas/campanilla.webp',
+  'caoba':                 'assets/img/notas/caoba.webp',
+  'carambola':             'assets/img/notas/carambola.webp',
+  'carbon':                'assets/img/notas/carbon.webp',
+  'castana':               'assets/img/notas/castana.webp',
+  'caviar':                'assets/img/notas/caviar.webp',
+  'cebada':                'assets/img/notas/cebada.webp',
+  'cera de abejas':        'assets/img/notas/cera-de-abejas.webp',
+  'champana':              'assets/img/notas/champana.webp',
+  'chicle':                'assets/img/notas/chicle.webp',
+  'chile':                 'assets/img/notas/chile.webp',
+  'chinotto':              'assets/img/notas/chinotto.webp',
+  'ciclamen':              'assets/img/notas/ciclamen.webp',
+  'cidra':                 'assets/img/notas/cidra.webp',
+  'civeta':                'assets/img/notas/civeta.webp',
+  'creme brulee':          'assets/img/notas/creme-brulee.webp',
+  'cupcake':               'assets/img/notas/cupcake.webp',
+  'curcuma':               'assets/img/notas/curcuma.webp',
+  'cypriol':               'assets/img/notas/cypriol.webp',
+  'dalia':                 'assets/img/notas/dalia.webp',
+  'datura':                'assets/img/notas/datura.webp',
+  'escaramujo':            'assets/img/notas/escaramujo.webp',
+  'espino blanco':         'assets/img/notas/espino-blanco.webp',
+  'estragon':              'assets/img/notas/estragon.webp',
+  'eucalipto':             'assets/img/notas/eucalipto.webp',
+  'flor de albaricoque':   'assets/img/notas/flor-de-albaricoque.webp',
+  'flor de algodon':       'assets/img/notas/flor-de-algodon.webp',
+  'flor de cactus':        'assets/img/notas/flor-de-cactus.webp',
+  'flor de cerezo':        'assets/img/notas/flor-de-cerezo.webp',
+  'flor de durazno':       'assets/img/notas/flor-de-durazno.webp',
+  'flor de frambuesa':     'assets/img/notas/flor-de-frambuesa.webp',
+  'flor de limon':         'assets/img/notas/flor-de-limon.webp',
+  'flor de mandarina':     'assets/img/notas/flor-de-mandarina.webp',
+  'flor de pera':          'assets/img/notas/flor-de-pera.webp',
+  'flor de pomelo':        'assets/img/notas/flor-de-pomelo.webp',
+  'flor de tabaco':        'assets/img/notas/flor-de-tabaco.webp',
+  'frangipani':            'assets/img/notas/frangipani.webp',
+  'glicinia':              'assets/img/notas/glicinia.webp',
+  'goji':                  'assets/img/notas/goji.webp',
+  'guayaba':               'assets/img/notas/guayaba.webp',
+  'guisante de olor':      'assets/img/notas/guisante-de-olor.webp',
+  'helado':                'assets/img/notas/helado.webp',
+  'heno':                  'assets/img/notas/heno.webp',
+  'hibisco':               'assets/img/notas/hibisco.webp',
+  'hiedra':                'assets/img/notas/hiedra.webp',
+  'hielo':                 'assets/img/notas/hielo.webp',
+  'hierba':                'assets/img/notas/hierba.webp',
+  'higo':                  'assets/img/notas/higo.webp',
+  'hinojo':                'assets/img/notas/hinojo.webp',
+  'hoja de mandarina':     'assets/img/notas/hoja-de-mandarina.webp',
+  'hoja de manzano':       'assets/img/notas/hoja-de-manzano.webp',
+  'hoja de palma':         'assets/img/notas/hoja-de-palma.webp',
+  'hoja de pera':          'assets/img/notas/hoja-de-pera.webp',
+  'hoja de platano':       'assets/img/notas/hoja-de-platano.webp',
+  'hoja de tomate':        'assets/img/notas/hoja-de-tomate.webp',
+  'humo':                  'assets/img/notas/humo.webp',
+  'junco':                 'assets/img/notas/junco.webp',
+  'kumquat':               'assets/img/notas/kumquat.webp',
+  'leche':                 'assets/img/notas/leche.webp',
+  'licor':                 'assets/img/notas/licor.webp',
+  'lino':                  'assets/img/notas/lino.webp',
+  'macarons':              'assets/img/notas/macarons.webp',
+  'mahonia':               'assets/img/notas/mahonia.webp',
+  'mangostan':             'assets/img/notas/mangostan.webp',
+  'mani':                  'assets/img/notas/mani.webp',
+  'manzanilla':            'assets/img/notas/manzanilla.webp',
+  'massoia':               'assets/img/notas/massoia.webp',
+  'merengue':              'assets/img/notas/merengue.webp',
+  'mimosa':                'assets/img/notas/mimosa.webp',
+  'mirra':                 'assets/img/notas/mirra.webp',
+  'mirto':                 'assets/img/notas/mirto.webp',
+  'nectarina':             'assets/img/notas/nectarina.webp',
+  'nomeolvides':           'assets/img/notas/nomeolvides.webp',
+  'olivo':                 'assets/img/notas/olivo.webp',
+  'osmanto':               'assets/img/notas/osmanto.webp',
+  'pan de jengibre':       'assets/img/notas/pan-de-jengibre.webp',
+  'panna cotta':           'assets/img/notas/panna-cotta.webp',
+  'papiro':                'assets/img/notas/papiro.webp',
+  'pepino':                'assets/img/notas/pepino.webp',
+  'pistacho':              'assets/img/notas/pistacho.webp',
+  'polygonum':             'assets/img/notas/polygonum.webp',
+  'regaliz':               'assets/img/notas/regaliz.webp',
+  'resinas':               'assets/img/notas/resinas.webp',
+  'retama':                'assets/img/notas/retama.webp',
+  'roble':                 'assets/img/notas/roble.webp',
+  'salvado':               'assets/img/notas/salvado.webp',
+  'sesamo':                'assets/img/notas/sesamo.webp',
+  'shiso':                 'assets/img/notas/shiso.webp',
+  'sicomoro':              'assets/img/notas/sicomoro.webp',
+  'siempreviva':           'assets/img/notas/siempreviva.webp',
+  'te':                    'assets/img/notas/te.webp',
+  'teca':                  'assets/img/notas/teca.webp',
+  'terracota':             'assets/img/notas/terracota.webp',
+  'thanaka':               'assets/img/notas/thanaka.webp',
+  'tiare':                 'assets/img/notas/tiare.webp',
+  'tierra':                'assets/img/notas/tierra.webp',
+  'trebol':                'assets/img/notas/trebol.webp',
+  'trufa':                 'assets/img/notas/trufa.webp',
+  'uvas':                  'assets/img/notas/uvas.webp',
+
 };
 
 
@@ -382,7 +506,8 @@ export function etiquetaDeNota(nombre) {
  * eran fotos.
  */
 export function imagenDeNota(nombre) {
-  return IMAGENES[pelado(nombre)] || null;
+  const ruta = IMAGENES[pelado(nombre)];
+  return ruta ? recurso(ruta) : null;
 }
 
 /* ===========================================================================
@@ -414,5 +539,5 @@ const ACORDES = new Set([
 /** La ilustracion de un acorde, o null si no la tiene. */
 export function imagenDeAcorde(nombre) {
   const n = pelado(nombre);
-  return ACORDES.has(n) ? 'assets/img/acordes/' + n + '.webp' : null;
+  return ACORDES.has(n) ? recurso('assets/img/acordes/' + n + '.webp') : null;
 }

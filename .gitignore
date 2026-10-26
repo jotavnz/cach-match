@@ -39,3 +39,9 @@ package-lock.json
 # webp de assets/img/acordes/. El despliegue ya los poda, pero sin esto se
 # pueden colar al repositorio.
 assets/acordes/
+
+# Volcado completo de Fragrantica (Kaggle, ledecanteur/fragrantica-perfumes,
+# sep. 2026): 140 mil perfumes, 138 MB. Solo lo lee
+# scripts/match-fragrantica.py, que deja lo que hace falta en
+# data/fragrantica-match.tsv. Se vuelve a bajar de Kaggle si se pierde.
+reference/fragrantica-2026/

@@ -242,6 +242,11 @@ function styleSignal(p, a) {
     s += addFor(p, ['fresh', 'clean', 'citrus', 'aquatic', 'green', 'sport', 'musk', 'cítrico', 'fresco', 'acuático', 'verde'], 7.2);
     s -= subFor(p, ['gourmand', 'oud', 'leather', 'coffee', 'smoky', 'tobacco', 'caramel', 'tonka'], 7.4);
   }
+  if (a.style === 'citrus') {
+    // las notas vienen en español, asi que se buscan por su nombre
+    s += addFor(p, ['citrico', 'limón', 'bergamota', 'naranja', 'toronja', 'mandarina', 'lima', 'yuzu', 'neroli'], 7.2);
+    s -= subFor(p, ['gourmand', 'oud', 'leather', 'cuero', 'vainilla', 'caramelo', 'tonka'], 7.4);
+  }
   if (a.style === 'sweet') {
     s += addFor(p, ['sweet', 'fruity', 'frutal', 'vanilla', 'vainilla', 'creamy', 'cremoso', 'dulce', 'caramel', 'caramelo', 'gourmand', 'coffee', 'café', 'chocolate', 'cacao', 'tonka'], 7.2);
     if (!hasAny(p, ['sweet', 'fruity', 'frutal', 'vanilla', 'vainilla', 'creamy', 'cremoso', 'dulce', 'gourmand'])) s -= 12;
@@ -348,24 +353,32 @@ function concentrationSignal(p, a) {
  */
 function contradictionPenalty(a) {
   let s = 0;
-  if (a.sillage === 'close' && a.risk === 'strong') s -= 6;
-  if (a.sillage === 'statement' && a.risk === 'safe') s -= 4;
-  if (a.sillage === 'statement' && a.concentration === 'light') s -= 4;
+  /*  Riesgo y estela ya no se contradicen: desde oct. 2026 el riesgo es el
+   *  OLOR (comun o polarizante) y no cuanto se nota, asi que "seguro y que se
+   *  note" (un Eros, un Sauvage) es una peticion normal. Las dos reglas que
+   *  lo castigaban se quitaron.
+   *
+   *  Tampoco queda "que se note mucho + ligero": eran dos preguntas y ahora
+   *  son una (ver presencia()), asi que ya no se puede pedir. */
   return s;
 }
 
 export function scoreProduct(p, a) {
   if (!personEligible(p, a)) return -9999;
 
+  /*  Las señales de estela y concentracion se escribieron para dos
+   *  preguntas. Ahora es una sola y se les traduce la respuesta. */
+  const pres = PRESENCIA_PEDIDA[a.sillage] || {};
+
   let score = 28;
   score += genderSignal(p, a);
   score += occasionSignal(p, a);
   score += climateSignal(p, a);
   score += styleSignal(p, a);
-  score += sillageSignal(p, a);
+  score += sillageSignal(p, pres);
   score += schoolSignal(p, a);
   score += riskSignal(p, a);
-  score += concentrationSignal(p, a);
+  score += concentrationSignal(p, pres);
   score += microTieBreaker(p, a);
 
   /*  Bonos de combinacion, heredados del prototipo.
@@ -418,28 +431,9 @@ const VOCAB = {
     warm: ['warm'],
     cool: ['cool']
   },
-  /*
-   * "Solo para mi" cubre suave Y medio.
-   *
-   * Con `close` solo en 'soft', los 47 perfumes etiquetados `medium` no
-   * podian cumplir esta pregunta con ninguna respuesta: el 42% del
-   * catalogo quedaba fuera. Midiendo las alternativas, esta es la que mas
-   * veces cumple lo pedido (68% frente al 55% anterior).
-   *
-   * Reasignado al entrar los datos reales de Fragrantica. Con las estelas
-   * medidas una a una el catalogo reparte 17 soft / 65 medium / 29 fuertes,
-   * asi que el mapeo anterior dejaba `statement` con UN solo perfume
-   * detras: quien pedia que le preguntaran que trae se quedaba sin
-   * respuesta el 92% de las veces. Ahora cada opcion tiene catalogo real.
-   */
-  sillage: {
-    /* Unificada con `room`. Antes `close` solo lo cumplian los 17 suaves del
-       catalogo, mientras el scorer premiaba tambien los medios: el motor
-       empujaba arriba productos que su propio unmet() daba por incumplidos.
-       Medido: el cumplimiento de esta respuesta pasa de 57% a 99%. */
-    close:     ['soft', 'medium'],
-    statement: ['strong', 'intense']
-  },
+  /*  La estela ya no vive aqui: desde que estela y concentracion son una
+   *  sola pregunta, cada perfume cae en un escalon y se resuelve como el
+   *  genero, con presencia(). */
   /**
    * Cuatro familias olfativas, no cuatro juicios. "Elegante" y "Calido"
    * salieron de aqui porque no describen como huele un perfume sino como lo
@@ -454,6 +448,7 @@ const VOCAB = {
    */
   style: {
     fresh:  ['fresh', 'clean'],
+    citrus: ['fresh', 'citrus'],
     sweet:  ['sweet', 'fruity', 'gourmand'],
     floral: ['floral'],
     woody:  ['woody', 'amber']
@@ -488,9 +483,19 @@ const VOCAB = {
  * llevaba el olor pedido en ningun acorde el 19,7% de las veces, y la
  * pantalla lo daba por cumplido igual.
  */
+/*  "Cítrico" se separa de "Fresco y limpio" (oct. 2026).
+ *
+ *  Con el catalogo completo "fresco" lo reclamaban 650 de 1.322 perfumes, la
+ *  mitad, y el 39% de las veces quien lo pedia recibia un citrico: limon y
+ *  bergamota cuando habia pensado en mar o ropa limpia, o al reves. Citrico
+ *  es el acorde dominante mas comun del catalogo (311 en los dos primeros),
+ *  asi que hay de sobra para una opcion propia en cada genero y escuela.
+ *  Separados, el ganador de "fresco" es citrico el 5% de las veces y el de
+ *  "citrico" el 99%. */
 export const ACORDES_ESTILO = {
-  fresh:  ['fresco', 'citrico', 'acuatico', 'verde', 'aromatico',
+  fresh:  ['fresco', 'acuatico', 'verde', 'aromatico',
            'limpio', 'atalcado', 'salado'],
+  citrus: ['citrico'],
   sweet:  ['dulce', 'gourmand', 'frutal', 'cremoso', 'cereza', 'caramelo',
            'vainilla', 'cafe', 'café', 'cacao', 'almendra', 'coco',
            'tropical'],
@@ -540,8 +545,9 @@ function claims(p, dim) {
 /**
  * Respuestas que significan "me da igual": la dimension no se evalua.
  */
-const NEUTRAL = { school: 'none', concentration: 'any', style: 'any' };
-const isNeutral = (key, v) => !v || NEUTRAL[key] === v;
+const NEUTRAL = { school: 'none', style: 'any' };
+// Una multiple sin nada marcado ("no hay ningun olor que no soporte") tampoco
+const isNeutral = (key, v) => !v || NEUTRAL[key] === v || (Array.isArray(v) && !v.length);
 
 /**
  * Credito por honrar una dimension, DIVIDIDO entre cuantos valores reclama
@@ -581,18 +587,83 @@ function dimensionCredit(p, dim, v) {
   return rec.includes(v) ? 1 / Math.sqrt(rec.length) : 0;
 }
 
+/**
+ * Cuanto se nota y cuanto pesa, en UNA respuesta.
+ *
+ * Eran dos preguntas: "¿quieres que se note mucho?" y "¿ligero o con
+ * presencia?". Medido sobre el catalogo completo preguntaban casi lo mismo:
+ * el 98% de los que se notan mucho salian tambien "con presencia", y quien
+ * contestaba "que se note mucho" + "ligero" tenia 6 perfumes de 1.322. La
+ * propia encuesta le ponia la contradiccion delante.
+ *
+ * Juntas en tres escalones, cada perfume cae en uno solo:
+ *   statement  proyecta (strong o intense)
+ *   light      no proyecta y dura poco segun los votos (`lasts`)
+ *   close      no proyecta pero aguanta
+ * Lo que dura viene de `lasts`, la duracion votada en Fragrantica; sin
+ * votos, de la etiqueta del frasco, como antes.
+ */
+export function presencia(p) {
+  const tags = p.tags || [];
+  if (tags.includes('strong') || tags.includes('intense')) return 'statement';
+  const d = p.lasts || (p.conc === 'max' ? 'lasting' : p.conc);
+  return d === 'light' || d === 'mist' ? 'light' : 'close';
+}
+
+/** Lo que cada escalon significaba en las dos preguntas de antes. */
+const PRESENCIA_PEDIDA = {
+  light:     { sillage: 'close',     concentration: 'light' },
+  close:     { sillage: 'close',     concentration: 'lasting' },
+  statement: { sillage: 'statement', concentration: 'lasting' }
+};
+
+/**
+ * "¿Qué olor no soportas?" -- la unica pregunta en negativo.
+ *
+ * Con 111 perfumes no hacia falta: lo que no te gustaba casi nunca llegaba
+ * arriba. Con 1.322 la mayoria de perfiles tiene decenas de candidatos que
+ * lo cumplen todo, y basta un acorde que alguien odia para que el match le
+ * parezca malo aunque cumpla las ocho respuestas.
+ *
+ * Se mira en los TRES primeros acordes, no solo en los dos que deciden a que
+ * huele (OLOR_DOMINANTE): quien no soporta la vainilla la nota tambien en
+ * tercer lugar. Lo oscuro va mas lejos -- cualquier acorde o una nota de oud
+ * o cuero -- porque es lo que mas divide y se nota aunque sea poco.
+ *
+ * Lo que quita de los 1.322 (oct. 2026): dulce 39%, especias 30%, frutal
+ * 29%, flores 28%, talco 10%, oscuro 7%.
+ */
+export const EVITA = {
+  'no-dulce':    { acordes: ['dulce', 'gourmand', 'caramelo', 'vainilla', 'cacao'] },
+  'no-flores':   { acordes: ['floral', 'rosa'] },
+  'no-oscuro':   { acordes: ['oud', 'cuero', 'ahumado', 'tabaco'], todos: true,
+                   notas: ['oud', 'cuero'] },
+  'no-talco':    { acordes: ['atalcado'] },
+  'no-especias': { acordes: ['especiado'] },
+  'no-frutal':   { acordes: ['frutal', 'tropical', 'cereza'] }
+};
+const OLOR_EVITADO = 3;
+
+/** De lo que no soportas, que lleva este perfume. Vacio si nada. */
+export function evitadosQueTiene(p, evitar) {
+  if (!Array.isArray(evitar)) return [];
+  const ac = p.accords || [];
+  return evitar.filter(v => {
+    const e = EVITA[v];
+    if (!e) return false;
+    const mira = e.todos ? ac : ac.slice(0, OLOR_EVITADO);
+    if (mira.some(x => e.acordes.includes(x))) return true;
+    return !!e.notas && (p.notes || []).some(n => e.notas.some(x => n.includes(x)));
+  });
+}
+
 /** Dimensiones de valor unico: no admiten vaguedad, se cumplen o no. */
 function singleValueCredit(p, key, v) {
-  if (key === 'person') return productGender(p) === v ? 1 : 0;
-  if (key === 'school') return p.school === v ? 1 : 0;
-  if (key === 'risk')   return p.risk === v ? 1 : 0;
-  if (key === 'concentration') {
-    // `lasts` es la duracion derivada del perfume (fondo + estela +
-    // concentracion), no la etiqueta del frasco. Ver frag_merge.duracion().
-    // Los productos sin datos verificados caen a la etiqueta, como antes.
-    const d = p.lasts || (p.conc === 'max' ? 'lasting' : p.conc);
-    return d === v ? 1 : 0;
-  }
+  if (key === 'person')  return productGender(p) === v ? 1 : 0;
+  if (key === 'school')  return p.school === v ? 1 : 0;
+  if (key === 'risk')    return p.risk === v ? 1 : 0;
+  if (key === 'sillage') return presencia(p) === v ? 1 : 0;
+  if (key === 'avoid')   return evitadosQueTiene(p, v).length ? 0 : 1;
   return 0;
 }
 
@@ -636,13 +707,22 @@ function singleValueCredit(p, key, v) {
  * porque de los 21 florales del inventario SOLO DOS proyectan. Eso se
  * arregla comprando, no ponderando.
  */
-const WEIGHTS = { person: 1, school: 2, concentration: 1,
-                  occasion: 1, climate: 1, sillage: 2, style: 2, risk: 1 };
+/*
+ * Lo que no soportas pesa 3, mas que el olor que pediste: un perfume que no
+ * huele exactamente a lo que querias te puede gustar; uno que lleva lo que
+ * odias, no. Con 3 solo pierde cuando NINGUN candidato puede evitarlo.
+ *
+ * La presencia se queda en 2: es la suma de la estela (2) y la
+ * concentracion (1) de antes, pero ahora es una sola respuesta.
+ */
+const WEIGHTS = { person: 1, school: 2,
+                  occasion: 1, climate: 1, sillage: 2, style: 2, risk: 1,
+                  avoid: 3 };
 
 /** Los mismos pesos, para que la pantalla sepa cual falla mas grave. */
 export const PESOS = WEIGHTS;
 
-const SINGLE_VALUE = ['person', 'school', 'concentration', 'risk'];
+const SINGLE_VALUE = ['person', 'school', 'risk', 'sillage', 'avoid'];
 
 /** Encaje total, ya ponderado. Es lo que ordena el ranking. */
 export function fitCount(p, a) {
@@ -821,11 +901,17 @@ function displayScore(fit, max, cumplidas, pedidas) {
  */
 export function catalogoDe(key, value, a = {}) {
   const base = { ...a, [key]: value };
+  /*  Lo que no soportas se cruza con el olor que pediste: "floral" + "no
+   *  soporto las flores" deja cero, y eso es lo que hay que detectar. Con
+   *  las demas preguntas no se cruza nada, como siempre. */
+  const pide = key === 'avoid'
+    ? { avoid: [value], ...(a.style ? { style: a.style } : {}) }
+    : { [key]: value };
   let n = 0;
   for (const p of PRODUCTS) {
     if (!baseEligible(p, base)) continue;
     if (key === 'person') { n++; continue; }
-    if (!unmet(p, { [key]: value }).includes(key)) n++;
+    if (!unmet(p, pide).length) n++;
   }
   return n;
 }
@@ -860,12 +946,58 @@ export function countIn(products, a) {
   return products.filter(p => personEligible(p, a)).length;
 }
 
+/**
+ * Cuanto gusta el perfume, de 0 a 1, segun Fragrantica.
+ *
+ * Con 111 perfumes no hacia falta: todos habian pasado por la mano de
+ * alguien de la tienda. Con 1.322 hay muchos que cumplen lo mismo, y entre
+ * ellos el encaje fino elegia por especificidad -- quien reclama menos
+ * etiquetas --, que en un catalogo grande es la ficha mas pobre, no el mejor
+ * perfume. Medido: el #1 tenia una mediana de 590 votos contra 760 del
+ * catalogo, y el 34% de las veces menos de 300. Recomendabamos lo raro por
+ * accidente.
+ *
+ * Dos partes:
+ *   - la nota, encogida hacia la media (bayesiana): un 4,6 con 40 votos no
+ *     vale lo que un 4,4 con 20.000.
+ *   - la fama, en escala logaritmica: de 100 a 30.000 votos.
+ *
+ * Quien pide "que llame la atencion" pidio "de los que menos gente lleva",
+ * asi que a el solo se le aplica la nota: bueno, pero no el de todos.
+ *
+ * Sin ficha de Fragrantica (la mayoria son los revisados a mano de
+ * Venezuela) queda en el medio: ni premio ni castigo por no tener votos.
+ */
+const NOTA_MEDIA = 4.0;      // media del catalogo elegible, oct. 2026
+const VOTOS_PRIOR = 400;
+
+export function calidad(p, a = {}) {
+  if (!p.votos || !p.rating) return 0.4;
+  const nota = (p.votos * p.rating + VOTOS_PRIOR * NOTA_MEDIA) / (p.votos + VOTOS_PRIOR);
+  const gusta = Math.max(0, Math.min(1, (nota - 3.6) / 0.8));
+  if (a.risk === 'strong') return gusta;
+  const fama = Math.max(0, Math.min(1, (Math.log10(p.votos) - 2) / 2.5));
+  return 0.6 * gusta + 0.4 * fama;
+}
+
+/*  Cuanto pesa la calidad frente al encaje fino. Vale lo que una respuesta
+ *  de peso 1, y solo decide DENTRO del escalon de respuestas cumplidas: un
+ *  perfume famoso nunca le gana a uno que cumple mas.
+ *
+ *  Medido sobre el banco exhaustivo (scripts/calidad.mjs):
+ *    0  -> #1 con nota 4,02 y 590 votos de mediana, 602 ganadores
+ *    1  -> nota 4,09 y 1.054 votos, 539 ganadores   <- elegido
+ *    2  -> nota 4,12 y 1.191 votos, 511 ganadores
+ *  El cumplimiento no se mueve en ninguno (55%). Por encima de 1 se gana
+ *  poco y se pierde variedad. */
+const PESO_CALIDAD = 1;
+
 export function rank(a, limit = 4) {
   // El encaje manda sobre los puntos: primero los que honran mas respuestas,
   // y dentro de cada nivel decide la puntuacion. Al reves el motor elegia
   // productos que sumaban mas pero cumplian menos.
   const scored = PRODUCTS
-    .map(p => ({ ...p, raw: scoreProduct(p, a), fit: fitCount(p, a), family: familyKey(p) }))
+    .map(p => ({ ...p, raw: scoreProduct(p, a), fit: fitCount(p, a), cal: calidad(p, a), family: familyKey(p) }))
     .filter(p => p.raw > -9999)
     /*  Primero CUANTAS respuestas cumple, y solo despues el encaje fino.
      *
@@ -891,7 +1023,7 @@ export function rank(a, limit = 4) {
     .map(p => ({ ...p, huele: unmet(p, a).includes('style') ? 0 : 1 }))
     .sort((x, y) => y.cumple - x.cumple
                  || y.huele - x.huele
-                 || y.fit - x.fit
+                 || (y.fit + PESO_CALIDAD * y.cal) - (x.fit + PESO_CALIDAD * x.cal)
                  || y.raw - x.raw
                  || String(x.model).localeCompare(String(y.model)));
 
@@ -981,11 +1113,15 @@ const DICHOS_ES = {
   casual: ['es ligero para llevarlo a diario',
            'aguanta una jornada de oficina sin cansar',
            'se lleva bien todos los días'],
+  /*  "funciona de cerca" y "no se apaga a mitad de la noche" prometian
+   *  estela y duracion que la ocasion no garantiza: desde oct. 2026 la cita
+   *  es un perfil calido y la noche sale de los votos. Cuanto se nota y
+   *  cuanto dura lo dice la clausula de presencia, si se cumple. */
   date:   ['es de los que se quedan en la memoria',
-           'funciona de cerca, que es donde importa en una cita',
+           'tiene la calidez que pide una cita',
            'tiene ese punto que se recuerda'],
-  party:  ['tiene presencia para una noche larga',
-           'no se apaga a mitad de la noche',
+  party:  ['es de los que la gente elige para salir',
+           'es para cuando la noche pinta larga',
            'está pensado para las horas en que todo sube de tono'],
   heat:   ['no se vuelve pesado aunque haga calor',
            'el calor no lo empalaga',
@@ -1029,10 +1165,10 @@ const DICHOS_EN = {
            'holds up through an office day without wearing you out',
            'works any day of the week'],
   date:   ['is the kind people remember',
-           'works up close, which is where it counts on a date',
+           'has the warmth a date calls for',
            'has that something that stays with people'],
-  party:  ['has the presence for a long night',
-           'does not fade halfway through the night',
+  party:  ['is the kind people pick for going out',
+           'calls for a night out',
            'is built for the hours when everything picks up'],
   heat:   ['does not turn heavy in the heat',
            'shrugs off the heat',
@@ -1114,13 +1250,12 @@ export function reasons(p, a) {
    *  `etiquetaDeNota` les pone la tilde que el catalogo no trae. */
   if (cumple('occasion') && DICHOS[a.occasion])  out.push(di(a.occasion));
   if (cumple('climate') && DICHOS[a.climate])   out.push(di(a.climate));
-  if (cumple('sillage')) out.push(di(a.sillage === 'statement' ? 'proyecta' : 'close'));
+  if (cumple('sillage')) out.push(di({ statement: 'proyecta', close: 'lasting', light: 'light' }[a.sillage]));
   /*  Se dice que es de la escuela que pidio, y nada mas. Antes ponia "dura
    *  mas por ser de perfumeria arabe" y "es un clasico de diseñador de los
    *  que nunca fallan": las dos atribuyen a la procedencia una cualidad que
    *  el catalogo no respalda. Si dura, ya lo dice la clausula de cuerpo. */
   if (cumple('school') && DICHOS[a.school])     out.push(di(a.school));
-  if (cumple('concentration') && DICHOS[a.concentration]) out.push(di(a.concentration));
 
   /*  La clausula del acorde se antepone AL FINAL del armado, no al principio,
    *  para poder mirar cual va a ir detras: de sus tres formas se descarta la

@@ -1483,6 +1483,23 @@ body.on-result .topbar { display: none; }
   text-transform: uppercase;
   color: var(--ink);
 }
+/*  "Agotado por ahora" junto a la marca, en el match y en las alternativas.
+ *  Pildora de linea fina: informa sin gritar, y no se confunde con un boton. */
+.agotado {
+  display: inline-block;
+  margin-left: .5em;
+  padding: .15em .6em;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 999px;
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.3;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  vertical-align: middle;
+}
 .match-name {
   margin: var(--s-4) 0 0;
   font-size: var(--fs-display);
@@ -2740,6 +2757,15 @@ body.on-result .topbar { display: none; }
   text-transform: uppercase;
   color: var(--suave);
 }
+/*  Con "Agotado por ahora" al lado, la marca y la pildora se reparten la
+ *  linea; si no caben, la pildora baja alineada al borde, sin sangria. */
+.otra-marca:has(.agotado) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35em .5em;
+}
+.otra-marca .agotado { margin-left: 0; }
 .otra-nombre {
   font-size: var(--t-lead);
   font-weight: var(--fw-name);

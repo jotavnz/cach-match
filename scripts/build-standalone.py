@@ -29,8 +29,11 @@ BASE = "https://cach-match.vercel.app"
 # El orden es el de dependencia: al aplanarse los modulos en un solo script
 # no quedan imports que ordenen nada, asi que quien define va antes que quien
 # usa. idioma.js no depende de nadie y vocabulario.js solo de notas.js.
-MODULES = ["idioma.js", "track.js", "format.js", "notas.js", "vocabulario.js",
-           "questions.js", "engine.js", "captura.js", "ui.js"]
+# recursos.js va primero: idioma, track y notas lo importan. tienda.js no
+# depende de nadie y ui.js lo usa.
+MODULES = ["recursos.js", "idioma.js", "track.js", "format.js", "notas.js",
+           "vocabulario.js", "questions.js", "engine.js", "captura.js",
+           "tienda.js", "ui.js"]
 NAMESPACED = "engine.js"     # ui.js lo usa como `engine.foo(...)`
 
 def read(*parts):

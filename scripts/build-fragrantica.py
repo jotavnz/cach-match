@@ -32,36 +32,9 @@ CATALOGO = os.path.join(ROOT, "data", "catalog.json")
 MIN_VOTOS = 250          # por debajo, la nota media no dice gran cosa
 MAX_NOTAS = 5
 
-# Los 84 acordes de Fragrantica, al vocabulario que ya usa el motor.
-ACORDE = {
-    "woody": "amaderado", "citrus": "citrico", "aromatic": "aromatico",
-    "sweet": "dulce", "fruity": "frutal", "powdery": "atalcado",
-    "floral": "floral", "warm spicy": "especiado", "white floral": "floral",
-    "fresh spicy": "especiado", "amber": "ambarado", "vanilla": "vainilla",
-    "musky": "limpio", "green": "verde", "rose": "rosa", "fresh": "fresco",
-    "patchouli": "amaderado", "leather": "cuero", "earthy": "amaderado",
-    "aquatic": "acuatico", "lavender": "aromatico", "oud": "oud",
-    "iris": "atalcado", "yellow floral": "floral", "soft spicy": "especiado",
-    "balsamic": "ambarado", "tropical": "tropical", "violet": "floral",
-    "ozonic": "acuatico", "animalic": "cuero", "tuberose": "floral",
-    "marine": "acuatico", "herbal": "aromatico", "caramel": "caramelo",
-    "cinnamon": "especiado", "smoky": "ahumado", "mossy": "chipre",
-    "almond": "almendra", "tobacco": "tabaco", "coconut": "coco",
-    "lactonic": "cremoso", "honey": "dulce", "aldehydic": "atalcado",
-    "nutty": "almendra", "cherry": "cereza", "cacao": "cacao",
-    "coffee": "cafe", "salty": "salado", "anis": "especiado",
-    "chocolate": "cacao", "rum": "dulce", "whiskey": "dulce",
-    "mineral": "salado", "cannabis": "verde", "camphor": "aromatico",
-    "champagne": "frutal", "conifer": "verde", "beeswax": "dulce",
-    "sand": "salado", "savory": "especiado", "wine": "frutal",
-    "vodka": "fresco", "coca-cola": "dulce", "soapy": "limpio",
-    "alcohol": "fresco", "sour": "citrico", "bitter": "verde",
-    "gourmand": "gourmand", "creamy": "cremoso", "spicy": "especiado",
-    "oriental": "ambarado",
-    # sin equivalente util: metallic, vinyl, asphault, clay, terpenic,
-    # plastic, hot iron, oily, rubber, paper, gasoline, industrial glue,
-    # brown scotch tape. Se descartan en vez de forzarlos.
-}
+# Los 84 acordes de Fragrantica al vocabulario del motor: viven en frag_merge,
+# que es donde los usa tambien build-catalog.py para el catalogo propio.
+ACORDE = frag_merge.ACORDE_FRAGRANTICA
 
 PESADO = {"ambarado", "oud", "cuero", "tabaco", "ahumado", "incienso",
           "vainilla", "caramelo", "gourmand", "cremoso", "cafe", "cacao",
@@ -92,6 +65,14 @@ def main():
     tengo = {(p["brand"].lower().strip(), re.sub(r"[^a-z0-9]", "", p["model"].lower())[:18])
              for p in propios}
     tengo_nombre = {re.sub(r"[^a-z0-9]", "", p["model"].lower())[:14] for p in propios}
+    # El cruce por nombre falla con el catalogo completo: la tienda escribe
+    # "Lattafa Yara 3.4 Oz EDP" y Fragrantica "Yara". Pero los dos volcados
+    # usan el MISMO numero de ficha de Fragrantica, asi que eso manda.
+    cruce = os.path.join(ROOT, "data", "fragrantica-match.tsv")
+    tengo_fid = set()
+    if os.path.exists(cruce):
+        filas = (l for l in open(cruce, encoding="utf-8") if not l.startswith("#"))
+        tengo_fid = {int(f["fid"]) for f in csv.DictReader(filas, delimiter="\t") if f["fid"]}
 
     filas = list(csv.DictReader(open(ORIGEN, encoding="latin-1", newline=""), delimiter=";"))
     fuera, vistos = [], set()
@@ -156,7 +137,8 @@ def main():
             "year":    (x.get("Year") or "").strip(),
             "fid":     int(idm.group(1)) if idm else 0,
             # se marca lo que ya vendemos para no ofrecerlo como "no tenemos"
-            "enCache": clave in tengo or re.sub(r"[^a-z0-9]", "", nombre.lower())[:14] in tengo_nombre,
+            "enCache": (idm is not None and int(idm.group(1)) in tengo_fid) or clave in tengo
+                       or re.sub(r"[^a-z0-9]", "", nombre.lower())[:14] in tengo_nombre,
         })
 
     fuera.sort(key=lambda p: -p["votos"])

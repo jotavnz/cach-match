@@ -8,9 +8,10 @@
  *      versiones sin tocar nada.
  *   2. Lo que el visitante eligió antes con el selector, guardado en
  *      localStorage. Sólo cuenta si la URL no dice nada.
- *   3. El idioma del navegador. Sólo sirve para decidir la PRIMERA visita de
- *      quien entra directo a cach-match.vercel.app.
- *   4. Español.
+ *   3. Dentro de la tienda, el idioma que pone la sección de Shopify.
+ *   4. El idioma del navegador. Sólo sirve para decidir la PRIMERA visita de
+ *      quien entra directo al Match suelto.
+ *   5. Español.
  *
  * La URL va por delante del gusto guardado a propósito: si la página que nos
  * embebe es la inglesa, se ve en inglés aunque el visitante hubiera elegido
@@ -26,6 +27,8 @@
  * añade una pantalla y se olvida de traducirla, sale en español y se nota,
  * que es mejor que salir vacía.
  */
+
+import { SHOPIFY } from './recursos.js';
 
 const GUARDADO = 'cm_idioma';
 
@@ -46,6 +49,11 @@ function resolver() {
     const g = localStorage.getItem(GUARDADO);
     if (g && IDIOMAS.includes(g)) return g;
   } catch { /* modo privado */ }
+
+  /*  Dentro de la tienda manda el idioma de la pagina que nos contiene (lo
+   *  pone la seccion de Shopify), no el del navegador: es lo que hacia el
+   *  `?lang=` del iframe. */
+  if (SHOPIFY && IDIOMAS.includes(SHOPIFY.idioma)) return SHOPIFY.idioma;
 
   try {
     const nav = (navigator.language || '').slice(0, 2).toLowerCase();
@@ -98,6 +106,10 @@ const ES = {
   tuMatch:           'Tu match',
   loQueBuscabamos:   'Esto es lo que buscábamos.',
   consiguelo:        'Consíguelo en Caché',
+  /*  Los agotados compiten igual que los disponibles (decision de negocio,
+      oct. 2026); se dice en pantalla y el boton no promete comprarlo. */
+  verEnCache:        'Verlo en Caché',
+  agotado:           'Agotado por ahora',
   porQueEste:        '¿Por qué este?',
   porQueEsteYNoOtro: 'Por qué este y no otro',
   tambienTeQuedan:   'Estos también te quedan',
@@ -246,6 +258,8 @@ const EN = {
   tuMatch:           'Your match',
   loQueBuscabamos:   'This is what we were looking for.',
   consiguelo:        'Get it at Caché',
+  verEnCache:        'See it at Caché',
+  agotado:           'Out of stock for now',
   porQueEste:        'Why this one?',
   porQueEsteYNoOtro: 'Why this one and not another',
   tambienTeQuedan:   'These also suit you',

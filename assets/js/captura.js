@@ -22,6 +22,7 @@
  *  - La tipografia igual: se incrusta el woff2 en base64. Si no, el texto
  *    sale con la fuente del sistema y no se parece a la pantalla.
  */
+import { SHOPIFY } from './recursos.js';
 
 /** Propiedades que NO se copian: o no pintan, o estorban dentro del SVG. */
 const FUERA = new Set([
@@ -228,6 +229,12 @@ async function reglaDeFuente() {
   fuenteCache = '';
   try {
     for (const hoja of document.styleSheets) {
+      /*  En la tienda, solo las fuentes del Match. El theme declara las suyas
+       *  y entre ellas un "DM Sans" con solo dos grosores (500 y 800): se
+       *  incrustaban, el texto de 400 salia con el de 500, mas ancho, y en la
+       *  imagen "de afinidad" se partia en dos lineas encima del parrafo. La
+       *  hoja de Google se pide con crossorigin para poder leerla. */
+      if (SHOPIFY && !/fonts\.googleapis\.com|cache-match/.test(hoja.href || '')) continue;
       let reglas;
       try { reglas = hoja.cssRules; } catch { continue; }   // hoja de otro origen
       for (const r of reglas || []) {
@@ -500,7 +507,8 @@ export async function capturar(nodo, {
   const banco = document.createElement('div');
   banco.style.cssText = 'position:fixed;left:-99999px;top:0;visibility:hidden;';
   banco.appendChild(envoltorio);
-  document.body.appendChild(banco);
+  //  Dentro del Match: en la tienda, sus estilos solo llegan ahi.
+  (document.querySelector('[data-cache-match]') || document.body).appendChild(banco);
   const alto = Math.ceil(envoltorio.getBoundingClientRect().height);
 
   /*  Las imagenes salen del SVG y se dibujan luego sobre el lienzo. Se apuntan

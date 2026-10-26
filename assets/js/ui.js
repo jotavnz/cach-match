@@ -12,6 +12,8 @@ import { trackEvent, trackMatch, trackNewSession, trackSetTester,
 import { colorDeNota, imagenDeNota, imagenDeAcorde, etiquetaDeNota } from './notas.js';
 import { palabra } from './vocabulario.js';
 import { IDIOMA, t, unir, numero, cambiarIdioma } from './idioma.js';
+import { SHOPIFY, recurso, raiz, inicioDelMatch, tapaArriba, medirAlto } from './recursos.js';
+import { sincronizarConTienda } from './tienda.js';
 
 /**
  * Como se escribe una nota o un acorde en la lengua que se esta pintando.
@@ -65,6 +67,13 @@ function cache() {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/*  Agotado = la tienda dice que no lo tiene ahora mismo. Compite igual en el
+ *  match (decision de negocio, oct. 2026), asi que se avisa donde se nombra
+ *  el perfume y el boton deja de prometer la compra. `available` lo pone
+ *  build-catalog.py desde Shopify; sin el campo se da por disponible. */
+const agotado = p => p?.available === false;
+const marcaAgotado = p => agotado(p) ? ` <span class="agotado">${esc(t('agotado'))}</span>` : '';
 
 
 /* ------------------------------------------------------------ movimiento --- */
@@ -151,7 +160,8 @@ function show(view) {
   el.resultView.hidden = view !== 'result';
   // El resultado vive sobre blanco. Pintar solo su caja dejaba una franja
   // arena arriba, la de la barra de navegacion, que no esta en el diseño.
-  document.body.classList.toggle('on-result', view === 'result');
+  //  En la tienda la clase va en la caja del Match: el `body` es de la tienda.
+  raiz().classList.toggle('on-result', view === 'result');
 }
 
 /** Reinicia una animacion CSS forzando un reflow. */
@@ -170,7 +180,8 @@ function profileChips() {
     const v = state.answers[q.key];
     if (!v) continue;
     if (Array.isArray(v)) {
-      if (v.length) out.push(v.length === 1 ? v[0] : v.length + ' notas');
+      // "sin flores", "nada muy dulce": un chip por cada cosa que no soporta
+      for (const x of v) out.push(LABELS[x] || x);
     } else {
       out.push(LABELS[v] || v);
     }
@@ -227,7 +238,8 @@ function toggleHint(badge) {
 function sinCatalogo(q, o) {
   if (!o.agotada) return '';
   if (engine.catalogoDe(q.key, o.value, state.answers) > 0) return '';
-  return o.agotada.replace('{person}', LABELS[state.answers.person] || '');
+  return o.agotada.replace('{person}', LABELS[state.answers.person] || '')
+                  .replace('{style}', LABELS[state.answers.style] || '');
 }
 
 /**
@@ -245,6 +257,12 @@ function limpiarSinCatalogo() {
   for (const q of QUESTIONS) {
     const v = state.answers[q.key];
     if (v === undefined) continue;
+    if (Array.isArray(v)) {
+      // en una multiple solo se quita lo que ya no cabe, no la respuesta entera
+      const quedan = v.filter(x => { const o = q.options.find(y => y.value === x); return !(o && sinCatalogo(q, o)); });
+      if (quedan.length < v.length) { state.answers[q.key] = quedan; fuera.push(q.key); }
+      continue;
+    }
     const o = q.options.find(x => x.value === v);
     if (o && sinCatalogo(q, o)) { delete state.answers[q.key]; fuera.push(q.key); }
   }
@@ -446,6 +464,9 @@ function advance() {
   if (state.step < QUESTIONS.length) {
     state.step++;
     transition('fwd', renderQuestion);
+  } else if (tiendaPendiente) {
+    busy = true;                 // nada de dobles toques mientras espera
+    esperarTienda().then(() => { busy = false; transition('fwd', renderResult); });
   } else {
     transition('fwd', renderResult);
   }
@@ -712,6 +733,7 @@ function hash(t) {
 /** Version corta de una respuesta, para meterla en una frase. */
 function dicho(k) {
   const v = state.answers[k];
+  if (Array.isArray(v)) return unir(v.map(x => LABELS[x] || x));
   if (LABELS[v]) return LABELS[v];
   const q = QUESTIONS.find(x => x.key === k);
   const o = q && q.options.find(x => x.value === v);
@@ -804,7 +826,11 @@ function loQueNoCumple(top) {
    *  fresco y calor", que se lee como tres cosas. En negrita por separado
    *  se ve donde acaba cada una sin tocar las etiquetas, que tienen que
    *  seguir diciendo lo mismo que la opcion de la pregunta. */
-  const dichos = reales.map(k => `<b>${esc(dicho(k))}</b>`);
+  /*  De lo que no soporta se nombra solo lo que este perfume SI lleva: si
+   *  marco tres cosas y falla una, decirle las tres es mentirle en dos. */
+  const evita = engine.evitadosQueTiene(top, state.answers.avoid);
+  const dichos = reales.map(k => `<b>${esc(k === 'avoid'
+    ? unir(evita.map(x => LABELS[x] || x)) : dicho(k))}</b>`);
 
   const lista = unir(dichos);
 
@@ -917,7 +943,8 @@ function breadcrumb() {
     const v = state.answers[q.key];
     if (v === undefined || v === null || (Array.isArray(v) && !v.length)) return '';
     const opt = q.options.find(o => o.value === v);
-    const texto = opt ? opt.label : (LABELS[v] || v);
+    const texto = Array.isArray(v) ? unir(v.map(x => LABELS[x] || x))
+                : opt ? opt.label : (LABELS[v] || v);
     // La pregunta va SIEMPRE, no solo cuando el valor es ambiguo: "No lo sé"
     // y "No tengo preferencia" no dicen a que contestaban, y el icono solo no
     // alcanza a decirlo.
@@ -1012,7 +1039,7 @@ async function cargarFragrantica() {
   try {
     const d = typeof FRAGRANTICA_INLINE !== 'undefined'
       ? FRAGRANTICA_INLINE
-      : await (await fetch('data/fragrantica.json')).json();
+      : await (await fetch(recurso('data/fragrantica.json'))).json();
     FRA = descomprimir(d);
   } catch (e) {
     FRA = [];                    // sin catalogo de referencia se sigue igual
@@ -1038,7 +1065,7 @@ const ICONS = {
   sillage:  '<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>',
   school:   '<path d="M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41L13.7 2.71a2.41 2.41 0 0 0-3.41 0z"/>',
   risk:     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
-  concentration: '<path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.41L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.41L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/>'
+  avoid:    '<circle cx="12" cy="12" r="10"/><path d="M4.9 4.9l14.2 14.2"/>'
 };
 const icon = key => `<svg class="ico" viewBox="0 0 24 24" fill="none"
   stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
@@ -1084,7 +1111,8 @@ function breakdownBody(top) {
     return `<li class="bd-row${f.credit === 0 ? ' bd-zero' : ''}">
       ${icon(f.key)}
       <span class="bd-k">${esc(DIMENSION_LABELS[f.key] || f.key)}</span>
-      <span class="bd-v">${esc(opt ? opt.label : (LABELS[f.value] || f.value))}</span>
+      <span class="bd-v">${esc(Array.isArray(f.value) ? unir(f.value.map(x => LABELS[x] || x))
+                             : opt ? opt.label : (LABELS[f.value] || f.value))}</span>
       <span class="bd-n">${pct}<i>%</i></span>
       <span class="bd-bar"><i style="width:${pct}%"></i></span>
     </li>`;
@@ -1347,6 +1375,22 @@ function piezasDeLaTira(p, cuantas = 4) {
   return out;
 }
 
+/*  Lo que tarda la tienda en contestar antes de que el resultado deje de
+ *  esperarla. Contestar las preguntas lleva mas de esto casi siempre; el
+ *  unico caso que espera de verdad es abrir un enlace compartido.
+ *
+ *  Se espera ANTES de ir al resultado y no dentro de renderResult: ese se
+ *  llama tambien al subir una alternativa, y quien lo llama hace scroll
+ *  justo despues contando con que ya repinto. */
+let tiendaLista = null;
+let tiendaPendiente = false;
+const ESPERA_TIENDA = 2500;
+
+function esperarTienda() {
+  if (!tiendaPendiente) return Promise.resolve();
+  return Promise.race([tiendaLista, new Promise(r => setTimeout(r, ESPERA_TIENDA))]);
+}
+
 function renderResult(orden, opts = {}) {
   state.step = 11;
   show('result');
@@ -1539,7 +1583,7 @@ function renderResult(orden, opts = {}) {
       <a class="accion accion-fuerte" data-act="shop" data-sku="${esc(top.sku)}"
          href="${top.url ? esc(top.url)
             : 'https://www.cacheperfume.com/search?q=' + encodeURIComponent(top.brand + ' ' + cleanName(top))}"
-         target="_blank" rel="noopener">${esc(t('consiguelo'))}${ICO.flecha}</a>
+         target="_blank" rel="noopener">${esc(t(agotado(top) ? 'verEnCache' : 'consiguelo'))}${ICO.flecha}</a>
       </div>
       </div>
 
@@ -1549,7 +1593,7 @@ function renderResult(orden, opts = {}) {
           <section class="face face-a">
             <p class="eyebrow">${esc(t('tuMatch'))}</p>
             <h2 class="side-title">${esc(t('loQueBuscabamos'))}</h2>
-            <p class="match-brand">${esc(top.brand)}</p>
+            <p class="match-brand">${esc(top.brand)}${marcaAgotado(top)}</p>
             <h3 class="match-name">${enDosLineas(cleanName(top))}</h3>
             <p class="match-score">
               <b id="scoreNum">0%</b>
@@ -1638,7 +1682,7 @@ function renderResult(orden, opts = {}) {
                    onerror="this.closest('.otra-foto').classList.remove('has-photo'); this.remove()">`
               : `<span class="otra-sin">${esc(initials(o))}</span>`}
           </span>
-          <span class="otra-marca">${esc(o.brand)}</span>
+          <span class="otra-marca">${esc(o.brand)}${marcaAgotado(o)}</span>
           <span class="otra-nombre">${esc(cleanName(o))}</span>
           <span class="otra-pie">
             <b>${o.score}%</b>
@@ -1714,7 +1758,7 @@ function renderResult(orden, opts = {}) {
   //  cumplio, y dejarlo fijo estorbaria el resto del recorrido.
   if (!window.__avisoScroll) {
     window.__avisoScroll = true;
-    const mirar = () => document.body.classList.toggle('ya-bajo', window.scrollY > 60);
+    const mirar = () => raiz().classList.toggle('ya-bajo', window.scrollY - inicioDelMatch() > 60);
     addEventListener('scroll', mirar, { passive: true });
     mirar();
   }
@@ -2078,7 +2122,8 @@ function promote(sku) {
   //  le cambia el alto a la pagina en mitad del recorrido y el desplazamiento
   //  suave se queda donde estaba.
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' });
+  //  En la tienda "arriba" es donde empieza el Match, no el header.
+  window.scrollTo({ top: Math.max(0, inicioDelMatch() - tapaArriba()), behavior: quieto ? 'auto' : 'smooth' });
 }
 
 /**
@@ -2384,7 +2429,12 @@ function decodeInto(code, requirePerson) {
     /*  `legacy` traduce los indices de cuando la pregunta tenia otras
      *  opciones. Sin esto, quitar una opcion cambia en silencio lo que
      *  reconstruye cada enlace ya compartido. */
-    const v = q.legacy ? q.legacy[Number(ch)] : q.options[Number(ch)]?.value;
+    /*  `legacyPorLargo` hace lo mismo cuando lo que cambio fue cuantas
+     *  preguntas habia: los enlaces de ocho cifras son de antes de juntar
+     *  estela y concentracion. */
+    const viejo = q.legacyPorLargo?.[digits.length];
+    const v = viejo ? viejo[Number(ch)]
+            : q.legacy ? q.legacy[Number(ch)] : q.options[Number(ch)]?.value;
     if (v) a[q.key] = v;
   });
 
@@ -2748,7 +2798,9 @@ function montarHistoria() {
   texto.appendChild(firma);
 
   caja.appendChild(texto);
-  document.body.appendChild(caja);
+  //  Dentro del Match y no en el `body`: los nodos clonados necesitan que
+  //  les sigan llegando sus estilos, y en la tienda esos viven en la caja.
+  raiz().appendChild(caja);
 
   /*  El alto de la foto se decide AQUI, midiendo.
    *
@@ -2931,8 +2983,10 @@ function mostrarTarjeta(blob, url, top) {
       </div>
       <p class="compartir-eco" id="compartirEco" role="status"></p>
     </div>`;
-  document.body.appendChild(caja);
+  raiz().appendChild(caja);
+  //  En el `body` tambien: es lo que bloquea el scroll de la pagina detras.
   document.body.classList.add('con-tarjeta');
+  raiz().classList.add('con-tarjeta');
   requestAnimationFrame(() => caja.classList.add('is-open'));
 
   /*  Los botones se atan aqui y no en la delegacion de `resultBody`: este
@@ -3026,6 +3080,7 @@ function cerrarTarjeta() {
   if (img && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
   n.remove();
   document.body.classList.remove('con-tarjeta');
+  raiz().classList.remove('con-tarjeta');
 }
 
 /* --------------------------------------------------------------- eventos -- */
@@ -3077,7 +3132,7 @@ function bind() {
       if (destino) {
         // Se oculta ya, sin esperar al evento de scroll: quien lo toca esta
         // pidiendo bajar, asi que el aviso ya cumplio.
-        document.body.classList.add('ya-bajo');
+        raiz().classList.add('ya-bajo');
         const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
         destino.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
       }
@@ -3159,6 +3214,10 @@ function idiomaEnLaPagina() {
 }
 
 async function boot() {
+  if (SHOPIFY) {
+    medirAlto();
+    addEventListener('resize', medirAlto, { passive: true });
+  }
   cache();
   bind();
   idiomaEnLaPagina();
@@ -3182,9 +3241,22 @@ async function boot() {
     if (n.textContent !== val) n.textContent = val;
   });
 
-  const res = await fetch('data/catalog.json');
+  const res = await fetch(recurso('data/catalog.json'));
   const data = await res.json();
+  data.products.forEach(p => { if (p.image) p.image = recurso(p.image); });
   engine.loadCatalog(data.products);
+
+  /*  En la tienda, el catalogo se pone al dia con lo que hay ahora mismo:
+   *  agotados, precios, lo que se quito y lo que entro nuevo. Va en segundo
+   *  plano y no frena la portada; el resultado lo espera un momento (ver
+   *  `esperarTienda`). Si falla, se sigue con el catalogo tal cual. */
+  if (SHOPIFY) {
+    tiendaPendiente = true;
+    tiendaLista = sincronizarConTienda(data, SHOPIFY)
+      .then(productos => { if (productos) engine.loadCatalog(productos); })
+      .catch(e => console.warn('[tienda]', e))
+      .finally(() => { tiendaPendiente = false; });
+  }
 
   /*  Este si depende del catalogo, asi que no puede subir del fetch. El
    *  HTML lo trae sellado por build-catalog.py, y solo se reescribe si
@@ -3197,6 +3269,7 @@ async function boot() {
   const m = location.hash.match(/^#\/m\/(.+)$/);
   if (m && decode(m[1])) {
     trackEvent('abrir_enlace_compartido');
+    await esperarTienda();
     renderResult(null, { track: 'shared_link' });
     return;
   }

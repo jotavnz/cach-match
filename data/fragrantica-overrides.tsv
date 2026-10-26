@@ -1,0 +1,45 @@
+# Cruces con Fragrantica corregidos a mano. Mandan sobre el automatico.
+# part	fid (id de Fragrantica, o "-" para dejarlo sin ficha)	# por que
+PE-AU-M-109313	64464	# Odyssey Black Edition es el Odyssey Homme negro, no Black Forest
+PE-BHA-M-062073	-	# Bharara Blue no esta; caia en Champagne Blue
+PE-CE-W-232347	1733	# Chloé EDP 2008, no Roses de Chloé
+PE-DI-M-693509	74965	# D by Diesel, no D Red Le Parfum
+PE-K-M-441712	77	# el set trae Kenzo pour Homme EDT, no Tokyo
+PE-CH-M-043868	297	# 212 Men EDT, no el body spray
+PE-CH-W-865408	296	# 212 NYC EDT, no el body spray
+PE-ZI-U-071013	-	# Zimaya Rabas no esta; caia en Rabab Gems
+PE-TO-W-997014	-	# Tous Silver EDT no es LoveMe The Silver Parfum
+PE-ZA-M-711292	-	# World Cup: Fragrantica tiene dos con 8 y 12 votos, no se sabe cual
+PE-VX-M-127570	-	# Swiss Army Classic no es Classic Sport
+PE-PR-W-645213	113430	# One Million Gold Parfum de mujer es Million Gold For Her Parfum
+PE-JP-M-092760	430	# el set mini trae Le Male EDT, no Le Parfum
+PE-AU-M-161489	-	# Oros Blue no esta; caia en Armaf Blue Homme
+PE-LT-U-348085	-	# set de 5 perfumes distintos, no Maison Alhambra Pride
+PE-LT-U-348061	-	# set de 5 perfumes distintos
+PE-LT-U-348092	-	# set de 5 perfumes distintos
+PE-JM-U-043071	-	# "Sapphire" a secas: Fragrantica tiene Black y Yellow, no se sabe cual
+# Nombres que la tienda abrevia o deja solo con la marca (oct. 2026)
+PE-AN-W-000037	5919	# Animale = Animale 1987
+PE-EI-W-582206	70052	# Billie Eilish a secas = Eilish
+PE-CH-W-108888	102130	# 212 VIP Rosé Rodeo
+PE-CH-M-081600	289	# Carolina Herrera EDT hombre = Herrera For Men
+PE-CH-W-026243	48103	# "Good Gril Legere" (errata de la tienda) = Good Girl Légère
+PE-CO-M-097659	45343	# Coach New York hombre = Coach for Men
+PE-DG-W-925675	104638	# Light Blue Capri In Love EDP
+PE-GA-W-752717	121870	# Emporio Armani Power Of You
+PE-GU-W-320513	1591	# Guess a secas = Guess for Women
+PE-GU-M-320711	1592	# Guess Man
+PE-HB-M-828535	62744	# Boss # 6 EDP = Boss Bottled Eau de Parfum
+PE-HB-M-255668	43331	# Boss # 6 Tonic = Boss Bottled Tonic
+PE-IM-M-867158	14185	# Issey Miyake Sport = L'Eau d'Issey Pour Homme Sport
+PE-JD-W-342016	1444	# Jesus del Pozo Halloween mujer = Halloween 1997
+PE-L-W-149198	32686	# L.12.12 Rose Sparkling = L.12.12 Pour Elle Sparkling
+PE-LM-M-000387	3114	# Lomani Men = Lomani pour Homme
+PE-N-M-904016	2479	# Nautica Classic = Nautica 1992
+PE-PR-M-021345	526	# Paco Rabanne Pour Homme
+PE-PH-W-517482	1434	# Paris Hilton mujer
+PE-PH-M-519769	1435	# Paris Hilton for Men
+PE-TH-M-055373	6314	# Tommy Hilfiger hombre = Tommy
+PE-TH-M-024324	6314	# Tommy Hilfiger hombre = Tommy
+PE-TH-W-040126	3016	# Tommy Hilfiger mujer = Tommy Girl
+PE-YL-M-898478	79243	# Y EDP Intense

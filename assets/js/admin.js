@@ -167,7 +167,8 @@ function chips(respuestas) {
 
 const DIM_ES = {
   person: 'Para quién', occasion: 'Momento', climate: 'Clima', style: 'Familia',
-  sillage: 'Presencia', school: 'Escuela', risk: 'La elección', concentration: 'Duración'
+  sillage: 'Presencia', school: 'Escuela', risk: 'La elección', concentration: 'Duración',
+  avoid: 'Lo que no soporta'
 };
 const dimEs = k => DIM_ES[k] || k || '—';
 

@@ -24,10 +24,15 @@
  *   ?t=maria     etiqueta quien esta probando
  *   ?debug=1     contador en pantalla y log en consola
  *   ?notrack=1   apaga el registro (demos en vivo)
+ *
+ * Dentro de la tienda, la seccion de Shopify puede traer su propio Supabase
+ * (`supabaseUrl` / `supabaseAnon`) y apagar el registro con `telemetria:
+ * false`, que es lo que se hace en el theme de prueba para no mezclar datos.
  */
+import { SHOPIFY } from './recursos.js';
 
-const SUPABASE_URL = 'https://jxdisdkaduzpzqtcpgiv.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4ZGlzZGthZHV6cHpxdGNwZ2l2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkwNTI5MjEsImV4cCI6MjEwNDYyODkyMX0.h4nOl71PZfHawMwdl7Q16WerIMvxzodTjvCc9mCgSeM';
+const SUPABASE_URL = (SHOPIFY && SHOPIFY.supabaseUrl) || 'https://jxdisdkaduzpzqtcpgiv.supabase.co';
+const SUPABASE_ANON_KEY = (SHOPIFY && SHOPIFY.supabaseAnon) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4ZGlzZGthZHV6cHpxdGNwZ2l2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkwNTI5MjEsImV4cCI6MjEwNDYyODkyMX0.h4nOl71PZfHawMwdl7Q16WerIMvxzodTjvCc9mCgSeM';
 const TRACK_VERSION = 'cache-match-v3';
 
 /* Todo el estado vive dentro de este cierre: los modulos se aplanan en un
@@ -36,7 +41,7 @@ const TRACK_VERSION = 'cache-match-v3';
 const TRACKER = (() => {
   const qs = new URLSearchParams(location.search);
   const DEBUG = qs.has('debug');
-  const ENABLED = !qs.has('notrack');
+  const ENABLED = !qs.has('notrack') && !(SHOPIFY && SHOPIFY.telemetria === false);
 
   /* El nombre viene de la URL. Si el lanzador lo manda vacio se borra el
      anterior: si no, el segundo que prueba hereda el nombre del primero. */

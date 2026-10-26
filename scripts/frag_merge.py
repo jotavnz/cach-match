@@ -29,6 +29,37 @@ CANON = {
     "amaderado": "amaderado", "cítrico": "citrico", "aromático": "aromatico",
 }
 
+# Los 84 acordes de Fragrantica, al vocabulario que ya usa el motor.
+ACORDE_FRAGRANTICA = {
+    "woody": "amaderado", "citrus": "citrico", "aromatic": "aromatico",
+    "sweet": "dulce", "fruity": "frutal", "powdery": "atalcado",
+    "floral": "floral", "warm spicy": "especiado", "white floral": "floral",
+    "fresh spicy": "especiado", "amber": "ambarado", "vanilla": "vainilla",
+    "musky": "limpio", "green": "verde", "rose": "rosa", "fresh": "fresco",
+    "patchouli": "amaderado", "leather": "cuero", "earthy": "amaderado",
+    "aquatic": "acuatico", "lavender": "aromatico", "oud": "oud",
+    "iris": "atalcado", "yellow floral": "floral", "soft spicy": "especiado",
+    "balsamic": "ambarado", "tropical": "tropical", "violet": "floral",
+    "ozonic": "acuatico", "animalic": "cuero", "tuberose": "floral",
+    "marine": "acuatico", "herbal": "aromatico", "caramel": "caramelo",
+    "cinnamon": "especiado", "smoky": "ahumado", "mossy": "chipre",
+    "almond": "almendra", "tobacco": "tabaco", "coconut": "coco",
+    "lactonic": "cremoso", "honey": "dulce", "aldehydic": "atalcado",
+    "nutty": "almendra", "cherry": "cereza", "cacao": "cacao",
+    "coffee": "cafe", "salty": "salado", "anis": "especiado",
+    "chocolate": "cacao", "rum": "dulce", "whiskey": "dulce",
+    "mineral": "salado", "cannabis": "verde", "camphor": "aromatico",
+    "champagne": "frutal", "conifer": "verde", "beeswax": "dulce",
+    "sand": "salado", "savory": "especiado", "wine": "frutal",
+    "vodka": "fresco", "coca-cola": "dulce", "soapy": "limpio",
+    "alcohol": "fresco", "sour": "citrico", "bitter": "verde",
+    "gourmand": "gourmand", "creamy": "cremoso", "spicy": "especiado",
+    "oriental": "ambarado", "spice": "especiado",
+    # sin equivalente util: metallic, vinyl, asphault, clay, terpenic,
+    # plastic, hot iron, oily, rubber, paper, gasoline, industrial glue,
+    # brown scotch tape. Se descartan en vez de forzarlos.
+}
+
 # Etiquetas de estilo que lee el motor (VOCAB.style en engine.js) y los
 # acordes que las justifican.
 STYLE = {
@@ -139,14 +170,17 @@ def aplicar(producto, fila, presencia_revisada=None):
     base = [t for t in producto.get("tags", [])
             if t not in PRESENCE and t not in ALL_STYLE and t not in ALL_CLIMATE
             and t not in OCCASION_TAGS and t not in RISK_TAGS]
+    # Clima y duracion VOTADOS (Fragrantica) mandan sobre los deducidos de los
+    # acordes cuando la fila los trae; ver build-catalog.climas_votados.
+    clima = fila.get("climas") or climas(fila["accords"])
     tags = (set(base) | {presencia} | estilos(fila["accords"])
-            | climas(fila["accords"]) | ocasiones(fila["accords"], presencia)
+            | clima | ocasiones(fila["accords"], presencia, fila.get("noche"))
             | riesgos(fila["accords"], presencia, producto.get("school")))
     producto["tags"] = sorted(tags)
     producto["fragSource"] = fila["fuente"]
     # `conc` se conserva tal cual: es un hecho del frasco y se le muestra al
     # cliente. `lasts` es como se comporta, y es lo que usa el motor.
-    producto["lasts"] = duracion(fila["accords"], presencia, producto.get("conc"))
+    producto["lasts"] = fila.get("lasts") or duracion(fila["accords"], presencia, producto.get("conc"))
     return producto
 
 
@@ -180,9 +214,26 @@ FIESTA = {"oud", "cuero", "tabaco", "ahumado", "incienso", "cafe", "café",
           "cacao", "ambarado"}
 
 
-def ocasiones(accords, estela):
-    """Ocasiones donde el perfume funciona, segun estela y acordes reales."""
+#: Dia o noche por los votos de Fragrantica: r = (noche - dia) / (noche +
+#: dia). La comunidad vota "dia" mucho mas que "noche" (la mediana del
+#: catalogo es -0,19), asi que el corte no esta en 0. Entre los dos cortes el
+#: perfume vale para las dos cosas, como templado en el clima.
+DIA_CORTE, NOCHE_CORTE = -0.15, -0.05
+#: La cita es de tarde-noche, no de noche cerrada: ni lo que se usa casi
+#: solo de dia ni lo mas nocturno. Sin el tope de arriba "cita" y "noche"
+#: daban el mismo #1 el 57% de las veces; con la banda, el 40%, y las dos se
+#: siguen cumpliendo (87% y 86%). Medido con el banco exhaustivo.
+CITA_MINIMO, CITA_MAXIMO = -0.5, 0.1
+
+
+def ocasiones(accords, estela, noche=None):
+    """Ocasiones donde el perfume funciona, segun estela y acordes reales.
+
+    `noche` es el reparto de votos dia/noche (ver build-catalog.noche_votada).
+    Si viene, dia y noche salen de ahi y no de los acordes."""
     a = set(accords)
+    if noche is not None:
+        return ocasiones_votadas(a, estela, noche)
     suave = estela in ("soft", "medium")
     fuerte = estela in ("strong", "intense")
     hits = set()
@@ -219,6 +270,27 @@ def ocasiones(accords, estela):
     return hits
 
 
+def ocasiones_votadas(a, estela, noche):
+    """Dia y noche por votos; la cita sigue saliendo del perfil.
+
+    Con los acordes "dia a dia" lo reclamaba el 79% del catalogo y casi no
+    filtraba, y la regla de la cita excluia cualquier perfume con un acorde
+    citrico: "citrico + cita" daba CERO perfumes. Fragrantica no vota citas,
+    asi que la cita se queda en calidez con cuerpo, pero sin esa exclusion y
+    con la condicion de que caiga en la franja de tarde-noche (oct. 2026)."""
+    hits = set()
+    # por debajo de DIA_CORTE es de dia, por encima de NOCHE_CORTE de noche,
+    # y en medio de las dos
+    if noche < NOCHE_CORTE:
+        hits.add("daily")
+    if noche > DIA_CORTE:
+        hits.update(("party", "night"))
+    if (a & MAGNETICO) and estela in ("medium", "strong", "intense") \
+            and CITA_MINIMO <= noche <= CITA_MAXIMO:
+        hits.add("date")
+    return hits
+
+
 OCCASION_TAGS = {"daily", "office", "date", "party", "night"}
 
 
@@ -249,13 +321,17 @@ def riesgos(accords, estela, escuela):
     """Que tan arriesgado es el perfume, segun su perfil real."""
     a = set(accords)
     hits = set()
-    if (a & COMPLACIENTE) and estela != "intense" and not (a & {"oud", "cuero", "ahumado"}):
+    # El riesgo es el OLOR (comun o polarizante), no cuanto se nota: la
+    # estela tiene su propia pregunta. Con ella aqui, ningun perfume que
+    # proyecta podia ser "seguro" y quien pedia las dos cosas no tenia
+    # respuesta (oct. 2026, catalogo completo).
+    if (a & COMPLACIENTE) and not (a & {"oud", "cuero", "ahumado"}):
         hits.add("safe")
     # sofisticado: perfil elaborado, o una casa de diseñador, que es donde
     # el cliente busca ese registro
     if (a & ELABORADO) or escuela == "designer":
         hits.add("premium")
-    if (a & POLARIZANTE) or estela in ("strong", "intense"):
+    if a & POLARIZANTE:
         hits.add("bold")
     return hits or {"safe"}
 
