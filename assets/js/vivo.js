@@ -247,7 +247,7 @@ function hace(ms) {
 const hora = t => new Date(t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
 
 function estado(s, ahora) {
-  if (s.resultado) return { clase: 'listo', texto: 'Ya tiene su perfume' };
+  if (s.resultado) return { clase: 'listo', texto: 'Terminó' };
   const quieto = ahora - (s.ultimo || 0);
   if (quieto < ACTIVO_MS) return { clase: 'activo', texto: 'Activo' };
   if (quieto < SE_FUE_MS) return { clase: 'quieto', texto: 'Quieto' };
@@ -263,52 +263,49 @@ function tarjeta(s, ahora) {
   const e = estado(s, ahora);
   const total = QUESTIONS.length;
   const q = s.paso ? QUESTIONS[s.paso - 1] : null;
+  const donde = s.totem ? `Tótem ${esc(s.totem)}` : 'Web';
   let cuerpo;
   if (s.resultado) {
     const r = s.resultado;
     const img = foto(r.sku);
-    const otros = (r.alternativas || []).slice(0, 3)
-      .map(a => `<li>${esc(a.name || a.model || '')}${a.brand ? ` <span>${esc(a.brand)}</span>` : ''}</li>`).join('');
+    const otros = (r.alternativas || []).slice(0, 3).map(a => esc(a.name || a.model || '')).filter(Boolean);
     cuerpo = `
       <div class="res">
-        ${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<div class="res-sin"></div>'}
+        ${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ''}
         <div>
-          <p class="res-marca">${esc(r.marca || '')}</p>
           <p class="res-nombre">${esc(r.perfume || '')}</p>
-          ${r.afinidad != null ? `<p class="res-af">${esc(r.afinidad)}% de afinidad · ${hora(r.en)}</p>` : ''}
+          <p class="meta">${esc(r.marca || '')}${r.afinidad != null ? ` · ${esc(r.afinidad)}% de afinidad` : ''}</p>
         </div>
       </div>
-      ${otros ? `<p class="otros-k">También le quedan</p><ul class="otros">${otros}</ul>` : ''}`;
+      ${otros.length ? `<p class="meta otros">También: ${otros.join(', ')}</p>` : ''}`;
   } else {
-    const pct = s.paso ? Math.round(100 * (s.paso - 1) / total) : 0;
-    cuerpo = `
-      <p class="paso">${s.paso ? `Pregunta ${s.paso} de ${total}` : 'Empezando'}</p>
-      <p class="preg">${esc(q ? q.title : 'Poniendo su nombre')}</p>
-      <div class="barra"><i style="width:${pct}%"></i></div>`;
+    cuerpo = `<p class="preg">${s.paso ? `${s.paso} de ${total} · ${esc(q ? q.title : '')}` : 'Acaba de empezar'}</p>`;
   }
   return `
-    <article class="tarjeta ${e.clase}">
-      <header>
+    <article class="tarjeta">
+      <div class="cab">
         <p class="quien">${esc(nombre(s))}</p>
-        ${s.totem ? `<span class="chip">${esc(s.totem)}</span>` : '<span class="chip web">web</span>'}
-      </header>
-      <p class="estado"><i></i>${esc(e.texto)} · ${hace(ahora - (s.ultimo || ahora))}</p>
+        <p class="meta">${donde}</p>
+      </div>
       ${cuerpo}
+      <p class="estado ${e.clase}">${esc(e.texto)} <span>${hace(ahora - (s.ultimo || ahora))}</span></p>
     </article>`;
 }
 
 function fila(s, ahora) {
-  const e = estado(s, ahora);
   const que = s.resultado ? esc(s.resultado.perfume || '')
-            : s.paso ? `Se quedó en la pregunta ${s.paso}` : 'Sin empezar';
-  return `<li class="fila ${e.clase}"><span class="h">${hora(s.creada || s.ultimo)}</span>
-    <b>${esc(nombre(s))}</b><span class="chip">${esc(s.totem || 'web')}</span><span class="q">${que}</span></li>`;
+            : s.paso ? `Se quedó en la ${s.paso} de ${QUESTIONS.length}` : 'No contestó';
+  return `<li class="fila"><span class="h">${hora(s.creada || s.ultimo)}</span>
+    <b>${esc(nombre(s))}</b><span class="d">${s.totem ? 'Tótem ' + esc(s.totem) : 'Web'}</span><span class="q">${que}</span></li>`;
 }
 
 function pintar() {
   const ahora = Date.now();
+  /*  Solo quien ya puso su nombre o empezo a contestar. El Match abre una
+   *  sesion en cuanto alguien MIRA la portada, y en un tótem eso es cada
+   *  persona que pasa por delante: salian tarjetas de "Alguien" sin nada. */
   const todas = [...sesiones.values()]
-    .filter(s => verWeb || s.totem)
+    .filter(s => (verWeb || s.totem) && (s.persona || s.paso || s.resultado))
     .sort((a, b) => (b.ultimo || 0) - (a.ultimo || 0));
   const enCurso = s => s.resultado ? ahora - s.resultado.en < RECIEN_MS : ahora - (s.ultimo || 0) < SE_FUE_MS;
   const ya = todas.filter(enCurso);
