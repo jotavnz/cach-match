@@ -72,6 +72,10 @@ const TRACKER = (() => {
       totem = localStorage.getItem('cm_totem');
     }
   } catch { totem = (qs.get('totem') || '').trim() || null; }
+  /*  La pagina del tótem sin ?totem= (alguien la abrio sin el nombre): sus
+   *  sesiones tienen que salir igual en el admin en vivo, que solo enseña
+   *  las de tótem. */
+  if (!totem && SHOPIFY && SHOPIFY.totem) totem = 'sin nombre';
 
   /* crypto.randomUUID no existe en contexto inseguro (http:// por IP de la
      red local), que es justo como se va a abrir esto en la oficina. */

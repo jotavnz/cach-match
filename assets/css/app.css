@@ -3391,3 +3391,29 @@ body.con-tarjeta { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .fb-tip.entra { animation: none; }
 }
+
+/* ============================== el tótem de la tienda ================== */
+
+/*  "Pidelo adentro" ocupa el sitio del boton de la ficha y se lee como el,
+ *  pero no es un enlace: no lleva a ningun lado. */
+.totem-pidelo { cursor: default; }
+
+/*  El aviso de cuando algo querria sacarte del Match. */
+.totem-aviso {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  z-index: 70;
+  max-width: min(90vw, 30rem);
+  padding: .85rem 1.25rem;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--fs-body);
+  text-align: center;
+  transform: translate(-50%, .75rem);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-fast) ease, transform var(--t-fast) ease;
+}
+.totem-aviso.is-on { opacity: 1; transform: translate(-50%, 0); }

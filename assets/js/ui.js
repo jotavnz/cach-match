@@ -15,6 +15,18 @@ import { IDIOMA, t, unir, numero, cambiarIdioma } from './idioma.js';
 import { SHOPIFY, recurso, raiz, inicioDelMatch, tapaArriba, medirAlto } from './recursos.js';
 import { sincronizarConTienda } from './tienda.js';
 
+/*  En un tótem de la tienda (/pages/totem, la seccion cache-match-totem).
+ *  Tres cosas cambian, y solo ahi:
+ *    - el boton de la ficha dice "Pidelo adentro" y no abre nada: abrir la
+ *      ficha sacaria a la persona del tótem y lo dejaria en otra pagina para
+ *      la siguiente; adentro ya saben cual es el suyo (admin en vivo);
+ *    - ningun enlace saca del Match, por lo mismo; y compartir no se ofrece,
+ *      que desde un aparato de la tienda no tiene a donde ir;
+ *    - si nadie toca nada en TOTEM_QUIETO_MS, vuelve solo a la portada con
+ *      todo limpio para el siguiente. */
+const TOTEM = !!(SHOPIFY && SHOPIFY.totem);
+const TOTEM_QUIETO_MS = 90 * 1000;
+
 /**
  * Como se escribe una nota o un acorde en la lengua que se esta pintando.
  *
@@ -1580,10 +1592,12 @@ function renderResult(orden, opts = {}) {
            pie de la columna de texto y se come el hueco muerto que dejaba la
            tarjeta, que es mas baja que el texto. -->
       <div class="final-extra rise" style="--i:2">
-      <a class="accion accion-fuerte" data-act="shop" data-sku="${esc(top.sku)}"
+      ${TOTEM
+        ? `<p class="accion accion-fuerte totem-pidelo">${esc(t(agotado(top) ? 'preguntaloAdentro' : 'pideloAdentro'))}</p>`
+        : `<a class="accion accion-fuerte" data-act="shop" data-sku="${esc(top.sku)}"
          href="${top.url ? esc(top.url)
             : 'https://www.cacheperfume.com/search?q=' + encodeURIComponent(top.brand + ' ' + cleanName(top))}"
-         target="_blank" rel="noopener">${esc(t(agotado(top) ? 'verEnCache' : 'consiguelo'))}${ICO.flecha}</a>
+         target="_blank" rel="noopener">${esc(t(agotado(top) ? 'verEnCache' : 'consiguelo'))}${ICO.flecha}</a>`}
       </div>
       </div>
 
@@ -1650,7 +1664,7 @@ function renderResult(orden, opts = {}) {
               </div>
             </div>
 
-            <button class="cta" data-act="share">${esc(t('compartirMiMatch'))} <span aria-hidden="true">→</span></button>
+            ${TOTEM ? '' : `<button class="cta" data-act="share">${esc(t('compartirMiMatch'))} <span aria-hidden="true">→</span></button>`}
           </section>
 
           <section class="face face-b" aria-hidden="true"><div class="face-scroll">
@@ -3085,7 +3099,47 @@ function cerrarTarjeta() {
 
 /* --------------------------------------------------------------- eventos -- */
 
+/** El aviso de abajo en el tótem, cuando algo querria sacarte del Match. */
+function avisoTotem(texto) {
+  let n = raiz().querySelector('.totem-aviso');
+  if (!n) {
+    n = document.createElement('p');
+    n.className = 'totem-aviso';
+    n.setAttribute('role', 'status');
+    raiz().appendChild(n);
+  }
+  n.textContent = texto;
+  n.classList.add('is-on');
+  clearTimeout(avisoTotem.t);
+  avisoTotem.t = setTimeout(() => n.classList.remove('is-on'), 3500);
+}
+
+function armarTotem() {
+  // Ningun enlace saca del Match: ni la ficha, ni Fragrantica, ni la tienda.
+  raiz().addEventListener('click', e => {
+    const a = e.target.closest('a[href]');
+    if (!a || a.hasAttribute('download')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    avisoTotem(t('pideloAdentroAyuda'));
+  }, true);
+
+  // Vuelta sola a la portada. Cuenta cualquier toque, tecla o scroll.
+  let ultimo = Date.now();
+  const toque = () => { ultimo = Date.now(); };
+  ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(ev =>
+    document.addEventListener(ev, toque, { passive: true, capture: true }));
+  setInterval(() => {
+    if (!el.heroView.hidden || Date.now() - ultimo < TOTEM_QUIETO_MS) return;
+    trackEvent('totem_reinicio', { step: state.step });
+    cerrarTarjeta();
+    reset();
+    ultimo = Date.now();
+  }, 5000);
+}
+
 function bind() {
+  if (TOTEM) armarTotem();
   el.startBtn.addEventListener('click', start);
   el.backBtn.addEventListener('click', back);
   el.skipBtn.addEventListener('click', skip);

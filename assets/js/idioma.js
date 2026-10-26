@@ -106,6 +106,10 @@ const ES = {
   tuMatch:           'Tu match',
   loQueBuscabamos:   'Esto es lo que buscábamos.',
   consiguelo:        'Consíguelo en Caché',
+  /* en un tótem de la tienda, en vez de abrir la ficha */
+  pideloAdentro:     'Pídelo adentro',
+  preguntaloAdentro: 'Pregunta por él adentro',
+  pideloAdentroAyuda: 'Entra a la tienda y pídelo: ya saben cuál es el tuyo.',
   /*  Los agotados compiten igual que los disponibles (decision de negocio,
       oct. 2026); se dice en pantalla y el boton no promete comprarlo. */
   verEnCache:        'Verlo en Caché',
@@ -258,6 +262,9 @@ const EN = {
   tuMatch:           'Your match',
   loQueBuscabamos:   'This is what we were looking for.',
   consiguelo:        'Get it at Caché',
+  pideloAdentro:     'Ask for it inside',
+  preguntaloAdentro: 'Ask about it inside',
+  pideloAdentroAyuda: 'Come inside and ask for it: they already know which one is yours.',
   verEnCache:        'See it at Caché',
   agotado:           'Out of stock for now',
   porQueEste:        'Why this one?',

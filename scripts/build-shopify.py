@@ -20,6 +20,14 @@ parte del theme, en la carpeta local del theme (por defecto ~/shopify/cache):
   templates/collection.cm-datos.liquid  lo que hay en la tienda, en JSON
                                         minimo, para tienda.js
 
+Y el MATCH DE LOS TÓTEMS de la tienda, una pagina aparte del de la web:
+
+  layout/cm-totem.liquid                pantalla completa: sin header, menu
+                                        ni footer de la tienda
+  sections/cache-match-totem.liquid     la misma seccion del Match, con
+                                        `totem: true` (ver TOTEM en ui.js)
+  templates/page.totem.json             /pages/totem?totem=entrada
+
 Y la TELEMETRIA (admin.html, lo que hasta oct. 2026 se llamaba «el panel»),
 como pagina escondida de la tienda:
 
@@ -282,6 +290,68 @@ def transformar(css, animaciones):
         else:
             out.append(prefijar(pre) + " {" + declaraciones(cuerpo, animaciones) + "}")
     return "\n".join(out)
+
+
+LAYOUT_TOTEM = """<!doctype html>
+{%- comment -%}
+  El Match de los tótems de la tienda, a pantalla completa.
+  GENERADO por scripts/build-shopify.py en el repo cach-match: no editar aqui.
+
+  Sin header, menu ni footer de la tienda: desde un tótem nadie tiene que
+  poder irse a navegar el sitio y dejarlo en otra pagina para el siguiente.
+
+  html a 62.5%, como el theme: los estilos del Match miden el rem contra eso
+  (--cm-rem en cache-match-app.css) y asi salen igual que en /pages/match.
+{%- endcomment -%}
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#e5e2d5">
+  <title>Caché Match</title>
+  <link rel="icon" type="image/svg+xml" href="{{ 'cache-favicon.svg' | asset_url }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ 'cache-favicon-32.png' | asset_url }}">
+  <style>html { font-size: 62.5%; } body { margin: 0; background: #f2ede4; }</style>
+  {{ content_for_header }}
+</head>
+<body>
+  {{ content_for_layout }}
+</body>
+</html>
+"""
+
+PAGINA_TOTEM = """{
+  "layout": "cm-totem",
+  "sections": {
+    "match": {
+      "type": "cache-match-totem",
+      "settings": {}
+    }
+  },
+  "order": ["match"]
+}
+"""
+
+
+def seccion_totem(seccion):
+    """La seccion del Match, en version tótem."""
+    pares = [
+        ("  Caché Match, dentro del theme (sin iframe).\n",
+         "  Caché Match para los TÓTEMS de la tienda (/pages/totem?totem=entrada).\n"
+         "  Es la misma seccion que cache-match-app con `totem: true`: sin ficha,\n"
+         "  sin enlaces que saquen del Match y vuelta sola a la portada.\n\n"),
+        ("    idioma: {{ idioma | json }},\n", "    idioma: {{ idioma | json }},\n    totem: true,\n"),
+        ('  "name": "Caché Match",', '  "name": "Caché Match (tótem)",'),
+        # sin header de la tienda no hay nada fijo arriba: sin valor por defecto
+        ('      "default": ".chdr-bar",\n', ''),
+        # sin preset: solo vive en templates/page.totem.json
+        ('  ],\n  "presets": [ { "name": "Caché Match" } ]\n', '  ]\n'),
+    ]
+    for a, b in pares:
+        assert seccion.count(a) == 1, a
+        seccion = seccion.replace(a, b)
+    return seccion
 
 
 TELEMETRIA_MODULOS = ["tabla.js", "admin.js"]
@@ -696,6 +766,12 @@ def main():
 
     poner("sections/cache-match-app.liquid", SECCION.replace("__CUERPO__", cuerpo_html()))
     poner("templates/collection.cm-datos.liquid", DATOS_TIENDA)
+
+    poner("layout/cm-totem.liquid", LAYOUT_TOTEM)
+    poner("sections/cache-match-totem.liquid",
+          seccion_totem(SECCION).replace("__CUERPO__", cuerpo_html()))
+    if not os.path.exists(os.path.join(THEME, "templates", "page.totem.json")):
+        poner("templates/page.totem.json", PAGINA_TOTEM)
 
     poner("assets/cache-telemetria.js", construir_js_telemetria())
     poner("assets/cache-telemetria.css", construir_css_telemetria())
