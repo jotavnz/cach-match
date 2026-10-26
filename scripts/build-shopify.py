@@ -29,6 +29,20 @@ como pagina escondida de la tienda:
   templates/page.telemetria.json        la pagina que usa ese layout
   assets/cache-telemetria.js / .css     admin.js + tabla.js, tokens + admin.css
 
+Y el ADMIN EN VIVO (vivo.html), otra pagina escondida y aparte de la
+Telemetria: quien esta haciendo el Match en los tótems de la tienda, en vivo.
+
+  layout/cm-admin.liquid                pagina entera, igual que la Telemetria
+  sections/cache-admin.liquid           el marcado de vivo.html
+  templates/page.admin.json             la pagina que usa ese layout
+  assets/cache-admin.js / .css          vivo.js (con recursos, idioma y
+                                        questions) y tokens + vivo.css
+  assets/cm-supabase.js                 supabase-js, para Realtime: copia de
+                                        assets/vendor/, sin depender de un CDN
+
+Las dos van con layout propio y no dentro del theme como el Match porque son
+herramientas de trabajo, no parte de la tienda. La de la Telemetria:
+
 Va con layout propio y no dentro del theme como el Match porque es una
 herramienta de trabajo, no parte de la tienda: asi no necesita nada de lo de
 abajo (ni encerrar estilos ni rem ni vh) y se ve igual que el admin.html de
@@ -360,6 +374,110 @@ PAGINA_TELEMETRIA = """{
 """
 
 
+ADMIN_MODULOS = ["recursos.js", "idioma.js", "questions.js", "vivo.js"]
+SUPABASE_JS = "assets/vendor/supabase-js-2.45.4.js"
+
+
+def construir_js_admin():
+    sa = standalone()
+    partes = []
+    for nombre in ADMIN_MODULOS:
+        codigo, _ = sa.strip_modules(leer("assets", "js", nombre))
+        partes.append(f"/* ===== {nombre} ===== */\n{codigo}")
+    js = "\n\n".join(partes)
+    sa.check_no_redeclarations(js)
+    return ("/* Generado por scripts/build-shopify.py desde assets/js/ del repo cach-match.\n"
+            "   No editar aqui: se sobrescribe en cada armado. */\n"
+            "(() => {\n'use strict';\n" + js + "\n})();\n")
+
+
+def construir_css_admin():
+    css = leer("assets", "css", "tokens.css") + "\n" + leer("assets", "css", "vivo.css")
+    css = re.sub(r"url\(\s*(['\"]?)\.\./([^'\")]+)\1\s*\)",
+                 lambda m: f"url('{aplanar_ruta('assets/' + m.group(2))}')", css)
+    return ("/* Generado por scripts/build-shopify.py desde assets/css/ del repo cach-match.\n"
+            "   No editar aqui: se sobrescribe en cada armado. */\n" + css)
+
+
+def cuerpo_admin():
+    html = leer("vivo.html")
+    i = html.index("<!-- ------------------------------------------------------------- entrada -->")
+    j = html.index('<script src="assets/vendor/')
+    return html[i:j].rstrip()
+
+
+LAYOUT_ADMIN = """<!doctype html>
+{%- comment -%}
+  El admin en vivo del Caché Match: quien esta haciendo el Match en los
+  tótems de la tienda. Aparte de la Telemetria.
+  GENERADO por scripts/build-shopify.py en el repo cach-match: no editar aqui.
+{%- endcomment -%}
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f2ede4">
+  <title>Caché Match · Admin en vivo</title>
+  <link rel="icon" type="image/svg+xml" href="{{ 'cache-favicon.svg' | asset_url }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ 'cache-favicon-32.png' | asset_url }}">
+  <link rel="apple-touch-icon" href="{{ 'cache-apple-touch-icon.png' | asset_url }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  {{ 'cache-admin.css' | asset_url | stylesheet_tag }}
+  {{ content_for_header }}
+</head>
+<body>
+  {{ content_for_layout }}
+  <script src="{{ 'cm-supabase.js' | asset_url }}" defer></script>
+  <script src="{{ 'cache-admin.js' | asset_url }}" defer></script>
+</body>
+</html>
+"""
+
+SECCION_ADMIN = """{%- comment -%}
+  El admin en vivo del Caché Match (vivo.html).
+  GENERADO por scripts/build-shopify.py en el repo cach-match: no editar aqui.
+  Solo tiene sentido dentro de templates/page.admin.json, con su layout
+  propio (layout/cm-admin.liquid).
+{%- endcomment -%}
+{%- liquid
+  assign base = 'cache-admin.js' | asset_url | split: '/cdn/' | last | prepend: '/cdn/' | split: 'cache-admin.js' | first
+  assign url_catalogo = 'cm-catalogo.json' | asset_url | split: '/cdn/' | last | prepend: '/cdn/'
+-%}
+<script>
+  /* Lo que vivo.js necesita de la tienda: de donde sacar el catalogo (las
+     fotos de los perfumes) y que las preguntas salgan en español. */
+  window.CACHE_MATCH = {
+    base: {{ base | json }},
+    datos: { 'data/catalog.json': {{ url_catalogo | json }} },
+    idioma: 'es'
+  };
+</script>
+__CUERPO__
+
+{% schema %}
+{
+  "name": "Admin en vivo",
+  "settings": []
+}
+{% endschema %}
+"""
+
+PAGINA_ADMIN = """{
+  "layout": "cm-admin",
+  "sections": {
+    "vivo": {
+      "type": "cache-admin",
+      "settings": {}
+    }
+  },
+  "order": ["vivo"]
+}
+"""
+
+
 #: Lo que tiene que ir ANTES de las reglas del Match (el reinicio) y lo que
 #: va DESPUES porque corrige alguna de ellas para la tienda.
 ANTES = f"""/* Generado por scripts/build-shopify.py desde assets/css/ del repo cach-match.
@@ -583,6 +701,14 @@ def main():
     poner("assets/cache-telemetria.css", construir_css_telemetria())
     poner("layout/cm-telemetria.liquid", LAYOUT_TELEMETRIA)
     poner("sections/cache-telemetria.liquid", SECCION_TELEMETRIA.replace("__CUERPO__", cuerpo_telemetria()))
+    poner("assets/cache-admin.js", construir_js_admin())
+    poner("assets/cache-admin.css", construir_css_admin())
+    shutil.copyfile(os.path.join(ROOT, SUPABASE_JS), os.path.join(assets, "cm-supabase.js"))
+    escritos.append("assets/cm-supabase.js")
+    poner("layout/cm-admin.liquid", LAYOUT_ADMIN)
+    poner("sections/cache-admin.liquid", SECCION_ADMIN.replace("__CUERPO__", cuerpo_admin()))
+    if not os.path.exists(os.path.join(THEME, "templates", "page.admin.json")):
+        poner("templates/page.admin.json", PAGINA_ADMIN)
     # La plantilla JSON es de las que el editor de Shopify puede reescribir:
     # se escribe solo si no existe, para no pisar lo que se haya tocado alla.
     if not os.path.exists(os.path.join(THEME, "templates", "page.telemetria.json")):
@@ -593,7 +719,8 @@ def main():
     nuestros = {os.path.basename(x) for x in escritos if x.startswith("assets/")}
     sobran = sorted(f for f in os.listdir(assets)
                     if (f.startswith("cm-") or f.startswith("cache-match-app.")
-                        or f.startswith("cache-telemetria.")) and f not in nuestros)
+                        or f.startswith("cache-telemetria.") or f.startswith("cache-admin."))
+                    and f not in nuestros)
 
     pesos = {x: os.path.getsize(os.path.join(THEME, x)) for x in escritos}
     grande = max(pesos, key=pesos.get)

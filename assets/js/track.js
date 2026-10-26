@@ -24,6 +24,8 @@
  *   ?t=maria     etiqueta quien esta probando
  *   ?debug=1     contador en pantalla y log en consola
  *   ?notrack=1   apaga el registro (demos en vivo)
+ *   ?totem=entrada  marca las sesiones como de ese totem de la tienda (se
+ *                recuerda; ?totem= vacio lo borra). Lo lee el admin en vivo.
  *
  * Dentro de la tienda, la seccion de Shopify puede traer su propio Supabase
  * (`supabaseUrl` / `supabaseAnon`) y apagar el registro con `telemetria:
@@ -55,6 +57,21 @@ const TRACKER = (() => {
       tester = localStorage.getItem('cm_tester');
     }
   } catch { tester = (qs.get('t') || '').trim() || null; }
+
+  /* El totem de la tienda. Se recuerda como el nombre: el totem se reinicia
+     y navega, y tiene que seguir sabiendo cual es sin que nadie toque la
+     URL. Solo va en la sesion si lo hay, asi que las de la web no dependen
+     de que la columna exista. */
+  let totem = null;
+  try {
+    if (qs.has('totem')) {
+      totem = (qs.get('totem') || '').trim().slice(0, 40) || null;
+      if (totem) localStorage.setItem('cm_totem', totem);
+      else localStorage.removeItem('cm_totem');
+    } else {
+      totem = localStorage.getItem('cm_totem');
+    }
+  } catch { totem = (qs.get('totem') || '').trim() || null; }
 
   /* crypto.randomUUID no existe en contexto inseguro (http:// por IP de la
      red local), que es justo como se va a abrir esto en la oficina. */
@@ -200,7 +217,8 @@ const TRACKER = (() => {
       viewport_h: innerHeight,
       referrer: document.referrer || null,
       tz: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
-      page: location.origin + location.pathname
+      page: location.origin + location.pathname,
+      ...(totem ? { totem } : {})
     });
     return ready;
   }
