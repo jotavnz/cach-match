@@ -1,0 +1,12 @@
+# En que vitrina de la tienda esta cada perfume. Lo lee build-catalog.py y
+# sale como un badge en el resultado del tótem y en el admin en vivo.
+#
+# Una fila por perfume, separada por TAB. La `clave` puede ser cualquiera de
+# estas, la que tengas a mano: el SKU (PE-AR-M-123456-UNI-1/SH), el numero de
+# parte (PE-AR-M-123456), el handle de la tienda (armaf-odyssey-mega-...) o el
+# nombre exacto del producto como sale en Shopify. La `vitrina` se enseña tal
+# cual si trae letras ("Vitrina árabe") y con «Vitrina» delante si es un
+# numero o una letra sola ("3" -> "Vitrina 3").
+#
+# Lo que no se encuentre se avisa al construir, para corregirlo.
+clave	vitrina

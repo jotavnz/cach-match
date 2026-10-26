@@ -87,6 +87,14 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g,
 const agotado = p => p?.available === false;
 const marcaAgotado = p => agotado(p) ? ` <span class="agotado">${esc(t('agotado'))}</span>` : '';
 
+/*  En que vitrina de la tienda esta (data/vitrinas.tsv), solo en el tótem:
+ *  es lo que la persona va a buscar al entrar. En la web no dice nada a quien
+ *  compra en linea. Un numero o una letra sola lleva «Vitrina» delante; un
+ *  texto ("Vitrina árabe") se enseña tal cual. */
+const textoVitrina = v => /^\s*(\d+|[a-z])\s*$/i.test(v) ? t('vitrina', { v: v.trim() }) : v;
+const marcaVitrina = p => TOTEM && p.vitrina
+  ? ` <span class="vitrina">${esc(textoVitrina(p.vitrina))}</span>` : '';
+
 
 /* ------------------------------------------------------------ movimiento --- */
 
@@ -1607,7 +1615,7 @@ function renderResult(orden, opts = {}) {
           <section class="face face-a">
             <p class="eyebrow">${esc(t('tuMatch'))}</p>
             <h2 class="side-title">${esc(t('loQueBuscabamos'))}</h2>
-            <p class="match-brand">${esc(top.brand)}${marcaAgotado(top)}</p>
+            <p class="match-brand">${esc(top.brand)}${marcaVitrina(top)}${marcaAgotado(top)}</p>
             <h3 class="match-name">${enDosLineas(cleanName(top))}</h3>
             <p class="match-score">
               <b id="scoreNum">0%</b>
@@ -1696,7 +1704,7 @@ function renderResult(orden, opts = {}) {
                    onerror="this.closest('.otra-foto').classList.remove('has-photo'); this.remove()">`
               : `<span class="otra-sin">${esc(initials(o))}</span>`}
           </span>
-          <span class="otra-marca">${esc(o.brand)}${marcaAgotado(o)}</span>
+          <span class="otra-marca">${esc(o.brand)}${marcaVitrina(o)}${marcaAgotado(o)}</span>
           <span class="otra-nombre">${esc(cleanName(o))}</span>
           <span class="otra-pie">
             <b>${o.score}%</b>

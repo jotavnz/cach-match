@@ -95,6 +95,17 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
 .conexion.mal::before { background: #b33a3a; }
 @keyframes latido { 70% { box-shadow: 0 0 0 .5rem rgba(47,138,76,0); } 100% { box-shadow: 0 0 0 0 rgba(47,138,76,0); } }
 
+/* ---------------------------------------------------------------- buscador */
+
+.buscar {
+  display: block; width: 100%; max-width: 22rem;
+  font: inherit; font-size: .9375rem;
+  padding: .6rem .85rem; margin-bottom: var(--s-3);
+  border: 1px solid var(--hairline-mid); border-radius: 8px;
+  background: var(--surface); color: var(--ink);
+}
+.buscar:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
 /* ---------------------------------------------------------------- pestañas */
 
 .pestanas {
@@ -123,6 +134,7 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
   grid-template-columns: repeat(auto-fill, 18.5rem);
 }
 
+.tarjetas { align-items: start; }
 .tarjeta {
   display: flex; flex-direction: column;
   height: 9.25rem;
@@ -150,6 +162,24 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
 .l1, .l2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .l1 { font-size: .9375rem; font-weight: 600; }
 .l2 { font-size: .875rem; color: var(--ink-soft); }
+
+.l2 b { color: var(--ink); font-weight: 600; }
+
+/*  El acordeon: abierta, la tarjeta crece para enseñar las otras opciones;
+ *  las demas de la fila se quedan de su alto. */
+.tarjeta.abierta { height: auto; min-height: 9.25rem; }
+/* cerrada, el perfume va centrado en el alto fijo; abierta, con su aire de siempre */
+.tarjeta.abierta .medio { flex: none; padding: .7rem 0 .1rem; }
+.mas { list-style: none; margin: .6rem 0 .5rem; padding: .6rem 0 0; border-top: 1px solid var(--hairline); }
+.mas li { display: flex; align-items: center; gap: .75rem; padding: .3rem 0; min-width: 0; }
+.cuadro.chico { width: 2.25rem; height: 2.25rem; }
+
+.pie { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
+.abrir {
+  flex: none; font: inherit; font-size: .8125rem; font-weight: 600;
+  color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
 
 .estado { margin: 0; font-size: .8125rem; font-weight: 600; color: #8a6d12; }
 .estado span { font-weight: 400; color: var(--ink-soft); margin-left: .25rem; }

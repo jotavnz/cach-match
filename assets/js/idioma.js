@@ -108,6 +108,7 @@ const ES = {
   consiguelo:        'Consíguelo en Caché',
   /* en un tótem de la tienda, en vez de abrir la ficha */
   pideloAdentro:     'Pídelo adentro',
+  vitrina:           'Vitrina {v}',
   preguntaloAdentro: 'Pregunta por él adentro',
   pideloAdentroAyuda: 'Entra a la tienda y pídelo: ya saben cuál es el tuyo.',
   /*  Los agotados compiten igual que los disponibles (decision de negocio,
@@ -263,6 +264,7 @@ const EN = {
   loQueBuscabamos:   'This is what we were looking for.',
   consiguelo:        'Get it at Caché',
   pideloAdentro:     'Ask for it inside',
+  vitrina:           'Display {v}',
   preguntaloAdentro: 'Ask about it inside',
   pideloAdentroAyuda: 'Come inside and ask for it: they already know which one is yours.',
   verEnCache:        'See it at Caché',

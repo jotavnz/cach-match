@@ -48,6 +48,8 @@ OUT = os.path.join(ROOT, "data", "catalog.json")
 #: frag_merge: una sola fuente, y scripts/test-tienda.mjs comprueba que el
 #: JavaScript da lo mismo que este Python.
 REGLAS = os.path.join(ROOT, "data", "reglas-tienda.json")
+#: En que vitrina de la tienda esta cada perfume (ver el encabezado del archivo).
+VITRINAS = os.path.join(ROOT, "data", "vitrinas.tsv")
 PORTADA = os.path.join(ROOT, "index.html")
 
 CONC_PATTERNS = [
@@ -610,6 +612,35 @@ def handle_de(p):
     return url.rsplit("/products/", 1)[-1] if "/products/" in url else ""
 
 
+def poner_vitrinas(productos):
+    """`vitrina` en cada producto de data/vitrinas.tsv. Devuelve cuantos se
+    pusieron y las claves que no casaron con nada.
+
+    Se busca por SKU, numero de parte, handle o nombre exacto, y en los que se
+    quedaron fuera por tamaño repetido (`hermanos`): la lista la hace la
+    tienda con lo que tiene en la vitrina, y puede ser el frasco de 1.7."""
+    filas = [f for f in leer_tsv(VITRINAS) if (f.get("clave") or "").strip()]
+    if not filas:
+        return 0, []
+    indice = {}
+    for p in productos:
+        claves = {p["sku"], p["part"], p["part"].removeprefix("ZX_"), handle_de(p),
+                  p["model"].strip().lower(), *p.get("hermanos", [])}
+        for c in claves:
+            if c:
+                indice.setdefault(str(c).strip().lower(), p)
+    puestas, sin = 0, []
+    for f in filas:
+        clave = f["clave"].strip()
+        p = indice.get(clave.lower())
+        if not p:
+            sin.append(clave)
+            continue
+        p["vitrina"] = f.get("vitrina", "").strip()
+        puestas += 1
+    return puestas, sin
+
+
 def escribir_reglas(corte):
     """Las tablas que usa tienda.js para armar un perfume nuevo en el navegador."""
     notas = {f["en"].strip().lower(): f["es"].strip() for f in leer_tsv(NOTAS)}
@@ -774,6 +805,7 @@ def main():
     solo_venezuela = [part for part in inv if part not in vistos]
 
     out, repetidos = una_por_perfume(out, fid_de, inv)
+    vitrinas_puestas, vitrinas_sin = poner_vitrinas(out)
 
     reparto_riesgo = assign_risk(out)
     orden = sorted(out, key=lambda p: (-consenso(p), p["sku"]))
@@ -808,6 +840,10 @@ def main():
           f"tamaños repetidos fuera: {repetidos}")
     aplicadas = sum(1 for p in out if p["part"] in fixes)
     print(f"  correcciones de presencia aplicadas: {aplicadas} de {len(fixes)}")
+    if vitrinas_puestas or vitrinas_sin:
+        print(f"  vitrinas: {vitrinas_puestas} puestas"
+              + (f"; NO ENCONTRADAS ({len(vitrinas_sin)}): " + ", ".join(vitrinas_sin[:15])
+                 if vitrinas_sin else ""))
     print(f"  genero:   {dict(Counter(p['gender'] for p in out))}")
     print(f"  riesgo:   {dict(reparto_riesgo)}")
 

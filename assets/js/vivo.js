@@ -49,6 +49,12 @@ const sesiones = new Map();
 let catalogo = new Map();     // sku -> producto, para la foto
 let verWeb = false;
 let pestana = 'ahora';
+let busqueda = '';
+/** Las tarjetas con las otras opciones abiertas (por session_id). */
+const abiertas = new Set();
+/*  Sin acentos ni mayusculas: quien atiende escribe "maria" y tiene que salir
+ *  "María". */
+const sinAcentos = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 let sonido = true;
 let audio = null;
 let canal = null;
@@ -313,18 +319,39 @@ function foto(sku) {
 /*  Todas las tarjetas iguales: mismo ancho, mismo alto y la misma forma.
  *  Un cuadro a la izquierda —la foto del perfume si ya termino, «5/8» si va
  *  contestando— y dos lineas a su lado. Antes la del resultado crecia con la
- *  foto y la lista de alternativas, y una fila de tarjetas no cuadraba. */
+ *  foto y la lista de alternativas, y una fila de tarjetas no cuadraba.
+ *
+ *  Las otras tres opciones del match no se pierden: la tarjeta es un
+ *  acordeon y se abren tocando «Otras opciones». Solo esa crece; las demas
+ *  siguen iguales. */
+const vitrinaDe = sku => (catalogo.get(sku) || {}).vitrina || '';
+const textoVitrina = v => /^\s*(\d+|[a-z])\s*$/i.test(v) ? `Vitrina ${v.trim()}` : v;
+
+function opcion(a) {
+  const img = foto(a.sku);
+  const v = vitrinaDe(a.sku);
+  return `<li>
+      <div class="cuadro chico">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ''}</div>
+      <div class="textos"><p class="l1">${esc(a.name || a.model || '')}</p>
+        <p class="l2">${v ? `<b>${esc(textoVitrina(v))}</b> · ` : ''}${esc(a.brand || '')}${a.score != null ? ` · ${esc(a.score)}%` : ''}</p></div>
+    </li>`;
+}
+
 function tarjeta(s, ahora) {
   const e = estado(s, ahora);
   const total = QUESTIONS.length;
   const donde = s.totem ? `Tótem ${esc(s.totem)}` : 'Web';
-  let cuadro, l1, l2;
+  let cuadro, l1, l2, mas = '';
   if (s.resultado) {
     const r = s.resultado;
     const img = foto(r.sku);
+    const v = vitrinaDe(r.sku);
     cuadro = img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '';
     l1 = esc(r.perfume || '');
-    l2 = esc(r.marca || '') + (r.afinidad != null ? ` · ${esc(r.afinidad)}%` : '');
+    l2 = (v ? `<b>${esc(textoVitrina(v))}</b> · ` : '') + esc(r.marca || '')
+       + (r.afinidad != null ? ` · ${esc(r.afinidad)}%` : '');
+    const otras = (r.alternativas || []).slice(0, 3);
+    if (otras.length) mas = `<ul class="mas">${otras.map(opcion).join('')}</ul>`;
   } else {
     const q = s.paso ? QUESTIONS[s.paso - 1] : null;
     cuadro = s.paso ? `${s.paso}/${total}` : '·';
@@ -334,8 +361,9 @@ function tarjeta(s, ahora) {
   const cuando = (e.clase === 'activo' || e.clase === 'quieto')
     ? hace(ahora - (s.ultimo || ahora))
     : `a las ${hora(s.resultado ? s.resultado.en : s.ultimo)}`;
+  const abierta = mas && abiertas.has(s.id);
   return `
-    <article class="tarjeta">
+    <article class="tarjeta${abierta ? ' abierta' : ''}">
       <div class="cab">
         <p class="quien">${esc(nombre(s))}</p>
         <p class="donde">${donde}</p>
@@ -344,7 +372,12 @@ function tarjeta(s, ahora) {
         <div class="cuadro">${cuadro}</div>
         <div class="textos"><p class="l1">${l1}</p><p class="l2">${l2}</p></div>
       </div>
-      <p class="estado ${e.clase}">${esc(e.texto)} <span>${cuando}</span></p>
+      ${abierta ? mas : ''}
+      <div class="pie">
+        <p class="estado ${e.clase}">${esc(e.texto)} <span>${cuando}</span></p>
+        ${mas ? `<button type="button" class="abrir" data-abrir="${esc(s.id)}" aria-expanded="${abierta}">
+          ${abierta ? 'Cerrar' : 'Otras opciones'}</button>` : ''}
+      </div>
     </article>`;
 }
 
@@ -359,8 +392,11 @@ function pintar() {
   /*  Solo quien ya puso su nombre o empezo a contestar. El Match abre una
    *  sesion en cuanto alguien MIRA la portada, y en un tótem eso es cada
    *  persona que pasa por delante: salian tarjetas de "Alguien" sin nada. */
+  const q = sinAcentos(busqueda.trim());
   const todas = [...sesiones.values()]
     .filter(s => (verWeb || s.totem) && (s.persona || s.paso || s.resultado))
+    // el buscador mira el nombre, y de paso el perfume que le salio
+    .filter(s => !q || sinAcentos(s.persona).includes(q) || sinAcentos(s.resultado?.perfume).includes(q))
     .sort((a, b) => (b.ultimo || 0) - (a.ultimo || 0));
   const enCurso = s => s.resultado ? ahora - s.resultado.en < RECIEN_MS : ahora - (s.ultimo || 0) < SE_FUE_MS;
   const grupos = {
@@ -376,7 +412,7 @@ function pintar() {
   }
   const lista = grupos[pestana];
   $('lista').innerHTML = lista.length ? lista.map(s => tarjeta(s, ahora)).join('')
-    : `<p class="vacio">${PESTANAS[pestana].vacio}</p>`;
+    : `<p class="vacio">${q ? `Nadie con «${esc(busqueda.trim())}» por aquí.` : PESTANAS[pestana].vacio}</p>`;
   const contestando = grupos.ahora.filter(s => !s.resultado).length;
   $('cuenta').textContent = contestando ? `${contestando} haciendo el Match` : '';
 }
@@ -431,6 +467,14 @@ function enlazar() {
     verWeb = !verWeb; guardar('cm_vivo_web', verWeb ? '1' : '0'); botones(); pintar();
   });
   $('permisoBtn').addEventListener('click', pedirPermiso);
+  $('buscar').addEventListener('input', e => { busqueda = e.target.value; pintar(); });
+  $('lista').addEventListener('click', e => {
+    const b = e.target.closest('[data-abrir]');
+    if (!b) return;
+    const id = b.dataset.abrir;
+    if (abiertas.has(id)) abiertas.delete(id); else abiertas.add(id);
+    pintar();
+  });
   $('pestanas').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]');
     if (!b) return;
