@@ -52,6 +52,18 @@ let sonido = true;
 let audio = null;
 let canal = null;
 let candado = null;
+let estadoCanal = null;
+/*  Lo que ya sono, para no repetir: el mismo aviso puede llegar por el canal
+ *  en vivo y otra vez por la puesta al dia de cada 20 s. `${id}:empezo` y
+ *  `${id}:resultado`. */
+const avisados = new Set();
+let primeraFoto = true;
+
+/*  Cada cuanto se pide la foto aunque el canal diga que esta bien. Realtime
+ *  se cae sin avisar cuando la tablet se duerme o la pestaña pasa mucho rato
+ *  en segundo plano, y entonces el admin se quedaba congelado mostrando lo
+ *  de antes. Asi, como mucho, va 20 s tarde. */
+const PONERSE_AL_DIA_MS = 20 * 1000;
 
 /* ------------------------------------------------------------ preferencias */
 
@@ -87,12 +99,20 @@ async function cargarCatalogo() {
   } catch { /* sin fotos se sigue igual */ }
 }
 
-/** La foto de arranque: las pasadas de las ultimas 12 horas. */
+/**
+ * La foto: las pasadas de las ultimas 12 horas.
+ *
+ * Al abrir es el arranque. Despues se vuelve a pedir cada 20 s y al volver a
+ * la pestaña, por si el canal en vivo se perdio algo; y lo que entre por
+ * aqui que no haya sonado, suena. La primera vez no suena nada: es lo que ya
+ * habia antes de abrir.
+ */
 async function cargarFoto() {
   const { data, error } = await sb.rpc('cm_admin', { vista: 'envivo' });
   if (error) throw error;
+  const ahora = Date.now();
   for (const f of data || []) {
-    sesiones.set(f.session_id, {
+    const s = {
       id: f.session_id,
       persona: f.persona,
       totem: f.totem,
@@ -104,9 +124,26 @@ async function cargarFoto() {
         sku: f.sku, perfume: f.perfume, marca: f.marca, afinidad: f.afinidad,
         alternativas: f.alternativas || [], en: Date.parse(f.resultado_en)
       } : null
-    });
+    };
+    sesiones.set(f.session_id, s);
+    if (primeraFoto) {
+      avisados.add(s.id + ':empezo');
+      if (s.resultado) avisados.add(s.id + ':resultado');
+    } else if (s.totem) {
+      // Solo lo reciente: un aviso de hace una hora ya no sirve de nada.
+      if (s.persona && ahora - (s.creada || 0) < 2 * 60 * 1000) avisoEmpezo(s);
+      if (s.resultado && ahora - s.resultado.en < 5 * 60 * 1000) avisoResultado(s);
+    }
   }
+  primeraFoto = false;
   pintar();
+}
+
+function ponerseAlDia() {
+  if (document.hidden) return;
+  cargarFoto().catch(() => {});
+  // El canal dice que esta caido (o nunca llego a conectar): otro intento.
+  if (estadoCanal !== 'SUBSCRIBED') escuchar();
 }
 
 /** Una sesion que llega por un evento antes que por su propia fila. */
@@ -128,6 +165,7 @@ function escuchar() {
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cm_events' }, p => llegaEvento(p.new))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cm_matches' }, p => llegaMatch(p.new))
     .subscribe(estado => {
+      estadoCanal = estado;
       conexion(estado);
       // Al volver despues de un corte, la foto otra vez: lo que paso
       // mientras tanto no llego por el canal.
@@ -156,7 +194,7 @@ async function llegaEvento(f) {
     s.paso = null;
     s.resultado = null;
     if (!s.persona && f.payload && f.payload.tester) s.persona = f.payload.tester;
-    if (s.totem) avisar(`${nombre(s)} empezó el Match`, `En el tótem ${s.totem}`, s.id);
+    if (s.totem) avisoEmpezo(s);
   }
   pintar();
 }
@@ -165,17 +203,27 @@ async function llegaMatch(f) {
   const s = sesiones.get(f.session_id) || await traerSesion(f.session_id);
   // El primero es "le salio"; subir una alternativa o editar una respuesta
   // cambia el perfume en pantalla, y se refleja sin volver a sonar.
-  const nuevo = !s.resultado;
   s.resultado = {
     sku: f.top_sku, perfume: f.top_name, marca: f.top_brand, afinidad: f.top_score,
     alternativas: f.alternatives || [], en: Date.parse(f.created_at) || Date.now()
   };
   s.ultimo = s.resultado.en;
-  if (nuevo && f.trigger === 'initial' && s.totem) {
-    avisar(`A ${nombre(s)} le salió ${f.top_name || 'su perfume'}`,
-           `${f.top_brand ? f.top_brand + ' · ' : ''}tótem ${s.totem}`, s.id);
-  }
+  if (f.trigger === 'initial' && s.totem) avisoResultado(s);
   pintar();
+}
+
+function avisoEmpezo(s) {
+  if (avisados.has(s.id + ':empezo')) return;
+  avisados.add(s.id + ':empezo');
+  avisar(`${nombre(s)} empezó el Match`, `En el tótem ${s.totem}`, s.id);
+}
+
+function avisoResultado(s) {
+  if (avisados.has(s.id + ':resultado')) return;
+  avisados.add(s.id + ':resultado');
+  const r = s.resultado;
+  avisar(`A ${nombre(s)} le salió ${r.perfume || 'su perfume'}`,
+         `${r.marca ? r.marca + ' · ' : ''}tótem ${s.totem}`, s.id);
 }
 
 /* ------------------------------------------------------------- avisos */
@@ -371,9 +419,12 @@ function enlazar() {
   $('permisoBtn').addEventListener('click', pedirPermiso);
   // Cualquier toque despierta el sonido: en iPhone se suspende al bloquear.
   document.addEventListener('pointerdown', prepararSonido, { passive: true });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { noDormir(); pintar(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { noDormir(); pintar(); ponerseAlDia(); }
+  });
   // "hace 12 s" no se actualiza solo.
   setInterval(pintar, 5000);
+  setInterval(ponerseAlDia, PONERSE_AL_DIA_MS);
 }
 
 async function boot() {
