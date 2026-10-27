@@ -48,7 +48,10 @@ const sb = window.supabase.createClient(VIVO_URL, VIVO_ANON, {
 /** session_id -> lo que se sabe de esa pasada. */
 const sesiones = new Map();
 let catalogo = new Map();     // sku -> producto, para la foto
-let verWeb = false;
+/*  De donde se ven: 'totem' (lo de siempre: los tótems de la tienda), 'web'
+ *  o 'todo'. Antes era un interruptor «Web: oculta / se ve» que, encendido,
+ *  mezclaba las dos cosas sin poder ver la web sola. */
+let origen = 'totem';
 let pestana = 'ahora';
 let busqueda = '';
 /** Las tarjetas abiertas: session_id -> 'otras' o 'respuestas'. Una tarjeta
@@ -77,7 +80,10 @@ const PONERSE_AL_DIA_MS = 20 * 1000;
 /* ------------------------------------------------------------ preferencias */
 
 try {
-  verWeb = localStorage.getItem('cm_vivo_web') === '1';
+  const o = localStorage.getItem('cm_vivo_origen');
+  if (o === 'totem' || o === 'web' || o === 'todo') origen = o;
+  // quien tenia el interruptor viejo encendido veia las dos cosas
+  else if (localStorage.getItem('cm_vivo_web') === '1') origen = 'todo';
   sonido = localStorage.getItem('cm_vivo_sonido') !== '0';
   const p = localStorage.getItem('cm_vivo_pestana');
   if (p === 'ahora' || p === 'listos' || p === 'medias') pestana = p;
@@ -478,7 +484,8 @@ const ICO_NADIE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" c
 const ICO_BUSCAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 
 const PESTANAS = {
-  ahora:  { vacio: 'Nadie está haciendo el Match ahora mismo.<br>Cuando alguien empiece en un tótem, aparece aquí y suena.' },
+  ahora:  { vacio: 'Nadie está haciendo el Match ahora mismo.<br>Cuando alguien empiece en un tótem, aparece aquí y suena.',
+            web: 'Nadie está haciendo el Match en la web ahora mismo.' },
   listos: { vacio: 'Todavía nadie ha terminado hoy.' },
   medias: { vacio: 'Nadie lo ha dejado a medias.' }
 };
@@ -490,7 +497,8 @@ function pintar() {
    *  persona que pasa por delante: salian tarjetas de "Alguien" sin nada. */
   const q = sinAcentos(busqueda.trim());
   const todas = [...sesiones.values()]
-    .filter(s => (verWeb || s.totem) && (s.persona || s.paso || s.resultado))
+    .filter(s => (origen === 'todo' || (origen === 'web' ? !s.totem : !!s.totem))
+              && (s.persona || s.paso || s.resultado))
     // el buscador mira el nombre, y de paso el perfume que le salio
     .filter(s => !q || sinAcentos(s.persona).includes(q) || sinAcentos(s.resultado?.perfume).includes(q))
     .sort((a, b) => (b.ultimo || 0) - (a.ultimo || 0));
@@ -515,8 +523,10 @@ function pintar() {
   let vacio = caja.querySelector('.vacio');
   if (!lista.length) {
     if (!vacio) { vacio = document.createElement('div'); vacio.className = 'vacio'; caja.appendChild(vacio); }
+    // en la web no suena nada: el aviso del tótem no aplica
+    const texto = origen === 'web' && PESTANAS[pestana].web || PESTANAS[pestana].vacio;
     vacio.innerHTML = `${q ? ICO_BUSCAR : ICO_NADIE}
-      <p>${q ? `Nadie con «${esc(busqueda.trim())}» por aquí.` : PESTANAS[pestana].vacio}</p>`;
+      <p>${q ? `Nadie con «${esc(busqueda.trim())}» por aquí.` : texto}</p>`;
   } else if (vacio) vacio.remove();
 
   let nuevas = 0;
@@ -555,7 +565,9 @@ function conexion(est) {
 
 function botones() {
   $('sonidoBtn').textContent = sonido ? 'Sonido: sí' : 'Sonido: no';
-  $('webBtn').textContent = verWeb ? 'Web: se ve' : 'Web: oculta';
+  for (const b of document.querySelectorAll('#origen [data-origen]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.origen === origen));
+  }
   const puede = 'Notification' in window;
   $('permisoBtn').hidden = !puede || Notification.permission === 'granted';
 }
@@ -592,8 +604,15 @@ function enlazar() {
     sonido = !sonido; guardar('cm_vivo_sonido', sonido ? '1' : '0'); prepararSonido(); botones();
     if (sonido) campana();
   });
-  $('webBtn').addEventListener('click', () => {
-    verWeb = !verWeb; guardar('cm_vivo_web', verWeb ? '1' : '0'); botones(); pintar();
+  $('origen').addEventListener('click', e => {
+    const b = e.target.closest('[data-origen]');
+    if (!b || b.dataset.origen === origen) return;
+    origen = b.dataset.origen;
+    guardar('cm_vivo_origen', origen);
+    // otras tarjetas: que entren de nuevo, como al cambiar de pestaña
+    for (const t of vistas.values()) t.remove();
+    vistas.clear();
+    botones(); pintar();
   });
   $('permisoBtn').addEventListener('click', pedirPermiso);
   $('buscar').addEventListener('input', e => { busqueda = e.target.value; pintar(); });

@@ -117,10 +117,30 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
   margin-bottom: var(--s-5);
 }
 
+/*  A la derecha de la barra: de donde (un selector de tres, como un control
+ *  segmentado) y el buscador. */
+.herramientas {
+  display: flex; align-items: center; gap: var(--s-2);
+  flex: 0 1 auto; min-width: 0; margin-bottom: .35rem;
+}
+.origen {
+  display: inline-flex; flex: none; padding: 3px; gap: 2px;
+  border: 1px solid var(--hairline-mid); border-radius: 8px; background: var(--surface);
+}
+.origen button {
+  font: inherit; font-size: .875rem; font-weight: 500;
+  padding: .4rem .75rem; border: 0; border-radius: 6px;
+  background: transparent; color: var(--ink-soft); cursor: pointer;
+  transition: background .2s, color .2s;
+}
+.origen button:hover { color: var(--ink); }
+.origen button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
+.origen button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
 .buscar {
   display: block; flex: 0 1 18rem; min-width: 0;
   font: inherit; font-size: .9375rem;
-  padding: .55rem .85rem; margin-bottom: .35rem;
+  padding: .55rem .85rem;
   border: 1px solid var(--hairline-mid); border-radius: 8px;
   background: var(--surface); color: var(--ink);
 }
@@ -327,7 +347,10 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
   .conexion { align-self: flex-start; }
   /* crecen hasta llenar cada fila: sin huecos aunque falte «Activar avisos» */
   .acciones .btn { flex: 1 1 8rem; }
-  .buscar { order: -1; flex: 1 1 100%; margin-bottom: 0; }
+  .herramientas { order: -1; flex: 1 1 100%; flex-wrap: wrap; margin-bottom: 0; }
+  .origen { flex: 1 1 100%; }
+  .origen button { flex: 1; }
+  .buscar { flex: 1 1 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

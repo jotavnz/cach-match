@@ -41,7 +41,6 @@
       <div class="acciones">
         <button class="btn ghost" id="permisoBtn" type="button" hidden>Activar avisos</button>
         <button class="btn ghost" id="sonidoBtn" type="button">Sonido: sí</button>
-        <button class="btn ghost" id="webBtn" type="button">Web: oculta</button>
         <button class="btn ghost" id="outBtn" type="button">Salir</button>
       </div>
     </div>
@@ -58,8 +57,16 @@
       <button type="button" role="tab" data-tab="medias">A medias <span class="n"></span></button>
       <span class="raya" id="raya" aria-hidden="true"></span>
     </nav>
-    <input class="buscar" id="buscar" type="search" placeholder="Buscar por nombre"
-           aria-label="Buscar por nombre" autocomplete="off" enterkeyhint="search">
+    <div class="herramientas">
+      <!--  De donde vienen: los tótems de la tienda, la web o todo junto. -->
+      <div class="origen" id="origen" role="group" aria-label="De dónde">
+        <button type="button" data-origen="totem">Tótem</button>
+        <button type="button" data-origen="web">Web</button>
+        <button type="button" data-origen="todo">Todo</button>
+      </div>
+      <input class="buscar" id="buscar" type="search" placeholder="Buscar por nombre"
+             aria-label="Buscar por nombre" autocomplete="off" enterkeyhint="search">
+    </div>
   </div>
   <div class="tarjetas" id="lista" role="tabpanel"></div>
 
