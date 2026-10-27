@@ -73,33 +73,39 @@ const movilFoto = (src, clase) => `<div class="${clase}">${src
   ? `<img src="${movilEsc(src)}" alt="" loading="lazy">` : ''}</div>`;
 const movilVitrina = v => v ? `<span class="vitrina">${movilEsc(t('vitrina', { v }))}</span>` : '';
 
-function movilOtra(o) {
-  const url = movilFicha(o.url);
-  const dentro = `
+/*  Las opciones de la lista son botones, no enlaces: tocar una enseña ESE
+ *  perfume arriba, con su vitrina en el plano. A la ficha se va con el boton
+ *  de comprar del que este arriba. */
+function movilOtra(o, i) {
+  return `<li><button type="button" class="llevar-otra" data-ver="${i}">
       ${movilFoto(o.imagen, 'llevar-otra-foto')}
       <div class="llevar-otra-txt">
         <p class="llevar-otra-marca">${movilEsc(o.marca || '')}</p>
         <p class="llevar-otra-nombre">${movilEsc(o.nombre || '')}</p>
-        <p class="llevar-otra-donde">${movilVitrina(o.vitrina)}${o.agotado
+        <p class="llevar-otra-donde">${i === 0 ? `<span class="llevar-tu-match">${movilEsc(t('tuMatch'))}</span>` : ''}${movilVitrina(o.vitrina)}${o.agotado
           ? `<span class="agotado">${movilEsc(t('agotado'))}</span>` : ''}</p>
       </div>
-      ${url ? '<svg class="llevar-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' : ''}`;
-  return url ? `<li><a class="llevar-otra" href="${movilEsc(url)}">${dentro}</a></li>`
-             : `<li><div class="llevar-otra">${dentro}</div></li>`;
+      <svg class="llevar-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button></li>`;
 }
 
-function movilMapa(d) {
-  const v = String(d.vitrina);
-  const extra = d.datos || {};
-  const ficha = movilFicha(extra.url);
-  const otras = (extra.otras || []).filter(o => o && o.nombre);
+/*  El match y sus otras opciones, en una lista: el 0 es el match. */
+let movilTodos = [];
+
+/** Pinta el perfume `i` arriba (su foto, vitrina, plano y ficha) y los demas
+ *  en la lista, en su orden de siempre. */
+function movilVer(i) {
+  const o = movilTodos[i];
+  const v = o.vitrina ? String(o.vitrina) : '';
+  const ficha = movilFicha(o.url);
+  const resto = movilTodos.map((x, k) => [x, k]).filter(([, k]) => k !== i);
   movilPintar(`
     <section class="llevar-hero">
-      ${movilFoto(extra.imagen, 'llevar-foto')}
+      ${movilFoto(o.imagen, 'llevar-foto')}
       <div class="llevar-hero-txt">
-        <p class="mapa-eyebrow">${movilEsc(t('tuMatch'))}${d.marca ? ` · ${movilEsc(d.marca)}` : ''}</p>
-        <h1 class="llevar-perfume">${movilEsc(d.perfume || t('vitrina', { v }))}</h1>
-        <p class="llevar-donde">${movilVitrina(v)}${d.agotado ? `<span class="agotado">${movilEsc(t('agotado'))}</span>` : ''}</p>
+        <p class="mapa-eyebrow">${movilEsc(t(i === 0 ? 'tuMatch' : 'llevarTambien'))}${o.marca ? ` · ${movilEsc(o.marca)}` : ''}</p>
+        <h1 class="llevar-perfume">${movilEsc(o.nombre || t('vitrina', { v }))}</h1>
+        <p class="llevar-donde">${movilVitrina(v)}${o.agotado ? `<span class="agotado">${movilEsc(t('agotado'))}</span>` : ''}</p>
       </div>
     </section>
 
@@ -109,18 +115,27 @@ function movilMapa(d) {
       <div class="llevar-plano">${mapaTienda(v, { grande: true })}</div>
     </section>` : ''}
 
-    ${mapaAsesor(d.agotado)}
+    ${mapaAsesor(o.agotado)}
 
     ${ficha ? `<a class="llevar-btn llevar-comprar" href="${movilEsc(ficha)}">
-      ${movilEsc(t(d.agotado ? 'llevarVerWeb' : 'llevarComprar'))}
+      ${movilEsc(t(o.agotado ? 'llevarVerWeb' : 'llevarComprar'))}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>` : ''}
 
-    ${otras.length ? `
+    ${resto.length ? `
     <section class="llevar-bloque">
-      <h2 class="llevar-h2">${movilEsc(t('tambienTeQuedan'))}</h2>
-      <ul class="llevar-otras">${otras.map(movilOtra).join('')}</ul>
+      <h2 class="llevar-h2">${movilEsc(t(i === 0 ? 'tambienTeQuedan' : 'llevarMasOpciones'))}</h2>
+      <ul class="llevar-otras">${resto.map(([x, k]) => movilOtra(x, k)).join('')}</ul>
     </section>` : ''}`, 'mapa');
+}
 
+function movilMapa(d) {
+  const extra = d.datos || {};
+  movilTodos = [
+    { nombre: d.perfume, marca: d.marca, imagen: extra.imagen, url: extra.url,
+      vitrina: d.vitrina, agotado: d.agotado },
+    ...(extra.otras || []).filter(o => o && o.nombre)
+  ];
+  movilVer(0);
   const desfase = d.ahora ? Date.parse(d.ahora) - Date.now() : 0;
   movilCuenta(Date.parse(d.vence_en), desfase);
 }
@@ -140,6 +155,12 @@ async function movilAbrir() {
 
 document.getElementById('llevar').addEventListener('click', e => {
   if (e.target.closest('[data-act="otra-vez"]')) movilAbrir();
+  const ver = e.target.closest('[data-ver]');
+  if (ver) {
+    movilVer(Number(ver.dataset.ver));
+    // arriba, donde ahora esta ese perfume
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
 });
 document.documentElement.lang = t('llevarLang');
 movilAbrir();
