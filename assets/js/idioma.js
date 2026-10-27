@@ -104,6 +104,7 @@ const ES = {
 
   /* --- resultado: cabecera --- */
   tuMatch:           'Tu match',
+  cuentaInstagram:   'cacheperfumes en Instagram',
   loQueBuscabamos:   'Esto es lo que buscábamos.',
   consiguelo:        'Consíguelo en Caché',
   /* en un tótem de la tienda, en vez de abrir la ficha */
@@ -298,6 +299,7 @@ const EN = {
 
   /* --- resultado: cabecera --- */
   tuMatch:           'Your match',
+  cuentaInstagram:   'cacheperfumes on Instagram',
   loQueBuscabamos:   'This is what we were looking for.',
   consiguelo:        'Get it at Caché',
   pideloAdentro:     'Ask for it inside',

@@ -1175,6 +1175,20 @@ body.on-result .topbar { display: none; }
   -webkit-mask: url('../img/marca.svg') no-repeat center / contain;
           mask: url('../img/marca.svg') no-repeat center / contain;
 }
+/*  El avatar y el nombre van juntos en un enlace a Instagram (en el tótem,
+ *  en un span): ocupa las dos primeras columnas de la cabecera y reparte
+ *  como lo hacia la rejilla. */
+.post-cuenta {
+  grid-column: 1 / 3;
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+a.post-cuenta:hover .post-id b { text-decoration: underline; text-underline-offset: 2px; }
+a.post-cuenta:focus-visible { outline: 2px solid var(--vino); outline-offset: 3px; border-radius: var(--r-chip); }
 .post-id b { display: block; font-size: .875rem; font-weight: 600; }
 .post-id small { display: block; font-size: .75rem; color: var(--suave); }
 .post-more { color: var(--suave); letter-spacing: var(--tr-wide); }
@@ -1222,7 +1236,7 @@ body.on-result .topbar { display: none; }
  *  aro fino alrededor es lo que separa "esto es un boton" de los tres adornos
  *  que tiene al lado. Va con box-shadow y no con border para que el icono no
  *  se desplace un pixel al aparecer el aro. */
-.post-coment {
+.post-coment, .post-enviar {
   position: relative;
   border: 0;
   padding: 0;
@@ -1233,7 +1247,7 @@ body.on-result .topbar { display: none; }
 }
 /*  Area tocable de 44px sin agrandar el icono: el dedo es mas gordo que el
  *  dibujo, y en la barra los iconos van a 24. */
-.post-coment::after { content: ''; position: absolute; inset: -.625rem; }
+.post-coment::after, .post-enviar::after { content: ''; position: absolute; inset: -.625rem; }
 
 /*  El halo, en PORCENTAJE del propio boton y no en rem.
  *
@@ -1242,7 +1256,7 @@ body.on-result .topbar { display: none; }
  *  contenedor y el aro se quedaba clavado en 5px. De ahi la sensacion de que
  *  el halo se movia por su cuenta. Con inset en % escala exactamente con lo
  *  que rodea, mida lo que mida. */
-.post-coment::before {
+.post-coment::before, .post-enviar::before {
   content: '';
   position: absolute;
   inset: -32%;
@@ -1259,9 +1273,11 @@ body.on-result .topbar { display: none; }
   pointer-events: none;
 }
 .post-coment:hover::before,
-.post-coment.is-vivo::before { opacity: 1; }
-.post-coment:hover { transform: scale(1.06); }
-.post-coment:active { transform: scale(.94); }
+.post-coment.is-vivo::before,
+.post-enviar:hover::before { opacity: 1; }
+.post-coment:hover, .post-enviar:hover { transform: scale(1.06); }
+.post-coment:active, .post-enviar:active { transform: scale(.94); }
+.post-enviar:focus-visible { outline: 2px solid var(--vino); outline-offset: 4px; }
 
 /* --- el globo de feedback --- */
 

@@ -100,6 +100,9 @@ const marcaVitrina = p => TOTEM && vitrinaDelProducto(p)
 /*  La del perfume principal, si hay plano de esa vitrina (mapa.js), es un
  *  boton que lo abre. La de las alternativas no: van dentro de su propio
  *  boton, y al subir una a principal ya trae el suyo. */
+/*  La cuenta de Instagram de la tienda (la del footer del theme). */
+const IG_TIENDA = 'https://www.instagram.com/cacheperfumes';
+
 const ICO_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
   + 'stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/>'
   + '<circle cx="12" cy="9.5" r="2.5"/></svg>';
@@ -1531,14 +1534,17 @@ function renderResult(orden, opts = {}) {
         <div class="post-head">
           <!-- El avatar lo pinta el CSS con la marca (assets/img/marca.svg),
                no una letra: ver .post-ava en app.css. -->
-          <span class="post-ava" aria-hidden="true"></span>
-          <span class="post-id">
-            <!-- El nombre de la cuenta, en singular: la tienda es
-                 cacheperfume.com y asi es como la busca la gente. Aqui
-                 ponia "cacheperfumes". -->
-            <b>cacheperfume</b>
-            <small>${esc(t('tuMatch'))}</small>
-          </span>
+          <!-- La cuenta es la de Instagram de la tienda, @cacheperfumes (la
+               del footer), y en la web lleva a ella. En el tótem no: de ahi
+               no se sale. -->
+          ${TOTEM ? '<span class="post-cuenta">' : `<a class="post-cuenta" href="${IG_TIENDA}" target="_blank"
+               rel="noopener" aria-label="${esc(t('cuentaInstagram'))}">`}
+            <span class="post-ava" aria-hidden="true"></span>
+            <span class="post-id">
+              <b>cacheperfumes</b>
+              <small>${esc(t('tuMatch'))}</small>
+            </span>
+          ${TOTEM ? '</span>' : '</a>'}
           <span class="post-more" aria-hidden="true"><i></i><i></i><i></i></span>
         </div>
 
@@ -1574,7 +1580,11 @@ function renderResult(orden, opts = {}) {
           <span class="post-ico post-like" aria-hidden="true">${ICO.corazon}</span>
           <button class="post-ico post-coment" data-act="comentar" type="button"
                   aria-label="${esc(t('comentarioDeja'))}">${ICO.comentario}</button>
-          <span class="post-ico" aria-hidden="true">${ICO.enviar}</span>
+          <!-- El avion de papel comparte, como el boton grande. En el tótem
+               no hay compartir y se queda de adorno. -->
+          ${TOTEM ? `<span class="post-ico" aria-hidden="true">${ICO.enviar}</span>`
+            : `<button class="post-ico post-enviar" data-act="share" type="button"
+                  aria-label="${esc(t('compartirMiMatch'))}">${ICO.enviar}</button>`}
 
           <!--  El campo vive DENTRO de la barra, en el hueco que ya quedaba
                 entre los iconos y el marcador: es donde lo pone la publicacion
@@ -2541,7 +2551,9 @@ function marcoDejaCompartir() {
 }
 
 async function share() {
-  const btn = () => el.resultBody.querySelector('[data-act="share"]');
+  // El boton grande: el avion de papel de la tarjeta tambien comparte, pero
+  // el «Creando…» va en el que tiene texto.
+  const btn = () => el.resultBody.querySelector('.cta[data-act="share"]');
   const say = (txt, ms = 2200) => {
     const b = btn();
     if (!b) return;
@@ -2699,7 +2711,7 @@ function montarHistoria() {
   const quien = document.createElement('span');
   quien.style.cssText = 'display:block;line-height:1.15;';
   quien.innerHTML = `
-    <b style="display:block;font-size:.75rem;font-weight:600;color:#1c1a18;">cacheperfume</b>
+    <b style="display:block;font-size:.75rem;font-weight:600;color:#1c1a18;">cacheperfumes</b>
     <small style="display:block;font-size:.625rem;color:#6f6a63;">${esc(t('tuMatch'))}</small>`;
   cab.appendChild(quien);
   caja.appendChild(cab);

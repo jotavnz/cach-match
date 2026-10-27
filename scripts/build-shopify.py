@@ -680,6 +680,15 @@ ANTES = f"""/* Generado por scripts/build-shopify.py desde assets/css/ del repo 
    tenia en el iframe; despues llegan los suyos. Los SVG no: sus atributos de
    trazo cuentan como estilo y el revert los borraria. */
 {CAJA} :where(*:not(svg, svg *)) {{ all: revert; }}
+
+/* Dawn esconde los elementos vacios (base.css: `div:empty, p:empty, ... {{
+   display: none }}`) y esa regla pesa mas que el reinicio de arriba, que va en
+   :where(). Dentro del Match hay vacios a proposito: la textura del fondo
+   (.bloom), el relleno de la barra de progreso (#trackFill)... Se escondian
+   desde que el Match vive en el theme: el fondo se veia plano y casi blanco.
+   Se devuelven al navegador; las reglas del Match, que van despues y pesan
+   igual o mas, siguen mandando. */
+{CAJA} :where(a, ul, dl, div, section, article, p, h1, h2, h3, h4, h5, h6):empty {{ display: revert; }}
 """
 
 DESPUES = f"""
