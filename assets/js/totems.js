@@ -124,29 +124,24 @@ function bloque(titulo, ayuda, cuerpo, clase = '') {
   </section>`;
 }
 
-function tile(etq, valor, sub) {
-  return `<div class="tile"><p class="etq">${esc(etq)}</p><p class="valor">${valor}</p>
-    <p class="sub">${esc(sub)}</p></div>`;
-}
-
-/*  El resumen: un solo numero grande (cuanta gente empezo) y el resto en
- *  tarjetas, cada una con su porcentaje respecto del paso de antes. */
+/*  El resumen: cinco tarjetas iguales, una por paso del tótem a la compra,
+ *  cada una con lo que representa respecto del paso de antes. La primera
+ *  (cuanta gente empezo) va en negro: es el numero de la pagina. La de las
+ *  estrellas se quito a pedido (oct. 2026): no es un paso del embudo. */
 function resumen(d) {
-  const e = d.empezaron;
-  return `<section class="bloque resumen">
-    <div class="hero">
-      <p class="etq">Empezaron el Match</p>
-      <p class="hero-n">${fmt(e)}</p>
-      <p class="sub">Personas que pusieron su nombre en un tótem.</p>
-    </div>
-    <div class="tiles">
-      ${tile('Terminaron', fmt(d.terminaron), `${pct(d.terminaron, e)}% de los que empezaron`)}
-      ${tile('Abrieron el mapa', fmt(d.abrieron_mapa), `${pct(d.abrieron_mapa, d.terminaron)}% de los que terminaron`)}
-      ${tile('Se lo llevaron al celular', fmt(d.escanearon), 'Escanearon el QR del mapa')}
-      ${tile('Tocaron comprar', fmt(d.compraron), 'Desde el celular, a cacheperfumes.com')}
-      ${tile('Les gustó', d.estrellas != null ? `${String(d.estrellas).replace('.', ',')} <span class="estrella">★</span>` : '—',
-             d.votos ? `De ${fmt(d.votos)} ${d.votos === 1 ? 'voto' : 'votos'}` : 'Todavía nadie votó')}
-    </div>
+  const tarjetas = [
+    ['Empezaron el Match', d.empezaron, 'Pusieron su nombre en un tótem'],
+    ['Terminaron', d.terminaron, `${pct(d.terminaron, d.empezaron)}% de los que empezaron`],
+    ['Abrieron el mapa', d.abrieron_mapa, `${pct(d.abrieron_mapa, d.terminaron)}% de los que terminaron`],
+    ['Se llevaron el mapa', d.escanearon, `${pct(d.escanearon, d.abrieron_mapa)}% de los que lo abrieron`],
+    ['Tocaron comprar', d.compraron, `${pct(d.compraron, d.escanearon)}% de los que se lo llevaron`]
+  ];
+  return `<section class="resumen">${tarjetas.map(([etq, n, sub], i) => `
+    <div class="tile${i === 0 ? ' principal' : ''}">
+      <p class="etq">${esc(etq)}</p>
+      <p class="valor">${fmt(n)}</p>
+      <p class="sub">${esc(sub)}</p>
+    </div>`).join('')}
   </section>`;
 }
 

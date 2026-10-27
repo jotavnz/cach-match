@@ -42,15 +42,23 @@
 
 /* --------------------------------------------------------------- resumen */
 
-/*  Un solo numero grande por pagina: cuanta gente empezo. */
-.resumen { display: grid; grid-template-columns: minmax(12rem, 1fr) 3fr; gap: var(--s-5); align-items: center; }
-.hero .etq, .tile .etq { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--ink-soft); }
-.hero-n { margin: .1rem 0; font-size: 3.5rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
-.hero .sub, .tile .sub { margin: 0; font-size: .8125rem; color: var(--ink-soft); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--s-3); }
-.tile { padding: var(--s-3); border-radius: 8px; background: var(--bg-base); }
-.tile .valor { margin: .2rem 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
-.estrella { color: #c9a24f; }
+/*  Cinco tarjetas iguales en una fila: mismo ancho, mismo alto y las mismas
+ *  tres lineas (que es, cuanto, y que parte del paso de antes). La primera,
+ *  en negro, es el numero de la pagina. */
+.resumen { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3); }
+.tile {
+  display: flex; flex-direction: column; gap: .2rem;
+  min-width: 0; padding: var(--s-4);
+  border: 1px solid var(--hairline-mid); border-radius: 8px;
+  background: var(--surface);
+}
+.tile .etq { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--ink-soft);
+             overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .valor { margin: 0; font-size: 2.25rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1;
+               font-variant-numeric: tabular-nums; }
+.tile .sub { margin: 0; font-size: .8125rem; line-height: 1.35; color: var(--ink-soft); min-height: 2.7em; }
+.tile.principal { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.tile.principal .etq, .tile.principal .sub { color: rgba(255, 253, 249, .72); }
 
 /* ---------------------------------------------------------------- barras */
 
@@ -127,15 +135,15 @@
 /* ------------------------------------------------------------------ movil */
 
 @media (max-width: 900px) {
-  .resumen { grid-template-columns: 1fr; }
+  .resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile.principal { grid-column: 1 / -1; }
   .dos { grid-template-columns: 1fr; gap: var(--s-5); }
 }
 @media (max-width: 600px) {
   .bloque { padding: var(--s-4) var(--s-3); }
-  .hero-n { font-size: 3rem; }
   .fila { grid-template-columns: 8.5rem 1fr auto; font-size: .8125rem; }
-  .tiles { grid-template-columns: 1fr 1fr; }
-  .tile .valor { font-size: 1.5rem; }
+  .tile { padding: var(--s-3); }
+  .tile .valor { font-size: 1.75rem; }
   .perfumes li { grid-template-columns: 1.5rem 2.5rem minmax(0, 1fr) auto; }
   .perfumes .fila-pista { display: none; }
   .num .origen { flex: 1 1 100%; }
