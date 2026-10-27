@@ -305,6 +305,9 @@ function apuntarImagenes(raiz) {
       h: r.height,
       ajuste: cs.objectFit || 'fill',
       radio: parseFloat(cs.borderRadius) || 0,
+      // el frasco va en `multiply` para comerse su fondo blanco: sin esto, en
+      // la imagen salia con el cuadro blanco encima del fondo de la foto
+      mezcla: cs.mixBlendMode && cs.mixBlendMode !== 'normal' ? cs.mixBlendMode : null,
       clip
     });
     img.remove();
@@ -442,6 +445,7 @@ async function dibujarImagenes(ctx, fichas, dx, dy) {
       y += (f.h - h) / 2;
     }
     void ar;
+    if (f.mezcla) ctx.globalCompositeOperation = f.mezcla;
     ctx.drawImage(img, x, y, w, h);
     ctx.restore();
   }

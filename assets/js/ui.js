@@ -2615,8 +2615,14 @@ async function share() {
    *  probar no cuesta nada, no probar cuesta la funcion entera. */
   const permitido = marcoDejaCompartir();
   const puede = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
+  /*  Solo en pantallas tactiles. En escritorio Chrome y Safari de Mac
+   *  tambien tienen `navigator.share`, y en vez del panel con la imagen para
+   *  guardarla abrian la hoja de compartir del sistema (o se quedaba en
+   *  «Creando…» esperandola). En el celular si: es la que manda la imagen a
+   *  WhatsApp o Instagram. */
+  const tactil = matchMedia('(pointer: coarse)').matches;
 
-  if (permitido && navigator.share && puede) {
+  if (permitido && navigator.share && puede && tactil) {
     try {
       /*  Este es el UNICO camino que manda la imagen y el texto juntos.
        *

@@ -63,7 +63,14 @@ const TRACKER = (() => {
      URL. Solo va en la sesion si lo hay, asi que las de la web no dependen
      de que la columna exista. */
   let totem = null;
-  try {
+  /*  En la tienda solo es tótem la pagina del tótem (/pages/totem). Hasta
+   *  oct. 2026 los tótems abrian /pages/match?totem=..., y lo recordado se
+   *  quedaba en el aparato: cualquiera que despues hiciera el Match en la web
+   *  desde ahi salia en el admin en vivo como si estuviera en el tótem. En la
+   *  web ni se lee ni se toca: el tótem de ese aparato sigue recordado para
+   *  su pagina. */
+  const enLaWeb = !!(SHOPIFY && !SHOPIFY.totem);
+  if (!enLaWeb) try {
     if (qs.has('totem')) {
       totem = (qs.get('totem') || '').trim().slice(0, 40) || null;
       if (totem) localStorage.setItem('cm_totem', totem);
