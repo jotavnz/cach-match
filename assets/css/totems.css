@@ -1,0 +1,142 @@
+/**
+ * Caché Match — la telemetria de los tótems (totems.html, totems.js).
+ *
+ * Va encima de tokens.css y vivo.css: la entrada, el encabezado, los botones
+ * y el selector de tres (.origen) son los del admin en vivo, para que las dos
+ * paginas se lean como una sola herramienta. Aqui solo lo propio: bloques,
+ * el numero grande, barras, columnas y el mapa de calor.
+ *
+ * Las graficas son de un solo tono (la tinta de la marca) y el mapa de calor
+ * una rampa de ese mismo tono, de claro a oscuro: no hay series que
+ * distinguir, solo cantidades.
+ */
+
+.num { --barra: var(--ink); --pista: var(--surface-warm); }
+
+.sel {
+  font: inherit; font-size: .875rem;
+  padding: .45rem .75rem;
+  border: 1px solid var(--hairline-mid); border-radius: 8px;
+  background: var(--surface); color: var(--ink);
+}
+
+.carga { margin: 0 0 var(--s-3); min-height: 1.2em; font-size: .875rem; color: var(--ink-soft); }
+.cuerpo { display: flex; flex-direction: column; gap: var(--s-5); transition: opacity .2s; }
+.cuerpo.esperando { opacity: .45; }
+
+/* ---------------------------------------------------------------- bloques */
+
+.bloque {
+  background: var(--surface);
+  border: 1px solid var(--hairline-mid);
+  border-radius: 8px;
+  padding: var(--s-5);
+}
+.bloque h2 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.bloque h3 { margin: 0 0 var(--s-2); font-size: .9375rem; font-weight: 600; }
+.bloque .ayuda { margin: .25rem 0 var(--s-4); font-size: .875rem; color: var(--ink-soft); }
+.bloque h3 + .ayuda { margin-top: -.25rem; }
+.nota { margin: var(--s-3) 0 0; font-size: .875rem; color: var(--ink-soft); }
+.nota b { color: var(--ink); }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-6); }
+
+/* --------------------------------------------------------------- resumen */
+
+/*  Un solo numero grande por pagina: cuanta gente empezo. */
+.resumen { display: grid; grid-template-columns: minmax(12rem, 1fr) 3fr; gap: var(--s-5); align-items: center; }
+.hero .etq, .tile .etq { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--ink-soft); }
+.hero-n { margin: .1rem 0; font-size: 3.5rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+.hero .sub, .tile .sub { margin: 0; font-size: .8125rem; color: var(--ink-soft); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--s-3); }
+.tile { padding: var(--s-3); border-radius: 8px; background: var(--bg-base); }
+.tile .valor { margin: .2rem 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.estrella { color: #c9a24f; }
+
+/* ---------------------------------------------------------------- barras */
+
+.barras { display: flex; flex-direction: column; gap: .5rem; }
+.fila, .perfumes li {
+  display: grid; grid-template-columns: 9.5rem 1fr auto; align-items: center; gap: var(--s-2);
+  font-size: .875rem;
+}
+.fila-etq { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.fila-pista { height: 12px; border-radius: 0 4px 4px 0; background: var(--pista); overflow: hidden; }
+.fila-barra { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--barra); }
+.fila-n { min-width: 4.5rem; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fila-n small { margin-left: .3rem; font-weight: 400; color: var(--ink-soft); }
+/*  La pregunta donde mas gente se va: misma barra, la etiqueta marcada. */
+.fila.destacada .fila-etq { font-weight: 700; }
+.fila.destacada .fila-etq::after { content: ' ←'; color: #a33; }
+
+/* ------------------------------------------------------------- columnas */
+
+.columnas { display: block; max-width: 100%; height: auto; overflow: visible; }
+.columnas .base { stroke: var(--hairline-mid); stroke-width: 1; }
+.columnas .col-barra { fill: var(--barra); }
+.columnas .col:hover .col-barra { fill: #4b3a2b; }
+.columnas .eje { font: 500 11px var(--font); fill: var(--ink-soft); }
+.columnas .valor-max { font: 700 12px var(--font); fill: var(--ink); }
+
+/* --------------------------------------------------------- mapa de calor */
+
+.calor { display: flex; flex-direction: column; gap: 2px; overflow-x: auto; }
+.calor-fila { display: grid; grid-template-columns: 2.5rem repeat(var(--horas), minmax(14px, 1fr)); gap: 2px; }
+.calor-dia { font-size: .75rem; color: var(--ink-soft); align-self: center; }
+.celda { height: 22px; border-radius: 3px; }
+.celda:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
+.calor-eje span { font-size: .6875rem; color: var(--ink-soft); white-space: nowrap; }
+.calor-leyenda { display: flex; align-items: center; gap: 3px; margin-top: var(--s-2); font-size: .75rem; color: var(--ink-soft); }
+.calor-leyenda i { width: 16px; height: 10px; border-radius: 2px; }
+.calor-leyenda span:first-child { margin-right: .3rem; }
+.calor-leyenda span:last-child { margin-left: .3rem; }
+
+/* ----------------------------------------------------------- perfumes */
+
+.perfumes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
+.perfumes li { grid-template-columns: 2.5rem minmax(0, 1.4fr) 1fr auto; }
+.perfumes .foto { width: 2.5rem; height: 2.5rem; border-radius: 6px; background: var(--surface-warm); overflow: hidden; }
+.perfumes .foto img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.perfumes .txt { min-width: 0; display: flex; flex-direction: column; }
+.perfumes .txt b, .perfumes .txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perfumes .txt small { color: var(--ink-soft); }
+.perfumes .txt em { font-style: normal; color: #a33; }
+.perfumes .fila-n { min-width: 2rem; }
+
+/* --------------------------------------------------------------- tablas */
+
+.tabla { margin: var(--s-3) 0 var(--s-5); font-size: .875rem; }
+.tabla summary { cursor: pointer; color: var(--ink-soft); }
+.tabla table, .tabla-totems { width: 100%; border-collapse: collapse; margin-top: var(--s-2); font-size: .875rem; }
+.tabla th, .tabla td, .tabla-totems th, .tabla-totems td {
+  padding: .4rem .5rem; text-align: left; border-bottom: 1px solid var(--hairline);
+}
+.tabla td:last-child, .tabla-totems td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.tabla-totems th { font-weight: 600; color: var(--ink-soft); }
+
+/* ---------------------------------------------------------------- globo */
+
+.tip {
+  position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none;
+  max-width: 18rem; padding: .4rem .65rem; border-radius: 6px;
+  background: var(--ink); color: var(--surface);
+  font-size: .8125rem; font-weight: 500; line-height: 1.3;
+  box-shadow: 0 6px 20px rgba(28, 26, 24, .2);
+}
+
+/* ------------------------------------------------------------------ movil */
+
+@media (max-width: 900px) {
+  .resumen { grid-template-columns: 1fr; }
+  .dos { grid-template-columns: 1fr; gap: var(--s-5); }
+}
+@media (max-width: 600px) {
+  .bloque { padding: var(--s-4) var(--s-3); }
+  .hero-n { font-size: 3rem; }
+  .fila { grid-template-columns: 8.5rem 1fr auto; font-size: .8125rem; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .tile .valor { font-size: 1.5rem; }
+  .perfumes li { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
+  .perfumes .fila-pista { display: none; }
+  .num .origen { flex: 1 1 100%; }
+  .num .origen button { flex: 1; }
+}

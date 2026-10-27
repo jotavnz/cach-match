@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caché Match · Tótems</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f2ede4">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="assets/css/tokens.css">
+<link rel="stylesheet" href="assets/css/vivo.css">
+<link rel="stylesheet" href="assets/css/totems.css">
+</head>
+<body>
+
+<!-- ------------------------------------------------------------- entrada -->
+<main class="gate" id="gate">
+  <form class="gate-card" id="gateForm" autocomplete="off">
+    <p class="wordmark"><b>Caché</b> Match</p>
+    <h1>Tótems</h1>
+    <p class="gate-help">Cómo se usa el Match en los tótems de la tienda: cuánta gente, cuándo y qué le sale.</p>
+    <input class="gate-input" id="pass" type="password" placeholder="Contraseña"
+           aria-label="Contraseña" autocomplete="current-password">
+    <button class="btn" id="gateBtn" type="submit">Entrar</button>
+    <p class="gate-err" id="gateErr" hidden></p>
+  </form>
+</main>
+
+<!-- ------------------------------------------------------------- numeros -->
+<div class="vivo num" id="num" hidden>
+  <header class="top">
+    <div class="titulo">
+      <p class="wordmark"><b>Caché</b> Match</p>
+      <h1>Tótems</h1>
+    </div>
+    <div class="derecha">
+      <div class="origen" id="rango" role="group" aria-label="Fechas">
+        <button type="button" data-rango="hoy">Hoy</button>
+        <button type="button" data-rango="7">7 días</button>
+        <button type="button" data-rango="30">30 días</button>
+        <button type="button" data-rango="todo">Todo</button>
+      </div>
+      <select class="sel" id="totemSel" aria-label="Tótem" hidden></select>
+      <a class="btn ghost" id="aVivo" href="vivo.html">En vivo</a>
+      <button class="btn ghost" id="outBtn" type="button">Salir</button>
+    </div>
+  </header>
+
+  <p class="carga" id="carga" role="status" aria-live="polite"></p>
+  <div class="cuerpo" id="cuerpo"></div>
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+</div>
+
+<script src="assets/vendor/supabase-js-2.45.4.js"></script>
+<script type="module" src="assets/js/totems.js"></script>
+</body>
+</html>

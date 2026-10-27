@@ -45,6 +45,7 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
 }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.ghost {
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
   background: transparent; color: var(--ink);
   border-color: var(--hairline-mid);
   padding: .45rem var(--s-3); font-size: .875rem;

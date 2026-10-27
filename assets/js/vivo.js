@@ -21,7 +21,7 @@
  * volver a poner la contraseña.
  */
 import { QUESTIONS } from './questions.js';
-import { recurso } from './recursos.js';
+import { recurso, SHOPIFY } from './recursos.js';
 import { vitrinaDelProducto } from './vitrinas.js';
 
 const VIVO_URL = 'https://rlutyrmhinpshuevjkqp.supabase.co';
@@ -586,6 +586,8 @@ async function aVivo() {
 }
 
 function enlazar() {
+  // en la tienda, la telemetria de los tótems es la plantilla alternativa
+  if (SHOPIFY) $('aNumeros').href = '/pages/telemetria?view=totems';
   $('gateForm').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = $('gateBtn');

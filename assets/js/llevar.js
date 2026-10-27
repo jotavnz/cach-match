@@ -64,6 +64,20 @@ export function abrirLlevar(token) {
   return llevarRpc('cm_mapa_abrir', { p_token: String(token || '') });
 }
 
+/** Toco «Consíguelo en cacheperfumes.com»: se cuenta para la telemetria de
+ *  los tótems (supabase/17). Con `keepalive`, porque la pagina se va a la
+ *  ficha en ese mismo momento; si falla, da igual, la persona sigue. */
+export function clicLlevar(token) {
+  try {
+    fetch(`${LLEVAR_URL}/rest/v1/rpc/cm_mapa_clic`, {
+      method: 'POST',
+      keepalive: true,
+      headers: { apikey: LLEVAR_ANON, Authorization: 'Bearer ' + LLEVAR_ANON, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_token: String(token || '') })
+    }).catch(() => {});
+  } catch { /* nada */ }
+}
+
 /** A donde lleva el QR. */
 export function enlaceLlevar(token) {
   const m = encodeURIComponent(token);

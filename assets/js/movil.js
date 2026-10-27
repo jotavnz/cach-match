@@ -10,7 +10,7 @@
  */
 import { t } from './idioma.js';
 import { hayMapa, mapaTienda, mapaAsesor } from './mapa.js';
-import { abrirLlevar, LLEVAR_MIN } from './llevar.js';
+import { abrirLlevar, clicLlevar, LLEVAR_MIN } from './llevar.js';
 
 const movilEsc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -155,6 +155,7 @@ async function movilAbrir() {
 
 document.getElementById('llevar').addEventListener('click', e => {
   if (e.target.closest('[data-act="otra-vez"]')) movilAbrir();
+  if (e.target.closest('.llevar-comprar')) clicLlevar(new URLSearchParams(location.search).get('m'));
   const ver = e.target.closest('[data-ver]');
   if (ver) {
     movilVer(Number(ver.dataset.ver));

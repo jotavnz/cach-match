@@ -61,6 +61,17 @@ la plantilla alternativa de la del Match, /pages/match?view=mapa&m=<token>.
   assets/cm-qr.js                       qrcode-generator (MIT), para el QR del
                                         tótem: ui.js lo pide al abrir el plano
 
+Y la TELEMETRIA DE LOS TÓTEMS (totems.html), aparte de la de la web: pocos
+numeros, solo de los tótems. Plantilla alternativa de la Telemetria,
+/pages/telemetria?view=totems, sin crear otra pagina en Shopify.
+
+  layout/cm-totems.liquid               pagina entera, como la del admin
+  sections/cache-totems.liquid          el marcado de totems.html
+  templates/page.totems.json            la plantilla alternativa (?view=totems)
+  assets/cache-totems.js / .css         totems.js (con recursos, vitrinas,
+                                        idioma y questions) y tokens +
+                                        vivo.css + totems.css
+
 Las dos van con layout propio y no dentro del theme como el Match porque son
 herramientas de trabajo, no parte de la tienda. La de la Telemetria:
 
@@ -561,6 +572,62 @@ PAGINA_ADMIN = """{
 """
 
 
+TOTEMS_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "questions.js", "totems.js"]
+
+
+def construir_js_totems():
+    sa = standalone()
+    partes = []
+    for nombre in TOTEMS_MODULOS:
+        codigo, _ = sa.strip_modules(leer("assets", "js", nombre))
+        partes.append(f"/* ===== {nombre} ===== */\n{codigo}")
+    js = "\n\n".join(partes)
+    sa.check_no_redeclarations(js)
+    return ("/* Generado por scripts/build-shopify.py desde assets/js/ del repo cach-match.\n"
+            "   No editar aqui: se sobrescribe en cada armado. */\n"
+            "(() => {\n'use strict';\n" + js + "\n})();\n")
+
+
+def construir_css_totems():
+    css = "\n".join(leer("assets", "css", f) for f in ("tokens.css", "vivo.css", "totems.css"))
+    css = re.sub(r"url\(\s*(['\"]?)\.\./([^'\")]+)\1\s*\)",
+                 lambda m: f"url('{aplanar_ruta('assets/' + m.group(2))}')", css)
+    return ("/* Generado por scripts/build-shopify.py desde assets/css/ del repo cach-match.\n"
+            "   No editar aqui: se sobrescribe en cada armado. */\n" + css)
+
+
+def cuerpo_totems():
+    html = leer("totems.html")
+    i = html.index("<!-- ------------------------------------------------------------- entrada -->")
+    j = html.index('<script src="assets/vendor/')
+    return html[i:j].rstrip()
+
+
+LAYOUT_TOTEMS = LAYOUT_ADMIN.replace("El admin en vivo del Caché Match: quien esta haciendo el Match en los\n  tótems de la tienda. Aparte de la Telemetria.",
+                                     "La telemetria de los tótems del Caché Match: pocos numeros, solo de los\n  tótems. Aparte de la Telemetria de la web.") \
+    .replace("Caché Match · Admin en vivo", "Caché Match · Tótems") \
+    .replace("cache-admin.css", "cache-totems.css").replace("cache-admin.js", "cache-totems.js")
+
+SECCION_TOTEMS = SECCION_ADMIN.replace("El admin en vivo del Caché Match (vivo.html).", "La telemetria de los tótems (totems.html).") \
+    .replace("templates/page.admin.json", "templates/page.totems.json") \
+    .replace("layout/cm-admin.liquid", "layout/cm-totems.liquid") \
+    .replace("cache-admin.js", "cache-totems.js") \
+    .replace("Lo que vivo.js necesita", "Lo que totems.js necesita") \
+    .replace('"name": "Admin en vivo"', '"name": "Telemetría de tótems"')
+
+PAGINA_TOTEMS = """{
+  "layout": "cm-totems",
+  "sections": {
+    "totems": {
+      "type": "cache-totems",
+      "settings": {}
+    }
+  },
+  "order": ["totems"]
+}
+"""
+
+
 LLEVAR_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "mapa.js", "llevar.js", "movil.js"]
 QR_JS = "assets/vendor/qrcode-generator-1.4.4.js"
 
@@ -908,6 +975,12 @@ def main():
     poner("sections/cache-admin.liquid", SECCION_ADMIN.replace("__CUERPO__", cuerpo_admin()))
     if not os.path.exists(os.path.join(THEME, "templates", "page.admin.json")):
         poner("templates/page.admin.json", PAGINA_ADMIN)
+    poner("assets/cache-totems.js", construir_js_totems())
+    poner("assets/cache-totems.css", construir_css_totems())
+    poner("layout/cm-totems.liquid", LAYOUT_TOTEMS)
+    poner("sections/cache-totems.liquid", SECCION_TOTEMS.replace("__CUERPO__", cuerpo_totems()))
+    if not os.path.exists(os.path.join(THEME, "templates", "page.totems.json")):
+        poner("templates/page.totems.json", PAGINA_TOTEMS)
     poner("assets/cache-mapa.js", construir_js_llevar())
     poner("assets/cache-mapa.css", construir_css_llevar())
     shutil.copyfile(os.path.join(ROOT, QR_JS), os.path.join(assets, "cm-qr.js"))
@@ -927,7 +1000,7 @@ def main():
     sobran = sorted(f for f in os.listdir(assets)
                     if (f.startswith("cm-") or f.startswith("cache-match-app.")
                         or f.startswith("cache-telemetria.") or f.startswith("cache-admin.")
-                        or f.startswith("cache-mapa."))
+                        or f.startswith("cache-mapa.") or f.startswith("cache-totems."))
                     and f not in nuestros)
 
     pesos = {x: os.path.getsize(os.path.join(THEME, x)) for x in escritos}
