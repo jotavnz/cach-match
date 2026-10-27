@@ -83,7 +83,7 @@ function movilOtra(o, i) {
         <p class="llevar-otra-marca">${movilEsc(o.marca || '')}</p>
         <p class="llevar-otra-nombre">${movilEsc(o.nombre || '')}</p>
         <p class="llevar-otra-donde">${i === 0 ? `<span class="llevar-tu-match">${movilEsc(t('tuMatch'))}</span>` : ''}${movilVitrina(o.vitrina)}${o.agotado
-          ? `<span class="agotado">${movilEsc(t('agotado'))}</span>` : ''}</p>
+          ? `<span class="agotado">${movilEsc(t('llevarAgotado'))}</span>` : ''}</p>
       </div>
       <svg class="llevar-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
     </button></li>`;

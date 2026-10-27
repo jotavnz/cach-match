@@ -143,6 +143,8 @@ const ES = {
   llevarComprar:     'Consíguelo en cacheperfumes.com',
   llevarVerWeb:      'Verlo en cacheperfumes.com',
   llevarTambien:     'También te queda',
+  /* en la lista, corto: con «Agotado por ahora» las pastillas no cabian */
+  llevarAgotado:     'Agotado',
   llevarMasOpciones: 'Tus otras opciones',
   preguntaloAdentro: 'Pregunta por él adentro',
   pideloAdentroAyuda: 'Entra a la tienda y pídelo: ya saben cuál es el tuyo.',
@@ -331,6 +333,7 @@ const EN = {
   llevarComprar:     'Get it at cacheperfumes.com',
   llevarVerWeb:      'See it at cacheperfumes.com',
   llevarTambien:     'Also suits you',
+  llevarAgotado:     'Sold out',
   llevarMasOpciones: 'Your other options',
   preguntaloAdentro: 'Ask about it inside',
   pideloAdentroAyuda: 'Come inside and ask for it: they already know which one is yours.',
