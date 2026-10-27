@@ -1,0 +1,208 @@
+/**
+ * Caché Match — la pagina del celular del QR (mapa.html, movil.js).
+ *
+ * Va con tokens.css y mapa.css (el plano y la nota del asesor). Pensada para
+ * un celular en la mano, caminando por la tienda: una columna, letra grande
+ * y lo importante —la vitrina— arriba.
+ */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--bg-base);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.llevar {
+  max-width: 40rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: var(--s-4) var(--s-4) var(--s-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.wordmark {
+  margin: 0;
+  font-size: var(--fs-micro);
+  letter-spacing: var(--tr-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.wordmark b { color: var(--ink); font-weight: 600; }
+
+.llevar-cuerpo { display: flex; flex-direction: column; gap: var(--s-5); }
+
+/*  La marca a la izquierda y lo que le queda al enlace a la derecha. */
+.llevar-cab { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.llevar-reloj {
+  margin: 0;
+  font-size: .8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.llevar-reloj:not(:empty) {
+  padding: .3rem .7rem;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+}
+.llevar-reloj.ya-casi { color: #a33; border-color: rgba(170, 51, 51, .35); }
+
+/* ------------------------------------------------------------- el perfume */
+
+/*  La foto del frasco al lado del nombre: es lo que va a buscar con la
+ *  vista en la vitrina. */
+.llevar-hero { display: flex; align-items: center; gap: var(--s-3); }
+.llevar-foto {
+  flex: none;
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  overflow: hidden;
+}
+.llevar-foto img { width: 100%; height: 100%; object-fit: contain; }
+.llevar-foto:empty { display: none; }
+.llevar-hero-txt { min-width: 0; display: flex; flex-direction: column; gap: .3rem; }
+.llevar-perfume {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tr-tight);
+  line-height: 1.1;
+}
+.llevar-donde { margin: .2rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.llevar .vitrina,
+.llevar .agotado {
+  display: inline-block;
+  padding: .2rem .65rem;
+  border-radius: var(--r-pill);
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.llevar .vitrina { background: var(--ink); color: var(--surface); }
+.llevar .agotado { border: 1px solid var(--hairline-mid); color: var(--ink-soft); }
+.llevar-donde .vitrina { padding: .3rem .8rem; font-size: 1rem; font-weight: 700; }
+
+.llevar-bloque { display: flex; flex-direction: column; gap: var(--s-2); }
+.llevar-como { margin: 0; font-size: var(--fs-lead); font-weight: 600; }
+.llevar-h2 {
+  margin: 0;
+  font-size: var(--fs-eyebrow);
+  font-weight: 600;
+  letter-spacing: var(--tr-wide);
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* ---------------------------------------------------------------- el plano */
+
+/*  Entero a lo ancho de la pantalla, sin deslizarlo: la version `grande`
+ *  de mapa.js ya recorta el margen y agranda los numeros. Sin la
+ *  inclinacion del tótem: en la mano, plano se lee mejor. */
+.llevar-plano .mapa-svg {
+  width: 100%;
+  max-width: none;
+  transform: none;
+  margin: 0;
+  border-radius: var(--r-card);
+}
+
+.llevar .mapa-asesor { margin: 0; }
+
+/* ----------------------------------------------- comprar y otras opciones */
+
+.llevar-comprar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  margin: 0;
+  width: 100%;
+  padding: 1rem var(--s-3);
+  text-decoration: none;
+  text-align: center;
+}
+/*  En una linea: partido en dos, «cacheperfumes.com» quedaba suelto. Doble
+ *  clase porque .llevar-btn (mas abajo) trae `font: inherit`. */
+.llevar-btn.llevar-comprar { font-size: .9375rem; white-space: nowrap; }
+.llevar-comprar svg, .llevar-flecha {
+  flex: none; width: 1.15rem; height: 1.15rem;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+
+.llevar-otras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.llevar-otra {
+  display: flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-2);
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+a.llevar-otra:active { background: var(--surface-warm); }
+.llevar-otra-foto {
+  flex: none; width: 4rem; height: 4rem; border-radius: .6rem;
+  background: var(--surface-warm); overflow: hidden;
+}
+.llevar-otra-foto img { width: 100%; height: 100%; object-fit: contain; }
+.llevar-otra-txt { flex: 1; min-width: 0; }
+.llevar-otra-marca {
+  margin: 0; font-size: var(--fs-micro); letter-spacing: var(--tr-key);
+  text-transform: uppercase; color: var(--ink-soft);
+}
+.llevar-otra-nombre {
+  margin: .1rem 0 0; font-weight: 700; line-height: 1.2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.llevar-otra-donde { margin: .35rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem; }
+.llevar-otra-donde:empty { display: none; }
+.llevar-flecha { color: var(--ink-soft); }
+
+/* -------------------------------------------------- cargando, vencido, red */
+
+.llevar-cargando { display: grid; gap: .75rem; padding-top: var(--s-4); }
+.llevar-cargando i {
+  display: block; height: 1rem; border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-warm) 0%, #ebe4d8 50%, var(--surface-warm) 100%);
+  background-size: 200% 100%;
+  animation: llevar-brillo 1.2s linear infinite;
+}
+.llevar-cargando i:first-child { height: 2.5rem; width: 70%; }
+.llevar-cargando i:last-child { height: 14rem; }
+@keyframes llevar-brillo { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+.llevar-aviso {
+  display: flex; flex-direction: column; align-items: center; gap: var(--s-2);
+  margin-top: 18vh;
+  text-align: center;
+}
+.llevar-aviso svg {
+  width: 3.5rem; height: 3.5rem; padding: .8rem; border-radius: 50%;
+  background: var(--surface-warm); fill: none; stroke: var(--ink-soft);
+  stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.llevar-aviso h1 { margin: var(--s-2) 0 0; font-size: var(--fs-title); line-height: 1.15; }
+.llevar-aviso p { margin: 0; max-width: 22rem; color: var(--ink-soft); }
+.llevar-btn {
+  margin-top: var(--s-3);
+  padding: .85rem var(--s-6);
+  border: 0; border-radius: var(--r-pill);
+  background: var(--ink); color: var(--surface);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .llevar-cargando i { animation: none; }
+}

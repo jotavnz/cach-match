@@ -32,29 +32,35 @@
 <!-- --------------------------------------------------------------- en vivo -->
 <div class="vivo" id="vivo" hidden>
   <header class="top">
-    <div>
+    <div class="titulo">
       <p class="wordmark"><b>Caché</b> Match</p>
       <h1>En vivo <span class="cuenta" id="cuenta"></span></h1>
     </div>
-    <p class="conexion espera" id="conexion" role="status">Conectando…</p>
-    <div class="acciones">
-      <button class="btn ghost" id="permisoBtn" type="button" hidden>Activar avisos</button>
-      <button class="btn ghost" id="sonidoBtn" type="button">Sonido: sí</button>
-      <button class="btn ghost" id="webBtn" type="button">Web: oculta</button>
-      <button class="btn ghost" id="outBtn" type="button">Salir</button>
+    <div class="derecha">
+      <p class="conexion espera" id="conexion" role="status">Conectando…</p>
+      <div class="acciones">
+        <button class="btn ghost" id="permisoBtn" type="button" hidden>Activar avisos</button>
+        <button class="btn ghost" id="sonidoBtn" type="button">Sonido: sí</button>
+        <button class="btn ghost" id="webBtn" type="button">Web: oculta</button>
+        <button class="btn ghost" id="outBtn" type="button">Salir</button>
+      </div>
     </div>
   </header>
 
   <!--  Tres vistas de lo mismo, con su cuenta: lo de ahora (lo que importa
         mientras se atiende), todos los que ya tienen su perfume y los que lo
-        dejaron sin terminar. -->
-  <input class="buscar" id="buscar" type="search" placeholder="Buscar por nombre"
-         aria-label="Buscar por nombre" autocomplete="off" enterkeyhint="search">
-  <nav class="pestanas" id="pestanas" role="tablist" aria-label="Qué ver">
-    <button type="button" role="tab" data-tab="ahora">Ahora <span class="n"></span></button>
-    <button type="button" role="tab" data-tab="listos">Terminaron <span class="n"></span></button>
-    <button type="button" role="tab" data-tab="medias">A medias <span class="n"></span></button>
-  </nav>
+        dejaron sin terminar. Las pestañas y el buscador van en una barra,
+        sobre la linea que separa de las tarjetas. -->
+  <div class="barra">
+    <nav class="pestanas" id="pestanas" role="tablist" aria-label="Qué ver">
+      <button type="button" role="tab" data-tab="ahora">Ahora <span class="n"></span></button>
+      <button type="button" role="tab" data-tab="listos">Terminaron <span class="n"></span></button>
+      <button type="button" role="tab" data-tab="medias">A medias <span class="n"></span></button>
+      <span class="raya" id="raya" aria-hidden="true"></span>
+    </nav>
+    <input class="buscar" id="buscar" type="search" placeholder="Buscar por nombre"
+           aria-label="Buscar por nombre" autocomplete="off" enterkeyhint="search">
+  </div>
   <div class="tarjetas" id="lista" role="tabpanel"></div>
 
   <div class="avisos" id="avisos" aria-live="polite"></div>

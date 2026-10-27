@@ -48,6 +48,19 @@ Telemetria: quien esta haciendo el Match en los tótems de la tienda, en vivo.
   assets/cm-supabase.js                 supabase-js, para Realtime: copia de
                                         assets/vendor/, sin depender de un CDN
 
+Y el MAPA PARA LLEVAR: la pagina del celular a la que lleva el QR del plano
+del tótem (mapa.html; ver llevar.js). Sin crear otra pagina en Shopify: es
+la plantilla alternativa de la del Match, /pages/match?view=mapa&m=<token>.
+
+  layout/cm-mapa.liquid                 pagina entera, sin header ni footer
+  sections/cache-mapa.liquid            el marcado de mapa.html
+  templates/page.mapa.json              la plantilla alternativa (?view=mapa)
+  assets/cache-mapa.js / .css           movil.js (con recursos, vitrinas,
+                                        idioma, mapa y llevar) y tokens +
+                                        mapa.css + llevar.css
+  assets/cm-qr.js                       qrcode-generator (MIT), para el QR del
+                                        tótem: ui.js lo pide al abrir el plano
+
 Las dos van con layout propio y no dentro del theme como el Match porque son
 herramientas de trabajo, no parte de la tienda. La de la Telemetria:
 
@@ -444,7 +457,7 @@ PAGINA_TELEMETRIA = """{
 """
 
 
-ADMIN_MODULOS = ["recursos.js", "idioma.js", "questions.js", "vivo.js"]
+ADMIN_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "questions.js", "vivo.js"]
 SUPABASE_JS = "assets/vendor/supabase-js-2.45.4.js"
 
 
@@ -548,6 +561,105 @@ PAGINA_ADMIN = """{
 """
 
 
+LLEVAR_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "mapa.js", "llevar.js", "movil.js"]
+QR_JS = "assets/vendor/qrcode-generator-1.4.4.js"
+
+
+def construir_js_llevar():
+    sa = standalone()
+    partes = []
+    for nombre in LLEVAR_MODULOS:
+        codigo, _ = sa.strip_modules(leer("assets", "js", nombre))
+        partes.append(f"/* ===== {nombre} ===== */\n{codigo}")
+    js = "\n\n".join(partes)
+    sa.check_no_redeclarations(js)
+    return ("/* Generado por scripts/build-shopify.py desde assets/js/ del repo cach-match.\n"
+            "   No editar aqui: se sobrescribe en cada armado. */\n"
+            "(() => {\n'use strict';\n" + js + "\n})();\n")
+
+
+def construir_css_llevar():
+    css = "\n".join(leer("assets", "css", f) for f in ("tokens.css", "mapa.css", "llevar.css"))
+    return ("/* Generado por scripts/build-shopify.py desde assets/css/ del repo cach-match.\n"
+            "   No editar aqui: se sobrescribe en cada armado. */\n" + css)
+
+
+def cuerpo_llevar():
+    html = leer("mapa.html")
+    i = html.index("<!-- -------------------------------------------------------------- llevar -->")
+    j = html.index('<script type="module"')
+    return html[i:j].rstrip()
+
+
+LAYOUT_LLEVAR = """<!doctype html>
+{%- comment -%}
+  El mapa para llevar del Caché Match: la pagina del celular a la que lleva
+  el QR del plano del tótem.
+  GENERADO por scripts/build-shopify.py en el repo cach-match: no editar aqui.
+{%- endcomment -%}
+<html lang="{{ request.locale.iso_code | slice: 0, 2 }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f2ede4">
+  <title>Caché Match</title>
+  <link rel="icon" type="image/svg+xml" href="{{ 'cache-favicon.svg' | asset_url }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ 'cache-favicon-32.png' | asset_url }}">
+  <link rel="apple-touch-icon" href="{{ 'cache-apple-touch-icon.png' | asset_url }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  {{ 'cache-mapa.css' | asset_url | stylesheet_tag }}
+  {{ content_for_header }}
+</head>
+<body>
+  {{ content_for_layout }}
+  <script src="{{ 'cache-mapa.js' | asset_url }}" defer></script>
+</body>
+</html>
+"""
+
+SECCION_LLEVAR = """{%- comment -%}
+  El mapa para llevar del Caché Match (mapa.html).
+  GENERADO por scripts/build-shopify.py en el repo cach-match: no editar aqui.
+  Solo tiene sentido dentro de templates/page.mapa.json, con su layout
+  propio (layout/cm-mapa.liquid).
+{%- endcomment -%}
+{%- liquid
+  assign base = 'cache-mapa.js' | asset_url | split: '/cdn/' | last | prepend: '/cdn/' | split: 'cache-mapa.js' | first
+  assign idioma = request.locale.iso_code | slice: 0, 2
+  unless idioma == 'es' or idioma == 'en'
+    assign idioma = 'en'
+  endunless
+-%}
+<script>
+  /* Lo que movil.js necesita de la tienda: el idioma de la pagina. */
+  window.CACHE_MATCH = { base: {{ base | json }}, idioma: {{ idioma | json }} };
+</script>
+__CUERPO__
+
+{% schema %}
+{
+  "name": "Mapa para llevar",
+  "settings": []
+}
+{% endschema %}
+"""
+
+PAGINA_LLEVAR = """{
+  "layout": "cm-mapa",
+  "sections": {
+    "mapa": {
+      "type": "cache-mapa",
+      "settings": {}
+    }
+  },
+  "order": ["mapa"]
+}
+"""
+
+
 #: Lo que tiene que ir ANTES de las reglas del Match (el reinicio) y lo que
 #: va DESPUES porque corrige alguna de ellas para la tienda.
 ANTES = f"""/* Generado por scripts/build-shopify.py desde assets/css/ del repo cach-match.
@@ -583,7 +695,9 @@ DESPUES = f"""
 
 
 def construir_css():
-    css = sin_comentarios(leer("assets", "css", "tokens.css") + "\n" + leer("assets", "css", "app.css"))
+    # mapa.css va detras de app.css: el plano del tótem (lo comparte con la
+    # pagina del celular, que lo arma aparte en construir_css_llevar).
+    css = sin_comentarios("\n".join(leer("assets", "css", f) for f in ("tokens.css", "app.css", "mapa.css")))
     animaciones = set(re.findall(r"@keyframes\s+([\w-]+)", css))
     return ANTES + transformar(css, animaciones) + DESPUES
 
@@ -785,6 +899,14 @@ def main():
     poner("sections/cache-admin.liquid", SECCION_ADMIN.replace("__CUERPO__", cuerpo_admin()))
     if not os.path.exists(os.path.join(THEME, "templates", "page.admin.json")):
         poner("templates/page.admin.json", PAGINA_ADMIN)
+    poner("assets/cache-mapa.js", construir_js_llevar())
+    poner("assets/cache-mapa.css", construir_css_llevar())
+    shutil.copyfile(os.path.join(ROOT, QR_JS), os.path.join(assets, "cm-qr.js"))
+    escritos.append("assets/cm-qr.js")
+    poner("layout/cm-mapa.liquid", LAYOUT_LLEVAR)
+    poner("sections/cache-mapa.liquid", SECCION_LLEVAR.replace("__CUERPO__", cuerpo_llevar()))
+    if not os.path.exists(os.path.join(THEME, "templates", "page.mapa.json")):
+        poner("templates/page.mapa.json", PAGINA_LLEVAR)
     # La plantilla JSON es de las que el editor de Shopify puede reescribir:
     # se escribe solo si no existe, para no pisar lo que se haya tocado alla.
     if not os.path.exists(os.path.join(THEME, "templates", "page.telemetria.json")):
@@ -795,7 +917,8 @@ def main():
     nuestros = {os.path.basename(x) for x in escritos if x.startswith("assets/")}
     sobran = sorted(f for f in os.listdir(assets)
                     if (f.startswith("cm-") or f.startswith("cache-match-app.")
-                        or f.startswith("cache-telemetria.") or f.startswith("cache-admin."))
+                        or f.startswith("cache-telemetria.") or f.startswith("cache-admin.")
+                        or f.startswith("cache-mapa."))
                     and f not in nuestros)
 
     pesos = {x: os.path.getsize(os.path.join(THEME, x)) for x in escritos}

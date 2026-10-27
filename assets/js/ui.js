@@ -14,6 +14,9 @@ import { palabra } from './vocabulario.js';
 import { IDIOMA, t, unir, numero, cambiarIdioma } from './idioma.js';
 import { SHOPIFY, recurso, raiz, inicioDelMatch, tapaArriba, medirAlto } from './recursos.js';
 import { sincronizarConTienda } from './tienda.js';
+import { vitrinaDelProducto } from './vitrinas.js';
+import { hayMapa, mapaPanel } from './mapa.js';
+import { crearLlevar, enlaceLlevar, qrSvg, LLEVAR_MIN } from './llevar.js';
 
 /*  En un tótem de la tienda (/pages/totem, la seccion cache-match-totem).
  *  Tres cosas cambian, y solo ahi:
@@ -87,13 +90,38 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g,
 const agotado = p => p?.available === false;
 const marcaAgotado = p => agotado(p) ? ` <span class="agotado">${esc(t('agotado'))}</span>` : '';
 
-/*  En que vitrina de la tienda esta (data/vitrinas.tsv), solo en el tótem:
+/*  En que vitrina de la tienda esta (vitrinas.js), solo en el tótem:
  *  es lo que la persona va a buscar al entrar. En la web no dice nada a quien
  *  compra en linea. Un numero o una letra sola lleva «Vitrina» delante; un
  *  texto ("Vitrina árabe") se enseña tal cual. */
 const textoVitrina = v => /^\s*(\d+|[a-z])\s*$/i.test(v) ? t('vitrina', { v: v.trim() }) : v;
-const marcaVitrina = p => TOTEM && p.vitrina
-  ? ` <span class="vitrina">${esc(textoVitrina(p.vitrina))}</span>` : '';
+const marcaVitrina = p => TOTEM && vitrinaDelProducto(p)
+  ? ` <span class="vitrina">${esc(textoVitrina(vitrinaDelProducto(p)))}</span>` : '';
+/*  La del perfume principal, si hay plano de esa vitrina (mapa.js), es un
+ *  boton que lo abre. La de las alternativas no: van dentro de su propio
+ *  boton, y al subir una a principal ya trae el suyo. */
+const ICO_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+  + 'stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/>'
+  + '<circle cx="12" cy="9.5" r="2.5"/></svg>';
+/*  En el tótem no hay ficha a la que mandar: «Consíguelo en la tienda» abre
+ *  el plano con su vitrina y el recordatorio de que puede hablar con un
+ *  asesor. Sin plano de esa vitrina se queda en un rotulo, como antes. */
+function botonTienda(p) {
+  const v = vitrinaDelProducto(p);
+  const texto = esc(t(agotado(p) ? 'preguntaloTienda' : 'consigueloTienda'));
+  if (!hayMapa(v)) return `<p class="accion accion-fuerte totem-pidelo">${texto}</p>`;
+  return `<button type="button" class="accion accion-fuerte totem-tienda" data-act="mapa"
+            data-vitrina="${esc(v)}" data-perfume="${esc(cleanName(p))}"${agotado(p) ? ' data-agotado="1"' : ''}
+            >${ICO_PIN}${texto}</button>`;
+}
+
+function botonVitrina(p) {
+  const v = TOTEM ? vitrinaDelProducto(p) : '';
+  if (!hayMapa(v)) return marcaVitrina(p);
+  return ` <button type="button" class="vitrina vitrina-mapa" data-act="mapa" data-vitrina="${esc(v)}"
+             data-perfume="${esc(cleanName(p))}"${agotado(p) ? ' data-agotado="1"' : ''} aria-label="${esc(t('mapaVer'))}: ${esc(textoVitrina(v))}"
+             >${esc(textoVitrina(v))}${ICO_PIN}</button>`;
+}
 
 
 /* ------------------------------------------------------------ movimiento --- */
@@ -1601,7 +1629,7 @@ function renderResult(orden, opts = {}) {
            tarjeta, que es mas baja que el texto. -->
       <div class="final-extra rise" style="--i:2">
       ${TOTEM
-        ? `<p class="accion accion-fuerte totem-pidelo">${esc(t(agotado(top) ? 'preguntaloAdentro' : 'pideloAdentro'))}</p>`
+        ? botonTienda(top)
         : `<a class="accion accion-fuerte" data-act="shop" data-sku="${esc(top.sku)}"
          href="${top.url ? esc(top.url)
             : 'https://www.cacheperfume.com/search?q=' + encodeURIComponent(top.brand + ' ' + cleanName(top))}"
@@ -1615,7 +1643,7 @@ function renderResult(orden, opts = {}) {
           <section class="face face-a">
             <p class="eyebrow">${esc(t('tuMatch'))}</p>
             <h2 class="side-title">${esc(t('loQueBuscabamos'))}</h2>
-            <p class="match-brand">${esc(top.brand)}${marcaVitrina(top)}${marcaAgotado(top)}</p>
+            <p class="match-brand">${esc(top.brand)}${botonVitrina(top)}${marcaAgotado(top)}</p>
             <h3 class="match-name">${enDosLineas(cleanName(top))}</h3>
             <p class="match-score">
               <b id="scoreNum">0%</b>
@@ -3095,6 +3123,105 @@ function mostrarTarjeta(blob, url, top) {
   trackEvent('share_panel', { option_value: 'abierto' });
 }
 
+/**
+ * El plano de la tienda con la vitrina del perfume encendida (mapa.js).
+ *
+ * Mismo esquema que el panel de compartir: cuelga de la raiz, bloquea el
+ * scroll de detras y se cierra con la X, tocando fuera, con Escape o cuando
+ * el tótem vuelve solo a la portada.
+ */
+function abrirMapa(v, perfume, sinStock) {
+  cerrarMapa();
+  const caja = document.createElement('div');
+  caja.className = 'mapa-lienzo';
+  caja.id = 'mapaLienzo';
+  caja.setAttribute('role', 'dialog');
+  caja.setAttribute('aria-modal', 'true');
+  caja.setAttribute('aria-label', t('vitrina', { v }));
+  caja.innerHTML = `
+    <button class="tarjeta-x" data-act="cerrar-mapa" aria-label="${esc(t('cerrar'))}">
+      ${SVG('<path d="M18 6 6 18M6 6l12 12"/>')}
+    </button>
+    <div class="mapa-caja">
+      ${mapaPanel(v, perfume, sinStock, { llevar: true })}
+      <button class="cta mapa-listo" type="button" data-act="cerrar-mapa">${esc(t('mapaListo'))}</button>
+    </div>`;
+  raiz().appendChild(caja);
+  document.body.classList.add('con-tarjeta');
+  raiz().classList.add('con-tarjeta');
+  requestAnimationFrame(() => caja.classList.add('is-open'));
+  caja.addEventListener('click', e => {
+    if (e.target === caja || e.target.closest('[data-act="cerrar-mapa"]')) cerrarMapa();
+  });
+  caja.querySelector('.tarjeta-x').focus();
+  trackEvent('mapa', { option_value: v });
+  ponerQr(caja, v, perfume, sinStock);
+}
+
+/*  El QR para llevarse el plano en el celular (llevar.js). Llega un momento
+ *  despues que el plano: hay que pedirle el enlace a Supabase. Si no
+ *  contesta, el hueco se queda escondido y no pasa nada mas.
+ *
+ *  Volver a abrir el plano del mismo perfume reusa el enlace mientras le
+ *  queden al menos 10 minutos: cada apertura no tiene que ser un registro. */
+let ultimoLlevar = null;
+
+/*  Lo que la pagina del celular enseña del match: la foto y la ficha del
+ *  principal y las otras tres. Con direcciones completas: dentro de la
+ *  tienda las fichas son relativas (tienda.js) y el celular no sabria de
+ *  donde. */
+function datosLlevar(lista) {
+  const completa = u => { try { return u ? new URL(recurso(u), location.href).href : null; } catch { return null; } };
+  const [top, ...resto] = lista || [];
+  return {
+    imagen: completa(top?.image),
+    url: completa(top?.url),
+    otras: resto.slice(0, 3).map(o => ({
+      sku: o.sku, nombre: cleanName(o), marca: o.brand, imagen: completa(o.image),
+      url: completa(o.url), vitrina: vitrinaDelProducto(o) || null, agotado: agotado(o)
+    }))
+  };
+}
+async function ponerQr(caja, v, perfume, sinStock) {
+  const hueco = caja.querySelector('.mapa-llevar');
+  if (!hueco) return;
+  const top = state.shown[0];
+  const clave = [trackSid(), v, top?.sku].join('|');
+  try {
+    let token;
+    if (ultimoLlevar && ultimoLlevar.clave === clave && Date.now() - ultimoLlevar.en < (LLEVAR_MIN - 10) * 60000) {
+      token = ultimoLlevar.token;
+    } else {
+      let totem = null;
+      try { totem = localStorage.getItem('cm_totem'); } catch { /* modo privado */ }
+      token = await crearLlevar({ sesion: trackSid(), totem, vitrina: v, sku: top?.sku,
+                                  perfume, marca: top?.brand, agotado: sinStock,
+                                  datos: datosLlevar(state.shown) });
+      ultimoLlevar = { clave, token, en: Date.now() };
+    }
+    const svg = await qrSvg(enlaceLlevar(token));
+    if (!caja.isConnected) return;
+    hueco.innerHTML = `
+      <div class="mapa-qr">${svg}</div>
+      <div class="mapa-llevar-txt">
+        <p class="mapa-llevar-titulo">${esc(t('mapaLlevar'))}</p>
+        <p class="mapa-llevar-ayuda">${esc(t('mapaLlevarAyuda', { min: LLEVAR_MIN }))}</p>
+      </div>`;
+    hueco.hidden = false;
+    trackEvent('mapa_qr', { option_value: v });
+  } catch (e) {
+    console.warn('[mapa] sin QR:', e.message);
+  }
+}
+
+function cerrarMapa() {
+  const n = document.getElementById('mapaLienzo');
+  if (!n) return;
+  n.remove();
+  document.body.classList.remove('con-tarjeta');
+  raiz().classList.remove('con-tarjeta');
+}
+
 function cerrarTarjeta() {
   const n = document.getElementById('tarjetaLienzo');
   if (!n) return;
@@ -3141,6 +3268,7 @@ function armarTotem() {
     if (!el.heroView.hidden || Date.now() - ultimo < TOTEM_QUIETO_MS) return;
     trackEvent('totem_reinicio', { step: state.step });
     cerrarTarjeta();
+    cerrarMapa();
     reset();
     ultimo = Date.now();
   }, 5000);
@@ -3169,6 +3297,7 @@ function bind() {
     if (!b) return;
     if (b.dataset.act === 'reset') reset();
     if (b.dataset.act === 'share') share();
+    if (b.dataset.act === 'mapa') abrirMapa(b.dataset.vitrina, b.dataset.perfume, b.dataset.agotado === '1');
     if (b.dataset.act === 'promote') promote(b.dataset.sku);
     // El badge es un <a>: solo se registra, no se intercepta la navegacion.
     if (b.dataset.act === 'shop') trackEvent('shop_click', { option_value: b.dataset.sku });
@@ -3232,6 +3361,7 @@ function bind() {
     if (e.key !== 'Escape') return;
     // El panel de compartir se cierra primero: esta por encima de todo.
     if (document.getElementById('tarjetaLienzo')) { cerrarTarjeta(); return; }
+    if (document.getElementById('mapaLienzo')) { cerrarMapa(); return; }
     if (state.step > 0) back();
   });
 }

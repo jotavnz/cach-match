@@ -22,6 +22,7 @@
  */
 import { QUESTIONS } from './questions.js';
 import { recurso } from './recursos.js';
+import { vitrinaDelProducto } from './vitrinas.js';
 
 const VIVO_URL = 'https://rlutyrmhinpshuevjkqp.supabase.co';
 const VIVO_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsdXR5cm1oaW5wc2h1ZXZqa3FwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDEyNTMsImV4cCI6MjEwODYxNzI1M30.zZozFUn55YScPdmVTv_9zXO-zOc8x9iqlCxSuTmbtSY';
@@ -50,8 +51,9 @@ let catalogo = new Map();     // sku -> producto, para la foto
 let verWeb = false;
 let pestana = 'ahora';
 let busqueda = '';
-/** Las tarjetas con las otras opciones abiertas (por session_id). */
-const abiertas = new Set();
+/** Las tarjetas abiertas: session_id -> 'otras' o 'respuestas'. Una tarjeta
+ *  enseña una cosa o la otra, no las dos: abierta ya es el doble de alta. */
+const abiertas = new Map();
 /*  Sin acentos ni mayusculas: quien atiende escribe "maria" y tiene que salir
  *  "María". */
 const sinAcentos = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -94,6 +96,8 @@ async function salir() {
   if (canal) { await sb.removeChannel(canal); canal = null; }
   await sb.auth.signOut();
   sesiones.clear();
+  for (const t of vistas.values()) t.remove();
+  vistas.clear();
   $('vivo').hidden = true;
   $('gate').hidden = false;
   $('pass').value = '';
@@ -121,6 +125,7 @@ async function cargarFoto() {
   if (error) throw error;
   const ahora = Date.now();
   for (const f of data || []) {
+    const previa = sesiones.get(f.session_id);
     const s = {
       id: f.session_id,
       persona: f.persona,
@@ -132,7 +137,9 @@ async function cargarFoto() {
       resultado: f.perfume ? {
         sku: f.sku, perfume: f.perfume, marca: f.marca, afinidad: f.afinidad,
         alternativas: f.alternativas || [], en: Date.parse(f.resultado_en)
-      } : null
+      } : null,
+      // la foto no trae las respuestas: se piden al abrirlas y se guardan
+      respuestas: previa?.respuestas
     };
     sesiones.set(f.session_id, s);
     if (primeraFoto) {
@@ -146,6 +153,40 @@ async function cargarFoto() {
   }
   primeraFoto = false;
   pintar();
+  // Si al canal se le escapo algo, lo abierto tambien se pone al dia.
+  for (const [id, que] of abiertas) if (que === 'respuestas') cargarRespuestas(id);
+}
+
+/**
+ * Lo que contesto cada quien, para el resumen de la tarjeta.
+ *
+ * Si ya le salio su perfume, son las del ultimo resultado (cm_matches las
+ * guarda enteras; si edito una respuesta en el resultado, ya va cambiada).
+ * Si va a medias, se rehacen con sus eventos `answer`, en orden: la ultima de
+ * cada pregunta es la que vale, y en la multiple, su `seleccion`.
+ */
+async function cargarRespuestas(id) {
+  const s = sesiones.get(id);
+  if (!s) return;
+  let r = null;
+  if (s.resultado) {
+    const { data } = await sb.from('cm_matches').select('answers')
+      .eq('session_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (data) r = data.answers || {};
+  } else {
+    const { data } = await sb.from('cm_events').select('question_key, option_value, payload')
+      .eq('session_id', id).eq('event_type', 'answer').order('seq');
+    if (data) {
+      r = {};
+      for (const f of data) aplicarRespuesta(r, f);
+    }
+  }
+  if (r) { s.respuestas = r; pintar(); }
+}
+
+function aplicarRespuesta(r, f) {
+  if (!f.question_key) return;
+  r[f.question_key] = f.payload && f.payload.multi ? (f.payload.seleccion || []) : f.option_value;
 }
 
 function ponerseAlDia() {
@@ -202,9 +243,11 @@ async function llegaEvento(f) {
   if (f.event_type === 'quiz_start') {
     s.paso = null;
     s.resultado = null;
+    s.respuestas = {};
     if (!s.persona && f.payload && f.payload.tester) s.persona = f.payload.tester;
     if (s.totem) avisoEmpezo(s);
   }
+  if (f.event_type === 'answer' && s.respuestas) aplicarRespuesta(s.respuestas, f);
   pintar();
 }
 
@@ -217,6 +260,7 @@ async function llegaMatch(f) {
     alternativas: f.alternatives || [], en: Date.parse(f.created_at) || Date.now()
   };
   s.ultimo = s.resultado.en;
+  if (f.answers) s.respuestas = f.answers;
   if (f.trigger === 'initial' && s.totem) avisoResultado(s);
   pintar();
 }
@@ -321,37 +365,53 @@ function foto(sku) {
  *  contestando— y dos lineas a su lado. Antes la del resultado crecia con la
  *  foto y la lista de alternativas, y una fila de tarjetas no cuadraba.
  *
- *  Las otras tres opciones del match no se pierden: la tarjeta es un
- *  acordeon y se abren tocando «Otras opciones». Solo esa crece; las demas
- *  siguen iguales. */
-const vitrinaDe = sku => (catalogo.get(sku) || {}).vitrina || '';
+ *  Lo demas va en un acordeon, como el de shadcn: «Respuestas» y «Opciones»
+ *  (las otras tres del match) se despliegan deslizando y solo crece esa
+ *  tarjeta. Una sola abierta por tarjeta. */
+const vitrinaDe = sku => vitrinaDelProducto(catalogo.get(sku));
 const textoVitrina = v => /^\s*(\d+|[a-z])\s*$/i.test(v) ? `Vitrina ${v.trim()}` : v;
+/*  La misma pildora rellena del resultado del tótem: es adonde hay que ir. */
+const pildora = sku => { const v = vitrinaDe(sku); return v ? `<span class="vitrina">${esc(textoVitrina(v))}</span>` : ''; };
+const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+/** El resumen: cada pregunta con lo que eligio, en el orden del Match. */
+function resumen(s) {
+  // Mientras llegan, unas barras que brillan en vez de un «Cargando…».
+  if (!s.respuestas) return '<div class="esqueleto" aria-label="Cargando"><i></i><i></i><i></i></div>';
+  const filas = QUESTIONS.filter(q => q.key in s.respuestas).map(q => {
+    const v = s.respuestas[q.key];
+    const etiqueta = x => (q.options.find(o => o.value === x) || {}).label || x;
+    const texto = Array.isArray(v) ? (v.length ? v.map(etiqueta).join(', ') : 'Ninguno') : etiqueta(v);
+    // "Lo que no" en rojo: lo que NO hay que ofrecerle salta a la vista.
+    return `<div${q.key === 'avoid' ? ' class="no"' : ''}><dt>${esc(q.eyebrow || q.title)}</dt><dd>${esc(texto)}</dd></div>`;
+  });
+  return filas.length ? `<dl class="resp">${filas.join('')}</dl>`
+    : '<p class="resp-nada">Todavía no ha contestado nada.</p>';
+}
 
 function opcion(a) {
   const img = foto(a.sku);
-  const v = vitrinaDe(a.sku);
   return `<li>
       <div class="cuadro chico">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ''}</div>
       <div class="textos"><p class="l1">${esc(a.name || a.model || '')}</p>
-        <p class="l2">${v ? `<b>${esc(textoVitrina(v))}</b> · ` : ''}${esc(a.brand || '')}${a.score != null ? ` · ${esc(a.score)}%` : ''}</p></div>
+        <p class="l2">${pildora(a.sku)}${esc(a.brand || '')}${a.score != null ? ` · ${esc(a.score)}%` : ''}</p></div>
     </li>`;
 }
 
-function tarjeta(s, ahora) {
+/** Lo que lleva cada parte de la tarjeta, en texto. */
+function partes(s, ahora) {
   const e = estado(s, ahora);
   const total = QUESTIONS.length;
-  const donde = s.totem ? `Tótem ${esc(s.totem)}` : 'Web';
-  let cuadro, l1, l2, mas = '';
+  let cuadro, l1, l2, otras = '';
   if (s.resultado) {
     const r = s.resultado;
     const img = foto(r.sku);
-    const v = vitrinaDe(r.sku);
     cuadro = img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '';
     l1 = esc(r.perfume || '');
-    l2 = (v ? `<b>${esc(textoVitrina(v))}</b> · ` : '') + esc(r.marca || '')
+    l2 = pildora(r.sku) + esc(r.marca || '')
        + (r.afinidad != null ? ` · ${esc(r.afinidad)}%` : '');
-    const otras = (r.alternativas || []).slice(0, 3);
-    if (otras.length) mas = `<ul class="mas">${otras.map(opcion).join('')}</ul>`;
+    const alt = (r.alternativas || []).slice(0, 3);
+    if (alt.length) otras = `<ul class="mas">${alt.map(opcion).join('')}</ul>`;
   } else {
     const q = s.paso ? QUESTIONS[s.paso - 1] : null;
     cuadro = s.paso ? `${s.paso}/${total}` : '·';
@@ -360,26 +420,62 @@ function tarjeta(s, ahora) {
   }
   const cuando = (e.clase === 'activo' || e.clase === 'quieto')
     ? hace(ahora - (s.ultimo || ahora))
-    : `a las ${hora(s.resultado ? s.resultado.en : s.ultimo)}`;
-  const abierta = mas && abiertas.has(s.id);
-  return `
-    <article class="tarjeta${abierta ? ' abierta' : ''}">
-      <div class="cab">
-        <p class="quien">${esc(nombre(s))}</p>
-        <p class="donde">${donde}</p>
-      </div>
-      <div class="medio">
-        <div class="cuadro">${cuadro}</div>
-        <div class="textos"><p class="l1">${l1}</p><p class="l2">${l2}</p></div>
-      </div>
-      ${abierta ? mas : ''}
-      <div class="pie">
-        <p class="estado ${e.clase}">${esc(e.texto)} <span>${cuando}</span></p>
-        ${mas ? `<button type="button" class="abrir" data-abrir="${esc(s.id)}" aria-expanded="${abierta}">
-          ${abierta ? 'Cerrar' : 'Otras opciones'}</button>` : ''}
-      </div>
-    </article>`;
+    : s.resultado ? hora(s.resultado.en) : `a las ${hora(s.ultimo)}`;
+  // Las respuestas, en cuanto haya algo que resumir; las otras opciones, si hay.
+  const hay = { respuestas: !!(s.paso || s.resultado), otras: !!otras };
+  const abierta = hay[abiertas.get(s.id)] ? abiertas.get(s.id) : '';
+  const boton = (que, texto) => hay[que] ? `<button type="button" class="abrir" data-abrir="${esc(s.id)}"
+          data-que="${que}" aria-expanded="${abierta === que}">${texto}${CHEVRON}</button>` : '';
+  return {
+    abierta,
+    cab: `<p class="quien">${esc(nombre(s))}</p><p class="donde">${s.totem ? `Tótem ${esc(s.totem)}` : 'Web'}</p>`,
+    medio: `<div class="cuadro">${cuadro}</div><div class="textos"><p class="l1">${l1}</p><p class="l2">${l2}</p></div>`,
+    // cerradas no se arman: el resumen lee lo que haya y no hace falta
+    respuestas: abierta === 'respuestas' ? resumen(s) : '',
+    otras: abierta === 'otras' ? otras : '',
+    /*  Terminada: una palomita y la hora. La foto del perfume ya dice que
+     *  termino, y con «Terminó a las 16:40» y dos botones no cabia. */
+    pie: `<p class="estado ${e.clase}">${e.clase === 'listo'
+            ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="sr">${esc(e.texto)}</span>`
+            : esc(e.texto)} <span>${cuando}</span></p>
+          <div class="botones">${boton('respuestas', 'Respuestas')}${boton('otras', 'Opciones')}</div>`
+  };
 }
+
+/*  Las tarjetas NO se vuelven a escribir enteras en cada pintada (cada 5 s y
+ *  con cada evento): asi se cortaba cualquier animacion a la mitad. Cada una
+ *  se queda en la pagina y solo se cambia la parte que cambio; abrir el
+ *  acordeon es cambiarle una clase, y la transicion se ve entera. Y como solo
+ *  las nuevas se crean, solo ellas entran con su animacion. */
+const vistas = new Map();   // session_id -> <article>
+
+function crearTarjeta(id) {
+  const a = document.createElement('article');
+  a.className = 'tarjeta';
+  a.dataset.id = id;
+  a.innerHTML = `<div class="cab"></div><div class="medio"></div>
+    <div class="panel" data-panel="respuestas"><div class="panel-in"></div></div>
+    <div class="panel" data-panel="otras"><div class="panel-in"></div></div>
+    <div class="pie"></div>`;
+  a._hecho = {};
+  return a;
+}
+
+function ponerTarjeta(a, p) {
+  for (const k of ['cab', 'medio', 'pie']) {
+    if (a._hecho[k] !== p[k]) { a.querySelector('.' + k).innerHTML = p[k]; a._hecho[k] = p[k]; }
+  }
+  for (const k of ['respuestas', 'otras']) {
+    const panel = a.querySelector(`[data-panel="${k}"]`);
+    // al cerrar se deja lo que habia: si no, se vaciaria antes de plegarse
+    if (p[k] && a._hecho[k] !== p[k]) { panel.firstChild.innerHTML = p[k]; a._hecho[k] = p[k]; }
+    panel.classList.toggle('abierto', p.abierta === k);
+  }
+  a.classList.toggle('abierta', !!p.abierta);
+}
+
+const ICO_NADIE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>';
+const ICO_BUSCAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 
 const PESTANAS = {
   ahora:  { vacio: 'Nadie está haciendo el Match ahora mismo.<br>Cuando alguien empiece en un tótem, aparece aquí y suena.' },
@@ -410,11 +506,44 @@ function pintar() {
     b.setAttribute('aria-selected', String(k === pestana));
     b.querySelector('.n').textContent = grupos[k].length || '';
   }
+  moverRaya();
+
+  const caja = $('lista');
   const lista = grupos[pestana];
-  $('lista').innerHTML = lista.length ? lista.map(s => tarjeta(s, ahora)).join('')
-    : `<p class="vacio">${q ? `Nadie con «${esc(busqueda.trim())}» por aquí.` : PESTANAS[pestana].vacio}</p>`;
+  const ids = new Set(lista.map(s => s.id));
+  for (const [id, a] of vistas) if (!ids.has(id)) { a.remove(); vistas.delete(id); }
+  let vacio = caja.querySelector('.vacio');
+  if (!lista.length) {
+    if (!vacio) { vacio = document.createElement('div'); vacio.className = 'vacio'; caja.appendChild(vacio); }
+    vacio.innerHTML = `${q ? ICO_BUSCAR : ICO_NADIE}
+      <p>${q ? `Nadie con «${esc(busqueda.trim())}» por aquí.` : PESTANAS[pestana].vacio}</p>`;
+  } else if (vacio) vacio.remove();
+
+  let nuevas = 0;
+  lista.forEach((s, i) => {
+    let a = vistas.get(s.id);
+    if (!a) {
+      a = crearTarjeta(s.id);
+      // las que entran a la vez, en cascada; mas de 8 ya no espera
+      a.style.setProperty('--i', Math.min(nuevas++, 8));
+      vistas.set(s.id, a);
+    }
+    ponerTarjeta(a, partes(s, ahora));
+    // moverla solo si no esta en su sitio: moverla corta su transicion
+    if (caja.children[i] !== a) caja.insertBefore(a, caja.children[i] || null);
+  });
+
   const contestando = grupos.ahora.filter(s => !s.resultado).length;
   $('cuenta').textContent = contestando ? `${contestando} haciendo el Match` : '';
+}
+
+/*  La raya de las pestañas se desliza a la elegida, como en HeroUI. */
+function moverRaya() {
+  const b = document.querySelector(`#pestanas [data-tab="${pestana}"]`);
+  const raya = $('raya');
+  if (!b || !raya || !b.offsetWidth) return;
+  raya.style.width = b.offsetWidth + 'px';
+  raya.style.transform = `translateX(${b.offsetLeft}px)`;
 }
 
 function conexion(est) {
@@ -471,8 +600,12 @@ function enlazar() {
   $('lista').addEventListener('click', e => {
     const b = e.target.closest('[data-abrir]');
     if (!b) return;
-    const id = b.dataset.abrir;
-    if (abiertas.has(id)) abiertas.delete(id); else abiertas.add(id);
+    const id = b.dataset.abrir, que = b.dataset.que;
+    if (abiertas.get(id) === que) abiertas.delete(id);
+    else {
+      abiertas.set(id, que);
+      if (que === 'respuestas') cargarRespuestas(id);
+    }
     pintar();
   });
   $('pestanas').addEventListener('click', e => {
@@ -480,6 +613,9 @@ function enlazar() {
     if (!b) return;
     pestana = b.dataset.tab;
     guardar('cm_vivo_pestana', pestana);
+    // otra pestaña, otras tarjetas: se vacia para que entren de nuevo
+    for (const t of vistas.values()) t.remove();
+    vistas.clear();
     pintar();
   });
   // Cualquier toque despierta el sonido: en iPhone se suspende al bloquear.
@@ -489,6 +625,7 @@ function enlazar() {
   });
   // "hace 12 s" no se actualiza solo.
   setInterval(pintar, 5000);
+  addEventListener('resize', moverRaya);
   setInterval(ponerseAlDia, PONERSE_AL_DIA_MS);
 }
 

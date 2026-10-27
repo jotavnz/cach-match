@@ -3381,6 +3381,9 @@ body.con-tarjeta { overflow: hidden; }
 .tarjeta-x:hover { background: rgba(255, 255, 255, .28); }
 .tarjeta-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
+/*  El plano de la tienda (mapa.js) tiene sus estilos en mapa.css: los
+ *  comparte con la pagina del celular (llevar.js), que no carga este. */
+
 @media (prefers-reduced-motion: reduce) {
   .tarjeta-lienzo { transition: none; }
 }
@@ -3400,6 +3403,8 @@ body.con-tarjeta { overflow: hidden; }
 /*  "Pidelo adentro" ocupa el sitio del boton de la ficha y se lee como el,
  *  pero no es un enlace: no lleva a ningun lado. */
 .totem-pidelo { cursor: default; }
+.totem-tienda { line-height: 1.2; }
+.totem-tienda svg { width: 1.15em; height: 1.15em; flex: none; }
 
 /*  El aviso de cuando algo querria sacarte del Match. */
 .totem-aviso {

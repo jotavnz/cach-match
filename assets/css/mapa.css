@@ -1,0 +1,192 @@
+/**
+ * Caché Match — el plano de la tienda (mapa.js).
+ *
+ * Aparte de app.css porque lo usan dos sitios: el panel del tótem (va detras
+ * de app.css, en el mismo armado) y la pagina del celular a la que lleva el
+ * QR (mapa.html / cache-mapa, con tokens.css y llevar.css). Por eso aqui no
+ * se cuenta con nada de app.css salvo los tokens.
+ */
+
+/*  La vitrina del perfume principal, cuando hay plano: la misma pildora
+ *  rellena, con un pin y un pulso dorado que invita a tocarla. */
+.vitrina-mapa {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  padding: .3em .75em;
+  border: 1px solid var(--ink);
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  animation: mapa-llama 2.4s var(--ease) infinite;
+  transition: transform var(--t-fast) var(--ease);
+}
+.vitrina-mapa svg { width: 1.05em; height: 1.05em; }
+.vitrina-mapa:active { transform: scale(.96); }
+.vitrina-mapa:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@keyframes mapa-llama {
+  0%       { box-shadow: 0 0 0 0 rgba(201, 162, 79, .6); }
+  70%, 100% { box-shadow: 0 0 0 .6em rgba(201, 162, 79, 0); }
+}
+
+/*  El panel: entra con un zoom suave y el plano se inclina hacia atras
+ *  mientras se abre, como una maqueta que se pone sobre la mesa. */
+.mapa-lienzo {
+  --vino: var(--accent);
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--s-3);
+  background: rgba(20, 19, 17, .72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity var(--t-mid) var(--ease);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mapa-lienzo.is-open { opacity: 1; }
+.mapa-caja {
+  width: min(100%, 60rem);
+  margin: auto;
+  padding: var(--s-6) var(--s-6) var(--s-5);
+  border-radius: 1.5rem;
+  background: var(--surface);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .35);
+  transform: translateY(1.5rem) scale(.96);
+  transition: transform var(--t-slow) var(--ease-out);
+}
+.mapa-lienzo.is-open .mapa-caja { transform: none; }
+
+.mapa-cab { margin-bottom: var(--s-3); text-align: center; }
+.mapa-eyebrow {
+  margin: 0;
+  font-size: var(--fs-eyebrow);
+  letter-spacing: var(--tr-wide);
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.mapa-titulo {
+  margin: .35rem 0 .25rem;
+  font-size: var(--fs-display);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tr-tight);
+  line-height: 1.1;
+  color: var(--ink);
+}
+.mapa-como { margin: 0; font-size: var(--fs-lead); color: var(--ink-soft); }
+
+/*  Inclinado, el plano deja un hueco arriba (la parte de atras se aleja):
+ *  el margen negativo se lo come. El ancho se limita por el alto de la
+ *  ventana para que el boton de cerrar no se vaya de la pantalla. */
+.mapa-escena { perspective: 1800px; margin-top: -4%; }
+.mapa-svg {
+  display: block;
+  width: 100%;
+  max-width: 70vh;   /* 740/1000 de alto: ~52vh de plano */
+  height: auto;
+  margin: 0 auto;
+  transform-origin: 50% 100%;
+  transform: rotateX(16deg);
+  transition: transform 1.4s var(--ease-out);
+}
+.mapa-lienzo:not(.is-open) .mapa-svg { transform: rotateX(42deg) scale(.92); }
+.mapa-listo { max-width: 20rem; margin: var(--s-4) auto 0; }
+
+/*  Debajo del plano, a todo el ancho del panel: que hacer al llegar y, al
+ *  lado, el QR para llevarselo (llevar.js). Mas ancha que el plano a
+ *  proposito: con el QR al lado, al ancho del plano la nota se quedaba en
+ *  una columna de cinco lineas. Sin QR, la nota ocupa la fila entera. */
+.mapa-pie {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-3);
+  margin: var(--s-4) 0 0;
+}
+.mapa-asesor {
+  flex: 1 1 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-card);
+  background: var(--surface-warm);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink);
+}
+.mapa-llevar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 19rem;
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-2);
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  animation: mapa-aparece .5s var(--ease-out) both;
+}
+.mapa-llevar[hidden] { display: none; }
+.mapa-qr {
+  flex: none;
+  width: 7rem;
+  height: 7rem;
+  padding: .4rem;
+  border-radius: .6rem;
+  background: #fff;
+}
+.mapa-qr svg { display: block; width: 100%; height: 100%; }
+.mapa-llevar-txt { min-width: 0; }
+.mapa-llevar-titulo { margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--ink); line-height: 1.25; }
+.mapa-llevar-ayuda { margin: .25rem 0 0; font-size: var(--fs-micro); color: var(--ink-soft); line-height: 1.35; }
+@keyframes mapa-aparece { from { opacity: 0; transform: translateY(.4rem) scale(.97); } }
+
+.mapa-asesor svg {
+  width: 1.25rem; height: 1.25rem; flex: none; margin-top: .15rem;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/*  Dentro del SVG, en px: ahi no hay rem (ver la cabecera de mapa.js). */
+.mapa-svg text { font-family: var(--font); }
+/*  El tamaño va en el atributo font-size del SVG (mapa.js), no aqui: el CSS
+ *  le ganaria y la version grande del celular saldria igual de chica. */
+.mapa-rotulo { font-weight: 600; letter-spacing: .08em; text-transform: uppercase; fill: #6f6a63; }
+.mapa-rotulo.claro { letter-spacing: .03em; text-transform: none; fill: #fffdf9; }
+.mapa-v:not(.es-la) { opacity: .5; }
+.mapa-num:not(.es-la) { opacity: .75; }
+
+/*  Lo que se mueve: el foco respira, el aro late, el haz recorre el camino
+ *  del tótem a la vitrina y las ondas salen del «Estás aquí» y del numero. */
+.mapa-foco { animation: mapa-respira 3s ease-in-out infinite; }
+.mapa-aro  { animation: mapa-aro 1.6s ease-in-out infinite; }
+.mapa-haz  { animation: mapa-haz 2.2s var(--ease) infinite; }
+.mapa-onda {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mapa-onda 1.8s var(--ease-out) infinite;
+}
+@keyframes mapa-respira { 50% { opacity: .55; } }
+@keyframes mapa-aro     { 50% { stroke-opacity: .25; } }
+/*  Un solo trazo de 150 sobre un camino de 1000 (pathLength) y un hueco mas
+ *  largo que el camino: de -150 a 1000 entra, lo recorre y sale, sin que
+ *  asome un segundo trazo al principio. */
+@keyframes mapa-haz     { from { stroke-dashoffset: 150; } to { stroke-dashoffset: -1000; } }
+@keyframes mapa-onda    { from { transform: scale(1); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+
+@media (max-width: 719px) {
+  .mapa-caja { padding: var(--s-5) var(--s-3) var(--s-4); border-radius: 1.25rem; }
+  .mapa-pie { flex-direction: column; }
+  .mapa-llevar { width: auto; }
+  .mapa-titulo { font-size: var(--fs-title); }
+  .mapa-svg { transform: rotateX(10deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vitrina-mapa, .mapa-foco, .mapa-aro, .mapa-haz, .mapa-onda, .mapa-llevar { animation: none; }
+  .mapa-lienzo, .mapa-caja, .mapa-svg { transition: none; }
+  .mapa-haz { stroke-dasharray: none; }
+}

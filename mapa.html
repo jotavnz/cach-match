@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caché Match · Tu mapa</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f2ede4">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="assets/css/tokens.css">
+<link rel="stylesheet" href="assets/css/mapa.css">
+<link rel="stylesheet" href="assets/css/llevar.css">
+</head>
+<body>
+
+<!-- -------------------------------------------------------------- llevar -->
+<!--  La pagina a la que lleva el QR del plano del tótem (movil.js). En la
+      tienda la arma build-shopify.py como sections/cache-mapa. -->
+<main class="llevar" id="llevar" data-estado="cargando">
+  <header class="llevar-cab">
+    <p class="wordmark"><b>Caché</b> Match</p>
+    <p class="llevar-reloj" id="llevarReloj" role="timer"></p>
+  </header>
+  <div class="llevar-cuerpo"></div>
+</main>
+
+<script type="module" src="assets/js/movil.js"></script>
+</body>
+</html>

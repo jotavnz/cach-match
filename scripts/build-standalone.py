@@ -31,7 +31,7 @@ BASE = "https://cach-match.vercel.app"
 # usa. idioma.js no depende de nadie y vocabulario.js solo de notas.js.
 # recursos.js va primero: idioma, track y notas lo importan. tienda.js no
 # depende de nadie y ui.js lo usa.
-MODULES = ["recursos.js", "idioma.js", "track.js", "format.js", "notas.js",
+MODULES = ["recursos.js", "vitrinas.js", "idioma.js", "mapa.js", "llevar.js", "track.js", "format.js", "notas.js",
            "vocabulario.js", "questions.js", "engine.js", "captura.js",
            "tienda.js", "ui.js"]
 NAMESPACED = "engine.js"     # ui.js lo usa como `engine.foo(...)`
@@ -99,7 +99,7 @@ def check_no_redeclarations(js):
 
 def main():
     html = read("index.html")
-    css = read("assets", "css", "tokens.css") + "\n" + read("assets", "css", "app.css")
+    css = "\n".join(read("assets", "css", f) for f in ("tokens.css", "app.css", "mapa.css"))
 
     js_parts = []
     for name in MODULES:
@@ -148,7 +148,8 @@ def main():
     # Sustituir los <link> de CSS y el <script type=module>.
     html = re.sub(
         r'<link rel="stylesheet" href="assets/css/tokens\.css">\s*'
-        r'<link rel="stylesheet" href="assets/css/app\.css">',
+        r'<link rel="stylesheet" href="assets/css/app\.css">\s*'
+        r'<link rel="stylesheet" href="assets/css/mapa\.css">',
         "<style>\n" + css + "\n</style>", html)
     html = html.replace(
         '<script type="module" src="assets/js/ui.js"></script>',

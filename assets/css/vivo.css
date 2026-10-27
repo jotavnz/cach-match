@@ -76,80 +76,115 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
 
 /* ---------------------------------------------------------------- en vivo */
 
+/*  Una sola columna de 1200 como maximo y todo alineado a sus dos bordes: el
+ *  encabezado, la barra y la rejilla empiezan y acaban en el mismo sitio.
+ *  Entre bloques, siempre --s-5. */
 .vivo { max-width: 1200px; margin: 0 auto; padding: var(--s-5) var(--s-4) 6rem; }
 
 .top {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5);
-  margin-bottom: var(--s-6);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  margin-bottom: var(--s-5);
 }
-.top > div:first-child { flex: 1 1 auto; }
+.titulo { min-width: 0; }
 .cuenta { font-size: 1rem; font-weight: 500; color: var(--ink-soft); margin-left: .5rem; }
+.derecha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
 .acciones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 
+/*  La conexion, como insignia: se lee de un vistazo y no compite con los
+ *  botones de al lado. */
 .conexion {
-  margin: 0; font-size: .875rem; font-weight: 600;
+  margin: 0; font-size: .8125rem; font-weight: 600;
   display: inline-flex; align-items: center; gap: .45rem;
+  padding: .35rem .75rem; border-radius: var(--r-pill);
+  background: var(--surface); border: 1px solid var(--hairline-mid);
+  white-space: nowrap;
 }
-.conexion::before { content: ''; width: .6rem; height: .6rem; border-radius: 50%; background: #c7a42f; }
+.conexion::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: #c7a42f; }
 .conexion.ok::before { background: #2f8a4c; box-shadow: 0 0 0 0 rgba(47,138,76,.5); animation: latido 2s infinite; }
 .conexion.mal::before { background: #b33a3a; }
 @keyframes latido { 70% { box-shadow: 0 0 0 .5rem rgba(47,138,76,0); } 100% { box-shadow: 0 0 0 0 rgba(47,138,76,0); } }
 
-/* ---------------------------------------------------------------- buscador */
+/* ----------------------------------------------------- pestañas y buscador */
+
+/*  Una barra: las pestañas a la izquierda, pegadas a la linea de abajo, y el
+ *  buscador a la derecha. La linea es una sombra interior para que la raya
+ *  de la pestaña elegida quede encima de ella y no debajo. */
+.barra {
+  display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  box-shadow: inset 0 -1px 0 var(--hairline-mid);
+  margin-bottom: var(--s-5);
+}
 
 .buscar {
-  display: block; width: 100%; max-width: 22rem;
+  display: block; flex: 0 1 18rem; min-width: 0;
   font: inherit; font-size: .9375rem;
-  padding: .6rem .85rem; margin-bottom: var(--s-3);
+  padding: .55rem .85rem; margin-bottom: .35rem;
   border: 1px solid var(--hairline-mid); border-radius: 8px;
   background: var(--surface); color: var(--ink);
 }
 .buscar:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 
-/* ---------------------------------------------------------------- pestañas */
-
 .pestanas {
+  position: relative;
   display: flex; gap: var(--s-5);
-  border-bottom: 1px solid var(--hairline-mid);
-  margin-bottom: var(--s-4);
   overflow-x: auto;
+  scrollbar-width: none;
 }
 .pestanas button {
   font: inherit; font-size: .9375rem; font-weight: 500;
   color: var(--ink-soft); background: none; border: 0; cursor: pointer;
-  padding: .65rem 0; margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
+  padding: .75rem 0;
   white-space: nowrap;
+  transition: color .2s;
 }
-.pestanas button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.pestanas button:hover { color: var(--ink); }
+.pestanas button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.pestanas button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 4px; }
+/*  La raya de la elegida es una sola y se desliza de una a otra (vivo.js,
+ *  moverRaya), en vez de aparecer y desaparecer debajo de cada una. */
+.raya {
+  position: absolute; left: 0; bottom: 0; height: 2px; width: 0;
+  border-radius: 2px; background: var(--ink);
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1), width .35s cubic-bezier(.22, 1, .36, 1);
+}
 .pestanas .n { color: var(--ink-soft); font-weight: 400; margin-left: .2rem; }
 
 /* ---------------------------------------------------------------- tarjetas */
 
-/*  Todas del mismo ancho (no se estiran en pantallas anchas) y del mismo
- *  alto, con la misma forma: cabecera, un cuadro con dos lineas al lado y el
- *  estado abajo. Sobrias: borde fino, sin sombra ni franja de color. */
+/*  Las columnas se reparten el ancho entero (minimo 18.5rem cada una), asi la
+ *  rejilla acaba donde acaba el encabezado y no deja un hueco a la derecha.
+ *  Todas del mismo ancho y, cerradas, del mismo alto: cabecera, un cuadro con
+ *  dos lineas al lado y el estado abajo. Sobrias: borde fino, sin franja de
+ *  color. El `min()` es para pantallas de menos de 18.5rem. */
 .tarjetas {
   display: grid; gap: var(--s-3);
-  grid-template-columns: repeat(auto-fill, 18.5rem);
+  grid-template-columns: repeat(auto-fill, minmax(min(18.5rem, 100%), 1fr));
 }
 
 .tarjetas { align-items: start; }
 .tarjeta {
   display: flex; flex-direction: column;
-  height: 9.25rem;
   background: var(--surface);
   border: 1px solid var(--hairline-mid);
   border-radius: 8px;
-  padding: .9rem 1rem;
+  padding: var(--s-3);
   min-width: 0;
+  transition: box-shadow .25s, border-color .25s;
+  /*  Solo las tarjetas nuevas: las demas se quedan en la pagina (vivo.js) y
+   *  no la repiten. En cascada si llegan varias a la vez. */
+  animation: llega .45s cubic-bezier(.22, 1, .36, 1) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
 }
+.tarjeta.abierta { border-color: rgba(28, 26, 24, .32); box-shadow: 0 8px 24px rgba(28, 26, 24, .08); }
+@keyframes llega { from { opacity: 0; transform: translateY(.6rem) scale(.98); } }
 .cab { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
 .quien { margin: 0; font-size: 1.0625rem; font-weight: 600; min-width: 0;
          overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .donde { margin: 0; flex: none; font-size: .8125rem; color: var(--ink-soft); }
 
-.medio { flex: 1; display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.medio { flex: none; height: 4.7rem; display: flex; align-items: center; gap: .75rem; min-width: 0; }
 .cuadro {
   flex: none; width: 3rem; height: 3rem; border-radius: 6px;
   background: var(--surface-warm);
@@ -163,34 +198,97 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
 .l1 { font-size: .9375rem; font-weight: 600; }
 .l2 { font-size: .875rem; color: var(--ink-soft); }
 
-.l2 b { color: var(--ink); font-weight: 600; }
+/*  La vitrina: la misma pildora rellena del resultado del tótem, delante de
+ *  la marca. Es lo que hay que ir a buscar, asi que es lo que mas se ve. */
+.vitrina {
+  display: inline-block; margin-right: .4rem; padding: .05rem .5rem;
+  border-radius: 999px; background: var(--ink); color: var(--surface);
+  font-size: .75rem; font-weight: 600; line-height: 1.35; vertical-align: 1px;
+}
 
-/*  El acordeon: abierta, la tarjeta crece para enseñar las otras opciones;
- *  las demas de la fila se quedan de su alto. */
-.tarjeta.abierta { height: auto; min-height: 9.25rem; }
-/* cerrada, el perfume va centrado en el alto fijo; abierta, con su aire de siempre */
-.tarjeta.abierta .medio { flex: none; padding: .7rem 0 .1rem; }
+/*  El acordeon, como el de shadcn: el panel pasa de 0 a su alto deslizando
+ *  (la fila de la rejilla va de 0fr a 1fr, que si se puede animar; `height:
+ *  auto` no). Solo crece la tarjeta abierta; las de al lado no se mueven. */
+.panel {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows .32s cubic-bezier(.22, 1, .36, 1), opacity .25s;
+}
+.panel.abierto { grid-template-rows: 1fr; opacity: 1; }
+.panel-in { min-height: 0; overflow: hidden; }
 .mas { list-style: none; margin: .6rem 0 .5rem; padding: .6rem 0 0; border-top: 1px solid var(--hairline); }
 .mas li { display: flex; align-items: center; gap: .75rem; padding: .3rem 0; min-width: 0; }
 .cuadro.chico { width: 2.25rem; height: 2.25rem; }
 
-.pie { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
+.pie { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.pie .estado { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.botones { flex: none; display: flex; gap: .6rem; }
+
+/*  El resumen de respuestas: pregunta a la izquierda, lo elegido a la
+ *  derecha, una por linea. */
+.resp { margin: .6rem 0 .5rem; padding: .6rem 0 0; border-top: 1px solid var(--hairline); font-size: .8125rem; }
+.resp div { display: flex; gap: .75rem; padding: .2rem 0; }
+.resp dt { flex: none; width: 6.5rem; color: var(--ink-soft); }
+.resp dd { margin: 0; min-width: 0; font-weight: 600; }
+.resp .no dt, .resp .no dd { color: #b33a3a; }
+.resp-nada { margin: .6rem 0 .5rem; padding-top: .6rem; border-top: 1px solid var(--hairline);
+             font-size: .8125rem; color: var(--ink-soft); }
 .abrir {
-  flex: none; font: inherit; font-size: .8125rem; font-weight: 600;
-  color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer;
-  text-decoration: underline; text-underline-offset: 3px;
+  flex: none; display: inline-flex; align-items: center; gap: .15rem;
+  font: inherit; font-size: .8125rem; font-weight: 600;
+  color: var(--ink-soft); background: none; border: 0; padding: .15rem .2rem; margin: -.15rem -.2rem;
+  border-radius: 4px; cursor: pointer; transition: color .2s, background .2s;
 }
+.abrir:hover, .abrir[aria-expanded="true"] { color: var(--ink); }
+.abrir:hover { background: var(--surface-warm); }
+.abrir:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.abrir svg {
+  width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+  transition: transform .3s cubic-bezier(.22, 1, .36, 1);
+}
+.abrir[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/*  Mientras llegan las respuestas: barras que brillan (el "skeleton"). */
+.esqueleto { display: grid; gap: .55rem; margin: .6rem 0 .5rem; padding-top: .75rem; border-top: 1px solid var(--hairline); }
+.esqueleto i {
+  display: block; height: .7rem; border-radius: 4px;
+  background: linear-gradient(90deg, var(--surface-warm) 0%, #ebe4d8 50%, var(--surface-warm) 100%);
+  background-size: 200% 100%;
+  animation: brillo 1.2s linear infinite;
+}
+.esqueleto i:nth-child(2) { width: 80%; }
+.esqueleto i:nth-child(3) { width: 60%; }
+@keyframes brillo { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
 .estado { margin: 0; font-size: .8125rem; font-weight: 600; color: #8a6d12; }
 .estado span { font-weight: 400; color: var(--ink-soft); margin-left: .25rem; }
 .estado.activo { color: #2f7a46; }
-.estado.listo  { color: var(--ink); }
+/*  Activo lleva un punto que late: se ve de reojo quien esta contestando. */
+.estado.activo::before {
+  content: ''; display: inline-block; width: .45rem; height: .45rem; margin-right: .4rem;
+  border-radius: 50%; background: #2f8a4c; vertical-align: .05rem;
+  box-shadow: 0 0 0 0 rgba(47, 138, 76, .5);
+  animation: latido 2s infinite;
+}
+.estado.listo  { color: var(--ink); display: inline-flex; align-items: center; gap: .3rem; }
+.estado.listo svg { width: .95rem; height: .95rem; fill: none; stroke: #2f7a46; stroke-width: 2.4;
+                    stroke-linecap: round; stroke-linejoin: round; }
+.estado.listo span { margin-left: 0; }
 .estado.fue    { color: var(--ink-soft); }
 
+/*  Sin nadie: ocupa la fila entera y va centrado, con su icono. */
 .vacio {
-  grid-column: 1 / -1; margin: 0; padding: var(--s-6) var(--s-4);
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column; align-items: center; gap: var(--s-2);
+  padding: var(--s-7) var(--s-4);
   text-align: center; color: var(--ink-soft); font-size: 1rem;
   border: 1px dashed var(--hairline-mid); border-radius: 8px;
+}
+.vacio p { margin: 0; max-width: 28rem; }
+.vacio svg {
+  width: 2.75rem; height: 2.75rem; padding: .6rem; border-radius: 50%;
+  background: var(--surface-warm); fill: none; stroke: var(--ink-soft);
+  stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
 }
 
 /* ---------------------------------------------------------------- avisos */
@@ -204,14 +302,38 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
   padding: var(--s-3) var(--s-4); border-radius: .9rem;
   background: var(--ink); color: var(--surface);
   box-shadow: 0 .75rem 2rem rgba(28, 26, 24, .25);
-  animation: entra .3s ease both; transition: opacity .5s, transform .5s;
+  /*  Como los toasts de shadcn: entra desde abajo con un rebote corto, y los
+   *  de detras se encogen un poco para que se lea que van apilados. */
+  animation: entra .45s cubic-bezier(.34, 1.4, .64, 1) both;
+  transition: opacity .4s, transform .4s cubic-bezier(.22, 1, .36, 1);
 }
+.aviso:nth-child(2) { transform: scale(.97); opacity: .92; }
+.aviso:nth-child(n+3) { transform: scale(.94); opacity: .8; }
 .aviso b { font-size: 1.0625rem; }
 .aviso span { font-size: .875rem; opacity: .8; }
 .aviso.se-va { opacity: 0; transform: translateY(.5rem); }
-@keyframes entra { from { opacity: 0; transform: translateY(.75rem); } }
+@keyframes entra { from { opacity: 0; transform: translateY(1rem) scale(.96); } }
 
+/*  Tablet: el titulo con su insignia en una fila y los botones debajo, de
+ *  borde a borde. */
+@media (max-width: 900px) {
+  .derecha { flex: 1 1 100%; justify-content: space-between; }
+}
+/*  Movil: los botones llenan su fila de borde a borde y el
+ *  buscador va encima de las pestañas, a todo el ancho. */
 @media (max-width: 600px) {
   h1 { font-size: 1.5rem; }
-  .tarjetas { grid-template-columns: 1fr; }
+  .derecha { flex-direction: column; align-items: stretch; }
+  .conexion { align-self: flex-start; }
+  /* crecen hasta llenar cada fila: sin huecos aunque falte «Activar avisos» */
+  .acciones .btn { flex: 1 1 8rem; }
+  .buscar { order: -1; flex: 1 1 100%; margin-bottom: 0; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta, .aviso, .esqueleto i, .estado.activo::before { animation: none; }
+  .panel, .raya, .abrir svg { transition: none; }
+}
+
+/*  Solo para lectores de pantalla («Terminó» junto a la palomita). */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
