@@ -69,7 +69,9 @@ function aplanar(copia) {
    *  cuenta algo: el perfume, la afinidad, el motivo y los acordes. El boton
    *  de la pieza compartible —«Consíguelo en Caché»— SI se queda: ese es
    *  parte de lo que se comparte, no de la interfaz. */
-  copia.querySelectorAll('.rate, .hay-mas, .flip-btn, [data-act="share"],'
+  /*  El avion de papel del post tambien comparte (data-act="share"), pero es
+   *  parte del dibujo de la publicacion: se queda. */
+  copia.querySelectorAll('.rate, .hay-mas, .flip-btn, [data-act="share"]:not(.post-enviar),'
     + ' [data-act="reset"], [data-act="flip"], .acordes-ayuda, .acordes-tip,'
     /*  Lo de comentar tampoco: un campo de «Añade un comentario…» y un globo
      *  de «Deja tu feedback» dentro de una imagen que se manda por WhatsApp

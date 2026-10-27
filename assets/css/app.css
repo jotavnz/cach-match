@@ -3284,10 +3284,14 @@ body.con-tarjeta { overflow: hidden; }
  *  Ahi la imagen manda: se le da todo el ancho que quepa y se limita por alto
  *  para que no se salga de la ventana. En movil se queda como estaba, porque
  *  la pieza es vertical y a ancho completo ya llena la pantalla. */
+/*  Con la clase de la caja delante a proposito: la regla base de
+ *  .tarjeta-img (width: 100%) va mas abajo y, con el mismo peso, le ganaba a
+ *  este `width: auto`. La imagen se estiraba a todo lo ancho, el alto maximo
+ *  la cortaba y salia achatada (1,63 en vez de su 1,43). */
 @media (min-width: 960px) {
   .tarjeta-caja { width: min(100%, 64rem); }
-  .tarjeta-img  { width: auto; max-width: 100%; max-height: 76vh; }
-  .compartir-top { margin-top: var(--s-4); }
+  .tarjeta-caja .tarjeta-img { width: auto; max-width: 100%; max-height: 76vh; }
+  .compartir-mas { margin-top: var(--s-3); }
 }
 
 /*  La captura tiene la forma de la pantalla: apaisada en escritorio y muy
@@ -3319,23 +3323,9 @@ body.con-tarjeta { overflow: hidden; }
  *  justo lo que la gente esperaba que fuera con el. Un boton que promete
  *  compartir y manda media cosa es peor que no tenerlo.
  *
- *  Queda una accion principal —la que si manda imagen y texto juntos— y dos
- *  utilidades que no prometen nada. */
-.compartir-top {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--s-5);
-  width: 100%;
-}
-.compartir-ppal {
-  margin-top: 0;
-  min-width: min(100%, 18rem);
-  text-decoration: none;
-  background: #fff;
-  color: var(--ink);
-}
-.compartir-ppal:hover { background: #fff; opacity: .92; }
+ *  Tampoco «Compartir con la imagen» (quitado en oct. 2026, ver
+ *  mostrarTarjeta en ui.js): quedan las dos utilidades. La nota la usa el
+ *  diagnostico de ?debug=1. */
 .compartir-nota {
   margin: 0;
   color: rgba(255, 255, 255, .6);

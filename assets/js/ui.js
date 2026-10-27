@@ -2999,24 +2999,12 @@ function mostrarTarjeta(blob, url, top) {
    *  tenerlo. Lo unico que envia imagen y texto JUNTOS es la hoja del sistema
    *  (`navigator.share` con archivos), asi que el panel ofrece eso y, cuando
    *  el marco lo bloquea, la forma de llegar a ello. Lo demas son dos
-   *  utilidades que no prometen nada: guardar la imagen y copiar el enlace. */
-  /*  `puedeNativo` es una APUESTA, no un dato.
+   *  utilidades que no prometen nada: guardar la imagen y copiar el enlace.
    *
-   *  Safari en iPhone no implementa `document.featurePolicy`, asi que dentro
-   *  de un iframe que bloquea `web-share` no hay forma de saberlo de
-   *  antemano: `canShare()` dice que si y solo se descubre al intentarlo,
-   *  cuando `share()` lanza NotAllowedError. Y ese es justo el caso de la
-   *  tienda en un iPhone.
-   *
-   *  Por eso se ofrece el boton igual y, si falla, se cambia por el rodeo en
-   *  vez de dejar a la persona con un error y sin salida. */
-  const enMarco = window.self !== window.top;
-  /*  Basta con que exista `navigator.share`. `canShare` solo se consulta si
-   *  esta, y como veto: no como requisito. Ver la nota de share(). */
-  const puedeNativo = !!(navigator.share
-    && (!navigator.canShare
-        || navigator.canShare({ files: [new File([blob], 'x.png', { type: 'image/png' })] }))
-    && marcoDejaCompartir());
+   *  Oct. 2026: el boton «Compartir con la imagen» del panel se quito. En el
+   *  celular la hoja del sistema ya se abre ANTES de llegar aqui (share()), y
+   *  en escritorio no se usa a proposito: ahi el panel es para ver la imagen y
+   *  guardarla. Quedan las dos utilidades. */
 
   const caja = document.createElement('div');
   caja.className = 'tarjeta-lienzo';
@@ -3030,19 +3018,6 @@ function mostrarTarjeta(blob, url, top) {
     </button>
     <div class="tarjeta-caja">
       <img class="tarjeta-img" src="${src}" alt="${esc(t('compartirAlt'))}">
-      <div class="compartir-top">
-        ${puedeNativo
-          ? `<button class="cta compartir-ppal" type="button" data-act="nativo">
-               ${esc(t('compartirConImagen'))}</button>`
-          : enMarco
-            ? `<a class="cta compartir-ppal" href="${esc(location.href)}"
-                  target="_blank" rel="noopener" data-act="aparte">
-                 ${esc(t('enviarConImagen'))}</a>`
-            : ''}
-        <p class="compartir-nota">${puedeNativo || enMarco
-          ? t('compartirJunto')
-          : t('compartirAdjunta')}</p>
-      </div>
       <div class="compartir-mas">
         <a class="cta-sec" href="${src}" download="cache-match.png"
            data-act="bajar">${REDES.bajar}${esc(t('guardarImagen'))}</a>
@@ -3064,43 +3039,6 @@ function mostrarTarjeta(blob, url, top) {
 
   caja.querySelector('[data-act="cerrar-tarjeta"]').addEventListener('click', cerrarTarjeta);
   caja.addEventListener('click', e => { if (e.target === caja) cerrarTarjeta(); });
-
-  caja.querySelector('[data-act="nativo"]')?.addEventListener('click', async e => {
-    /*  El boton se guarda ANTES del await: pasado el `await`, el evento ya se
-     *  reciclo y `e.currentTarget` es null. Sin esto el reemplazo no ocurria y
-     *  la persona se quedaba mirando un boton que no hacia nada. */
-    const boton = e.currentTarget;
-    const file = new File([blob], 'cache-match.png', { type: 'image/png' });
-    try {
-      await navigator.share({ files: [file], text: mensajeDeCompartir(top) });
-      trackEvent('share_red', { option_value: 'nativo' });
-      cerrarTarjeta();
-    } catch (err) {
-      if (!err || err.name === 'AbortError') return;   // lo cerro la persona
-      /*  Fallo de verdad. Si estamos dentro de un marco, casi seguro es que
-       *  no le dejan: se cambia el boton por el que abre aparte, donde si
-       *  funciona. Dejar un mensaje de error y nada mas es un callejon. */
-      if (enMarco) {
-        const a = document.createElement('a');
-        a.className = 'cta compartir-ppal';
-        a.href = location.href;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        a.dataset.act = 'aparte';
-        a.textContent = t('enviarConImagen');
-        a.addEventListener('click', () => trackEvent('share_abrir_aparte'));
-        boton.replaceWith(a);
-        decir(t('compartirAparte'));
-      } else {
-        boton.remove();
-        decir(t('compartirSinArchivos'));
-      }
-      trackEvent('share_nativo_bloqueado');
-    }
-  });
-
-  caja.querySelector('[data-act="aparte"]')?.addEventListener('click',
-    () => trackEvent('share_abrir_aparte'));
 
   caja.querySelector('[data-act="bajar"]').addEventListener('click', () => {
     decir(t('imagenGuardada'));
@@ -3132,7 +3070,7 @@ function mostrarTarjeta(blob, url, top) {
           ? navigator.canShare({ files: [new File([blob], 'x.png', { type: 'image/png' })] })
           : '?')
       + ' · policy:' + (fp ? fp.allowsFeature('web-share') : 'no existe')
-      + ' · marco:' + enMarco
+      + ' · marco:' + (window.self !== window.top)
       + ' · ' + (navigator.userAgent.match(/(FBAV|FBAN|Instagram|Line|WhatsApp|GSA)/) || ['normal'])[0];
     caja.querySelector('.tarjeta-caja').appendChild(dx);
   }
