@@ -468,7 +468,7 @@ PAGINA_TELEMETRIA = """{
 """
 
 
-ADMIN_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "questions.js", "vivo.js"]
+ADMIN_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "questions.js", "paginar.js", "vivo.js"]
 SUPABASE_JS = "assets/vendor/supabase-js-2.45.4.js"
 
 
@@ -572,7 +572,7 @@ PAGINA_ADMIN = """{
 """
 
 
-TOTEMS_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "questions.js", "totems.js"]
+TOTEMS_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "questions.js", "paginar.js", "totems.js"]
 
 
 def construir_js_totems():

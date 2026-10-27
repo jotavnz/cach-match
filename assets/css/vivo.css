@@ -312,6 +312,27 @@ h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s-3); }
   stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
 }
 
+/* --------------------------------------------------------------- paginas */
+
+/*  «13–24 de 43» a la izquierda y ‹ 2 / 4 › a la derecha (paginar.js). Lo
+ *  usan el admin en vivo y la telemetria de los tótems. */
+.pag {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  margin-top: var(--s-3); font-size: .8125rem; color: var(--ink-soft);
+}
+.pag-btns { display: inline-flex; align-items: center; gap: var(--s-2); }
+.pag-num { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+.pag-btn {
+  width: 2rem; height: 2rem; display: grid; place-items: center;
+  font: inherit; font-size: 1.125rem; line-height: 1;
+  border: 1px solid var(--hairline-mid); border-radius: 8px;
+  background: var(--surface); color: var(--ink); cursor: pointer;
+  transition: background .2s;
+}
+.pag-btn:hover:not(:disabled) { background: var(--surface-warm); }
+.pag-btn:disabled { opacity: .35; cursor: default; }
+.pag-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
 /* ---------------------------------------------------------------- avisos */
 
 .avisos {

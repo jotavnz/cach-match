@@ -23,6 +23,7 @@
 import { QUESTIONS } from './questions.js';
 import { recurso, SHOPIFY } from './recursos.js';
 import { vitrinaDelProducto } from './vitrinas.js';
+import { paginar, controlesPagina } from './paginar.js';
 
 const VIVO_URL = 'https://rlutyrmhinpshuevjkqp.supabase.co';
 const VIVO_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsdXR5cm1oaW5wc2h1ZXZqa3FwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDEyNTMsImV4cCI6MjEwODYxNzI1M30.zZozFUn55YScPdmVTv_9zXO-zOc8x9iqlCxSuTmbtSY';
@@ -53,6 +54,10 @@ let catalogo = new Map();     // sku -> producto, para la foto
  *  mezclaba las dos cosas sin poder ver la web sola. */
 let origen = 'totem';
 let pestana = 'ahora';
+/*  Las tarjetas van de 12 en 12 (cuatro filas de tres en la tablet): en un
+ *  dia con mucha gente, «Terminaron» eran cientos una debajo de otra. */
+const POR_PAGINA = 12;
+let pagina = 1;
 let busqueda = '';
 /** Las tarjetas abiertas: session_id -> 'otras' o 'respuestas'. Una tarjeta
  *  enseña una cosa o la otra, no las dos: abierta ya es el doble de alta. */
@@ -517,7 +522,10 @@ function pintar() {
   moverRaya();
 
   const caja = $('lista');
-  const lista = grupos[pestana];
+  const info = paginar(grupos[pestana], pagina, POR_PAGINA);
+  pagina = info.pagina;   // si la lista encogio, la ultima que exista
+  const lista = info.items;
+  $('paginas').innerHTML = controlesPagina('tarjetas', info);
   const ids = new Set(lista.map(s => s.id));
   for (const [id, a] of vistas) if (!ids.has(id)) { a.remove(); vistas.delete(id); }
   let vacio = caja.querySelector('.vacio');
@@ -610,6 +618,7 @@ function enlazar() {
     const b = e.target.closest('[data-origen]');
     if (!b || b.dataset.origen === origen) return;
     origen = b.dataset.origen;
+    pagina = 1;
     guardar('cm_vivo_origen', origen);
     // otras tarjetas: que entren de nuevo, como al cambiar de pestaña
     for (const t of vistas.values()) t.remove();
@@ -617,7 +626,17 @@ function enlazar() {
     botones(); pintar();
   });
   $('permisoBtn').addEventListener('click', pedirPermiso);
-  $('buscar').addEventListener('input', e => { busqueda = e.target.value; pintar(); });
+  $('buscar').addEventListener('input', e => { busqueda = e.target.value; pagina = 1; pintar(); });
+  $('paginas').addEventListener('click', e => {
+    const b = e.target.closest('[data-pag]');
+    if (!b || b.disabled) return;
+    pagina = Number(b.dataset.pag);
+    // otra pagina, otras tarjetas: que entren de nuevo
+    for (const t of vistas.values()) t.remove();
+    vistas.clear();
+    pintar();
+    $('pestanas').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
   $('lista').addEventListener('click', e => {
     const b = e.target.closest('[data-abrir]');
     if (!b) return;
@@ -633,6 +652,7 @@ function enlazar() {
     const b = e.target.closest('[data-tab]');
     if (!b) return;
     pestana = b.dataset.tab;
+    pagina = 1;
     guardar('cm_vivo_pestana', pestana);
     // otra pestaña, otras tarjetas: se vacia para que entren de nuevo
     for (const t of vistas.values()) t.remove();

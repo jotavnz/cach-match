@@ -17,6 +17,7 @@
 import { QUESTIONS } from './questions.js';
 import { recurso, SHOPIFY } from './recursos.js';
 import { vitrinaDelProducto } from './vitrinas.js';
+import { paginar, controlesPagina } from './paginar.js';
 
 const TOT_URL = 'https://rlutyrmhinpshuevjkqp.supabase.co';
 const TOT_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsdXR5cm1oaW5wc2h1ZXZqa3FwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDEyNTMsImV4cCI6MjEwODYxNzI1M30.zZozFUn55YScPdmVTv_9zXO-zOc8x9iqlCxSuTmbtSY';
@@ -41,6 +42,11 @@ let totemsVistos = [];     // los que salieron sin filtrar, para el selector
 let catalogo = new Map();  // sku -> producto (foto, vitrina, agotado)
 let pedido = 0;            // para descartar respuestas que llegan tarde
 let ultimo = null;         // lo ultimo pintado, para repintar al girar la pantalla
+/*  En que pagina va cada lista. Todas crecen solas (perfumes que salieron,
+ *  vitrinas, tótems, dias), asi que ninguna se pinta entera. Vuelven a la
+ *  primera con cada cambio de fechas o de tótem. */
+let paginas = {};
+const POR = { perfumes: 10, vitrinas: 8, totems: 10, dias: 10 };
 
 try {
   const r = localStorage.getItem('cm_totems_rango');
@@ -98,6 +104,7 @@ async function cargar() {
   $('carga').textContent = '';
   if (!totem) totemsVistos = (data.totems || []).map(x => x.totem);
   selector();
+  paginas = {};
   ultimo = { data, desde };
   pintar(data, desde);
 }
@@ -144,15 +151,17 @@ function resumen(d) {
 }
 
 /*  Barras horizontales: una fila por paso, la barra es la parte del total. */
-function barras(filas, total, { destacar = -1 } = {}) {
-  return `<div class="barras">${filas.map((f, i) => {
+function barras(filas, total, { destacar = -1, lista = null } = {}) {
+  const info = lista ? paginar(filas, paginas[lista], POR[lista]) : null;
+  const ver = info ? info.items : filas;
+  return `<div class="barras">${ver.map((f, i) => {
     const w = total ? Math.max(f.n ? 1.5 : 0, 100 * f.n / total) : 0;
     return `<div class="fila${i === destacar ? ' destacada' : ''}" data-tip="${esc(`${f.etq}: ${fmt(f.n)} (${pct(f.n, total)}%)`)}">
       <span class="fila-etq">${esc(f.etq)}</span>
       <span class="fila-pista"><span class="fila-barra" style="width:${w}%"></span></span>
       <span class="fila-n">${fmt(f.n)} <small>${pct(f.n, total)}%</small></span>
     </div>`;
-  }).join('')}</div>`;
+  }).join('')}</div>${info ? controlesPagina(lista, info) : ''}`;
 }
 
 function embudo(d) {
@@ -243,6 +252,31 @@ function calor(porHora) {
   </div>`;
 }
 
+/*  Con muchos dias, una columna por dia deja barras de un pixel: pasados
+ *  dos meses se agrupa por semana, y pasado un año, por mes. */
+function agrupar(serie) {
+  if (serie.length <= 62) return serie;
+  const porMes = serie.length > 400;
+  const grupos = new Map();
+  for (const x of serie) {
+    const f = new Date(x.fecha);
+    if (porMes) f.setDate(1);
+    else f.setDate(f.getDate() - (f.getDay() + 6) % 7);   // el lunes de esa semana
+    const k = clave(f);
+    if (!grupos.has(k)) {
+      grupos.set(k, {
+        corto: porMes ? f.toLocaleDateString('es', { month: 'short', year: '2-digit' }).replace('.', '')
+                      : f.toLocaleDateString('es', { day: 'numeric', month: 'short' }).replace('.', ''),
+        largo: porMes ? f.toLocaleDateString('es', { month: 'long', year: 'numeric' })
+                      : `semana del ${f.toLocaleDateString('es', { day: 'numeric', month: 'long' })}`,
+        n: 0
+      });
+    }
+    grupos.get(k).n += x.n;
+  }
+  return [...grupos.values()];
+}
+
 function cuando(d, desde) {
   let serie;
   if (rango === 'hoy') {
@@ -256,15 +290,21 @@ function cuando(d, desde) {
     serie = [];
     for (const f = ini; f <= new Date(); f.setDate(f.getDate() + 1)) {
       serie.push({
+        fecha: new Date(f),
         corto: f.toLocaleDateString('es', { day: 'numeric', month: 'short' }).replace('.', ''),
         largo: f.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }),
         n: n.get(clave(f)) || 0
       });
     }
+    serie = agrupar(serie);
   }
-  const tabla = `<details class="tabla"><summary>Ver en números</summary>
-    <table><thead><tr><th>${rango === 'hoy' ? 'Hora' : 'Día'}</th><th>Personas</th></tr></thead>
-    <tbody>${serie.map(x => `<tr><td>${esc(x.largo)}</td><td>${fmt(x.n)}</td></tr>`).join('')}</tbody></table></details>`;
+  // en la tabla, lo mas reciente primero: es lo que se viene a mirar
+  const filasTabla = rango === 'hoy' ? serie : [...serie].reverse();
+  const infoDias = paginar(filasTabla, paginas.dias, POR.dias);
+  const tabla = `<details class="tabla"${paginas.dias ? ' open' : ''}><summary>Ver en números</summary>
+    <table><thead><tr><th>${rango === 'hoy' ? 'Hora' : serie[0]?.largo?.startsWith('semana') ? 'Semana' : 'Día'}</th><th>Personas</th></tr></thead>
+    <tbody>${infoDias.items.map(x => `<tr><td>${esc(x.largo)}</td><td>${fmt(x.n)}</td></tr>`).join('')}</tbody></table>
+    ${controlesPagina('dias', infoDias)}</details>`;
   return bloque('Cuándo viene la gente',
       rango === 'hoy' ? 'Personas que empezaron el Match hoy, hora por hora (hora de la tienda).'
                       : 'Personas que empezaron el Match cada día, y abajo a qué hora suelen venir (hora de la tienda).',
@@ -276,14 +316,20 @@ function cuando(d, desde) {
 const vitrinaTxt = v => /^\s*(\d+|[a-z])\s*$/i.test(v) ? `Vitrina ${v.trim()}` : v;
 
 function queSale(d) {
-  const total = (d.skus || []).reduce((t, x) => t + x.n, 0);
+  /*  `perfumes` trae TODOS los que salieron, ordenados (supabase/18); con el
+   *  SQL de antes (17) solo los diez primeros y aparte `skus`. Sirve igual. */
+  const todos = d.skus || d.perfumes || [];
+  const total = todos.reduce((t, x) => t + x.n, 0);
   if (!total) return '';
-  const max = Math.max(1, ...(d.perfumes || []).map(x => x.n));
-  const lista = (d.perfumes || []).map(x => {
+  const perfumes = d.perfumes || [];
+  const max = Math.max(1, ...perfumes.map(x => x.n));
+  const infoP = paginar(perfumes, paginas.perfumes, POR.perfumes);
+  const lista = infoP.items.map((x, i) => {
     const p = catalogo.get(x.sku) || {};
     const v = vitrinaDelProducto(p);
     const foto = p.image ? `<img src="${esc(recurso(p.image))}" alt="" loading="lazy">` : '';
     return `<li data-tip="${esc(`${x.nombre}: le salió a ${fmt(x.n)} ${x.n === 1 ? 'persona' : 'personas'}`)}">
+      <span class="puesto">${infoP.desde + i}</span>
       <span class="foto">${foto}</span>
       <span class="txt"><b>${esc(x.nombre || x.sku)}</b>
         <small>${esc(x.marca || '')}${v ? ` · ${esc(vitrinaTxt(v))}` : ''}${p.available === false ? ' · <em>Agotado</em>' : ''}</small></span>
@@ -294,7 +340,7 @@ function queSale(d) {
   // vitrinas y agotados, con todos los que salieron
   const porVitrina = new Map();
   let agotados = 0;
-  for (const x of d.skus || []) {
+  for (const x of todos) {
     const p = catalogo.get(x.sku) || { sku: x.sku };
     const v = vitrinaDelProducto(p) || 'Sin vitrina';
     porVitrina.set(v, (porVitrina.get(v) || 0) + x.n);
@@ -305,18 +351,19 @@ function queSale(d) {
   return bloque('Qué les sale',
       'Los perfumes que más recomienda el tótem y en qué vitrina están. Las vitrinas son de demostración por ahora.',
       `<div class="dos">
-        <div><h3>Los más recomendados</h3><ol class="perfumes">${lista}</ol></div>
-        <div><h3>Por vitrina</h3>${barras(vitrinas, total)}
+        <div><h3>Los más recomendados</h3><ol class="perfumes">${lista}</ol>${controlesPagina('perfumes', infoP)}</div>
+        <div><h3>Por vitrina</h3>${barras(vitrinas, total, { lista: 'vitrinas' })}
           <p class="nota"><b>${pct(agotados, total)}%</b> de las veces el perfume que salió estaba agotado.</p></div>
       </div>`);
 }
 
 function porTotem(d) {
   if ((d.totems || []).length < 2) return '';
+  const info = paginar(d.totems, paginas.totems, POR.totems);
   return bloque('Por tótem', 'Cuánta gente empezó y terminó en cada tótem.',
     `<table class="tabla-totems"><thead><tr><th>Tótem</th><th>Empezaron</th><th>Terminaron</th><th></th></tr></thead>
-     <tbody>${d.totems.map(x => `<tr><td>${esc(x.totem)}</td><td>${fmt(x.empezaron)}</td><td>${fmt(x.terminaron)}</td>
-       <td>${pct(x.terminaron, x.empezaron)}%</td></tr>`).join('')}</tbody></table>`);
+     <tbody>${info.items.map(x => `<tr><td>${esc(x.totem)}</td><td>${fmt(x.empezaron)}</td><td>${fmt(x.terminaron)}</td>
+       <td>${pct(x.terminaron, x.empezaron)}%</td></tr>`).join('')}</tbody></table>${controlesPagina('totems', info)}`);
 }
 
 function pintar(d, desde) {
@@ -396,6 +443,16 @@ function enlazar() {
     cargar();
   });
   $('totemSel').addEventListener('change', e => { totem = e.target.value; cargar(); });
+  $('cuerpo').addEventListener('click', e => {
+    const b = e.target.closest('[data-pag-lista]');
+    if (!b || b.disabled || !ultimo) return;
+    paginas[b.dataset.pagLista] = Number(b.dataset.pag);
+    // repintar mueve la pagina: se vuelve a dejar el control donde estaba
+    const antes = b.getBoundingClientRect().top;
+    pintar(ultimo.data, ultimo.desde);
+    const otro = $('cuerpo').querySelector(`[data-pag-lista="${b.dataset.pagLista}"]`);
+    if (otro) scrollBy(0, otro.getBoundingClientRect().top - antes);
+  });
   globo();
   // las columnas se dibujan a su ancho: al girar o estirar la ventana, otra vez
   let espera = null;
