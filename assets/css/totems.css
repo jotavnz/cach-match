@@ -1,130 +1,155 @@
 /**
- * Caché Match — la telemetria de los tótems (totems.html, totems.js).
+ * Caché Match — la seccion «Tótems» de la Telemetria (admin.html, totems.js).
  *
- * Va encima de tokens.css y vivo.css: la entrada, el encabezado, los botones
- * y el selector de tres (.origen) son los del admin en vivo, para que las dos
- * paginas se lean como una sola herramienta. Aqui solo lo propio: bloques,
- * el numero grande, barras, columnas y el mapa de calor.
+ * Va despues de tokens.css y admin.css, y todo dentro de .totems: la seccion
+ * comparte pagina con el resto de la Telemetria y sus nombres (.vacio,
+ * .bloque, .fila...) no deben tocar lo de alla. Hasta nov. 2026 era una
+ * pagina aparte encima de vivo.css (el admin en vivo, que se fue al hub); de
+ * alla solo hacia falta la paginacion, que ahora vive aqui.
  *
  * Las graficas son de un solo tono (la tinta de la marca) y el mapa de calor
  * una rampa de ese mismo tono, de claro a oscuro: no hay series que
  * distinguir, solo cantidades.
  */
 
-.num { --barra: var(--ink); --pista: var(--surface-warm); }
+.totems { --barra: var(--ink); --pista: var(--surface-warm); }
+.totems-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); }
+.totems-top .block-help { margin: 0 0 var(--s-3); max-width: 40rem; }
 
-.sel {
+.totems .sel {
   font: inherit; font-size: .875rem;
   padding: .45rem .75rem;
   border: 1px solid var(--hairline-mid); border-radius: 8px;
   background: var(--surface); color: var(--ink);
 }
 
-.carga { margin: 0 0 var(--s-3); min-height: 1.2em; font-size: .875rem; color: var(--ink-soft); }
-.cuerpo { display: flex; flex-direction: column; gap: var(--s-5); transition: opacity .2s; }
-.cuerpo.esperando { opacity: .45; }
+.totems .carga { margin: 0 0 var(--s-3); min-height: 1.2em; font-size: .875rem; color: var(--ink-soft); }
+.totems .cuerpo { display: flex; flex-direction: column; gap: var(--s-5); transition: opacity .2s; }
+.totems .cuerpo.esperando { opacity: .45; }
 
 /* ---------------------------------------------------------------- bloques */
 
-.bloque {
+.totems .bloque {
   background: var(--surface);
   border: 1px solid var(--hairline-mid);
   border-radius: 8px;
   padding: var(--s-5);
 }
-.bloque h2 { margin: 0; font-size: 1.125rem; font-weight: 700; }
-.bloque h3 { margin: 0 0 var(--s-2); font-size: .9375rem; font-weight: 600; }
-.bloque .ayuda { margin: .25rem 0 var(--s-4); font-size: .875rem; color: var(--ink-soft); }
-.bloque h3 + .ayuda { margin-top: -.25rem; }
-.nota { margin: var(--s-3) 0 0; font-size: .875rem; color: var(--ink-soft); }
-.nota b { color: var(--ink); }
-.dos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-6); }
+.totems .bloque h2 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.totems .bloque h3 { margin: 0 0 var(--s-2); font-size: .9375rem; font-weight: 600; }
+.totems .bloque .ayuda { margin: .25rem 0 var(--s-4); font-size: .875rem; color: var(--ink-soft); }
+.totems .bloque h3 + .ayuda { margin-top: -.25rem; }
+.totems .nota { margin: var(--s-3) 0 0; font-size: .875rem; color: var(--ink-soft); }
+.totems .nota b { color: var(--ink); }
+.totems .dos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-6); }
 
 /* --------------------------------------------------------------- resumen */
 
 /*  Cinco tarjetas iguales en una fila: mismo ancho, mismo alto y las mismas
  *  tres lineas (que es, cuanto, y que parte del paso de antes). La primera,
  *  en negro, es el numero de la pagina. */
-.resumen { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3); }
-.tile {
+.totems .resumen { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3); }
+.totems .tile {
   display: flex; flex-direction: column; gap: .2rem;
   min-width: 0; padding: var(--s-4);
   border: 1px solid var(--hairline-mid); border-radius: 8px;
   background: var(--surface);
 }
-.tile .etq { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--ink-soft);
+.totems .tile .etq { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--ink-soft);
              overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile .valor { margin: 0; font-size: 2.25rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1;
+.totems .tile .valor { margin: 0; font-size: 2.25rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1;
                font-variant-numeric: tabular-nums; }
-.tile .sub { margin: 0; font-size: .8125rem; line-height: 1.35; color: var(--ink-soft); min-height: 2.7em; }
-.tile.principal { background: var(--ink); border-color: var(--ink); color: var(--surface); }
-.tile.principal .etq, .tile.principal .sub { color: rgba(255, 253, 249, .72); }
+.totems .tile .sub { margin: 0; font-size: .8125rem; line-height: 1.35; color: var(--ink-soft); min-height: 2.7em; }
+.totems .tile.principal { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.totems .tile.principal .etq, .totems .tile.principal .sub { color: rgba(255, 253, 249, .72); }
 
 /* ---------------------------------------------------------------- barras */
 
-.barras { display: flex; flex-direction: column; gap: .5rem; }
-.fila, .perfumes li {
+.totems .barras { display: flex; flex-direction: column; gap: .5rem; }
+.totems .fila, .totems .perfumes li {
   display: grid; grid-template-columns: 9.5rem 1fr auto; align-items: center; gap: var(--s-2);
   font-size: .875rem;
 }
-.fila-etq { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
-.fila-pista { height: 12px; border-radius: 0 4px 4px 0; background: var(--pista); overflow: hidden; }
-.fila-barra { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--barra); }
-.fila-n { min-width: 4.5rem; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-.fila-n small { margin-left: .3rem; font-weight: 400; color: var(--ink-soft); }
+.totems .fila-etq { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.totems .fila-pista { height: 12px; border-radius: 0 4px 4px 0; background: var(--pista); overflow: hidden; }
+.totems .fila-barra { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--barra); }
+.totems .fila-n { min-width: 4.5rem; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.totems .fila-n small { margin-left: .3rem; font-weight: 400; color: var(--ink-soft); }
 /*  La pregunta donde mas gente se va: misma barra, la etiqueta marcada. */
-.fila.destacada .fila-etq { font-weight: 700; }
-.fila.destacada .fila-etq::after { content: ' ←'; color: #a33; }
+.totems .fila.destacada .fila-etq { font-weight: 700; }
+.totems .fila.destacada .fila-etq::after { content: ' ←'; color: #a33; }
 
 /* ------------------------------------------------------------- columnas */
 
-.columnas { display: block; max-width: 100%; height: auto; overflow: visible; }
-.columnas .base { stroke: var(--hairline-mid); stroke-width: 1; }
-.columnas .col-barra { fill: var(--barra); }
-.columnas .col:hover .col-barra { fill: #4b3a2b; }
-.columnas .eje { font: 500 11px var(--font); fill: var(--ink-soft); }
-.columnas .valor-max { font: 700 12px var(--font); fill: var(--ink); }
+.totems .columnas { display: block; max-width: 100%; height: auto; overflow: visible; }
+.totems .columnas .base { stroke: var(--hairline-mid); stroke-width: 1; }
+.totems .columnas .col-barra { fill: var(--barra); }
+.totems .columnas .col:hover .col-barra { fill: #4b3a2b; }
+.totems .columnas .eje { font: 500 11px var(--font); fill: var(--ink-soft); }
+.totems .columnas .valor-max { font: 700 12px var(--font); fill: var(--ink); }
 
 /* --------------------------------------------------------- mapa de calor */
 
-.calor { display: flex; flex-direction: column; gap: 2px; overflow-x: auto; }
-.calor-fila { display: grid; grid-template-columns: 2.5rem repeat(var(--horas), minmax(14px, 1fr)); gap: 2px; }
-.calor-dia { font-size: .75rem; color: var(--ink-soft); align-self: center; }
-.celda { height: 22px; border-radius: 3px; }
-.celda:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
-.calor-eje span { font-size: .6875rem; color: var(--ink-soft); white-space: nowrap; }
-.calor-leyenda { display: flex; align-items: center; gap: 3px; margin-top: var(--s-2); font-size: .75rem; color: var(--ink-soft); }
-.calor-leyenda i { width: 16px; height: 10px; border-radius: 2px; }
-.calor-leyenda span:first-child { margin-right: .3rem; }
-.calor-leyenda span:last-child { margin-left: .3rem; }
+.totems .calor { display: flex; flex-direction: column; gap: 2px; overflow-x: auto; }
+.totems .calor-fila { display: grid; grid-template-columns: 2.5rem repeat(var(--horas), minmax(14px, 1fr)); gap: 2px; }
+.totems .calor-dia { font-size: .75rem; color: var(--ink-soft); align-self: center; }
+.totems .celda { height: 22px; border-radius: 3px; }
+.totems .celda:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
+.totems .calor-eje span { font-size: .6875rem; color: var(--ink-soft); white-space: nowrap; }
+.totems .calor-leyenda { display: flex; align-items: center; gap: 3px; margin-top: var(--s-2); font-size: .75rem; color: var(--ink-soft); }
+.totems .calor-leyenda i { width: 16px; height: 10px; border-radius: 2px; }
+.totems .calor-leyenda span:first-child { margin-right: .3rem; }
+.totems .calor-leyenda span:last-child { margin-left: .3rem; }
 
 /* ----------------------------------------------------------- perfumes */
 
-.perfumes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
-.perfumes li { grid-template-columns: 1.5rem 2.5rem minmax(0, 1.4fr) 1fr auto; }
-.perfumes .puesto { font-size: .8125rem; font-weight: 600; color: var(--ink-soft); text-align: right; font-variant-numeric: tabular-nums; }
-.perfumes .foto { width: 2.5rem; height: 2.5rem; border-radius: 6px; background: var(--surface-warm); overflow: hidden; }
-.perfumes .foto img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
-.perfumes .txt { min-width: 0; display: flex; flex-direction: column; }
-.perfumes .txt b, .perfumes .txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.perfumes .txt small { color: var(--ink-soft); }
-.perfumes .txt em { font-style: normal; color: #a33; }
-.perfumes .fila-n { min-width: 2rem; }
+.totems .perfumes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
+.totems .perfumes li { grid-template-columns: 1.5rem 2.5rem minmax(0, 1.4fr) 1fr auto; }
+.totems .perfumes .puesto { font-size: .8125rem; font-weight: 600; color: var(--ink-soft); text-align: right; font-variant-numeric: tabular-nums; }
+.totems .perfumes .foto { width: 2.5rem; height: 2.5rem; border-radius: 6px; background: var(--surface-warm); overflow: hidden; }
+.totems .perfumes .foto img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.totems .perfumes .txt { min-width: 0; display: flex; flex-direction: column; }
+.totems .perfumes .txt b, .totems .perfumes .txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.totems .perfumes .txt small { color: var(--ink-soft); }
+.totems .perfumes .txt em { font-style: normal; color: #a33; }
+.totems .perfumes .fila-n { min-width: 2rem; }
 
 /* --------------------------------------------------------------- tablas */
 
-.tabla { margin: var(--s-3) 0 var(--s-5); font-size: .875rem; }
-.tabla summary { cursor: pointer; color: var(--ink-soft); }
-.tabla table, .tabla-totems { width: 100%; border-collapse: collapse; margin-top: var(--s-2); font-size: .875rem; }
-.tabla th, .tabla td, .tabla-totems th, .tabla-totems td {
+.totems .tabla { margin: var(--s-3) 0 var(--s-5); font-size: .875rem; }
+.totems .tabla summary { cursor: pointer; color: var(--ink-soft); }
+.totems .tabla table, .totems .tabla-totems { width: 100%; border-collapse: collapse; margin-top: var(--s-2); font-size: .875rem; }
+.totems .tabla th, .totems .tabla td, .totems .tabla-totems th, .totems .tabla-totems td {
   padding: .4rem .5rem; text-align: left; border-bottom: 1px solid var(--hairline);
 }
-.tabla td:last-child, .tabla-totems td:not(:first-child) { font-variant-numeric: tabular-nums; }
-.tabla-totems th { font-weight: 600; color: var(--ink-soft); }
+.totems .tabla td:last-child, .totems .tabla-totems td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.totems .tabla-totems th { font-weight: 600; color: var(--ink-soft); }
+
+/* --------------------------------------------------------------- paginas */
+
+/*  «13–24 de 43» a la izquierda y ‹ 2 / 4 › a la derecha (paginar.js). */
+.totems .pag {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  margin-top: var(--s-3); font-size: .8125rem; color: var(--ink-soft);
+}
+.totems .pag-btns { display: inline-flex; align-items: center; gap: var(--s-2); }
+.totems .pag-num { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+.totems .pag-btn {
+  width: 2rem; height: 2rem; display: grid; place-items: center;
+  font: inherit; font-size: 1.125rem; line-height: 1;
+  border: 1px solid var(--hairline-mid); border-radius: 8px;
+  background: var(--surface); color: var(--ink); cursor: pointer;
+  transition: background .2s;
+}
+.totems .pag-btn:hover:not(:disabled) { background: var(--surface-warm); }
+.totems .pag-btn:disabled { opacity: .35; cursor: default; }
+.totems .pag-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+.totems .vacio { padding: var(--s-6) var(--s-3); text-align: center; color: var(--ink-soft); }
 
 /* ---------------------------------------------------------------- globo */
 
-.tip {
+.totems .tip {
   position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none;
   max-width: 18rem; padding: .4rem .65rem; border-radius: 6px;
   background: var(--ink); color: var(--surface);
@@ -135,17 +160,16 @@
 /* ------------------------------------------------------------------ movil */
 
 @media (max-width: 900px) {
-  .resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tile.principal { grid-column: 1 / -1; }
-  .dos { grid-template-columns: 1fr; gap: var(--s-5); }
+  .totems .resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .totems .tile.principal { grid-column: 1 / -1; }
+  .totems .dos { grid-template-columns: 1fr; gap: var(--s-5); }
 }
 @media (max-width: 600px) {
-  .bloque { padding: var(--s-4) var(--s-3); }
-  .fila { grid-template-columns: 8.5rem 1fr auto; font-size: .8125rem; }
-  .tile { padding: var(--s-3); }
-  .tile .valor { font-size: 1.75rem; }
-  .perfumes li { grid-template-columns: 1.5rem 2.5rem minmax(0, 1fr) auto; }
-  .perfumes .fila-pista { display: none; }
-  .num .origen { flex: 1 1 100%; }
-  .num .origen button { flex: 1; }
+  .totems .bloque { padding: var(--s-4) var(--s-3); }
+  .totems .fila { grid-template-columns: 8.5rem 1fr auto; font-size: .8125rem; }
+  .totems .tile { padding: var(--s-3); }
+  .totems .tile .valor { font-size: 1.75rem; }
+  .totems .perfumes li { grid-template-columns: 1.5rem 2.5rem minmax(0, 1fr) auto; }
+  .totems .perfumes .fila-pista { display: none; }
+  .totems-top { flex-direction: column; }
 }

@@ -12,6 +12,7 @@
 
 <link rel="stylesheet" href="assets/css/tokens.css">
 <link rel="stylesheet" href="assets/css/admin.css">
+<link rel="stylesheet" href="assets/css/totems.css">
 </head>
 <body>
 
@@ -79,6 +80,20 @@
           <div class="funnel" id="abandono"></div>
         </div>
       </div>
+    </section>
+
+    <!-- ======================================================= tótems ==== -->
+    <!--  Lo de los tótems de la tienda, con pocos numeros (totems.js). Era la
+          pagina totems.html; usa el mismo rango de fechas que todo el panel. -->
+    <section class="sec totems" data-sec="totems" hidden>
+      <div class="totems-top">
+        <p class="block-help">Cómo se usa el Match en los tótems de la tienda: cuánta
+          gente, cuándo y qué le sale. Las fechas son las del rango de la izquierda.</p>
+        <select class="sel" id="totemSel" aria-label="Tótem" hidden></select>
+      </div>
+      <p class="carga" id="totCarga" role="status" aria-live="polite"></p>
+      <div class="cuerpo" id="totCuerpo"></div>
+      <div class="tip" id="totTip" role="tooltip" hidden></div>
     </section>
 
     <!-- ===================================================== personas ==== -->

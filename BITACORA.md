@@ -2021,3 +2021,30 @@ principal.
   entera, sin header ni footer ni CSS del theme, con `noindex`. Por eso no
   necesita nada de lo de la sección 9 (encerrar estilos, rem, vh): se ve
   igual que el admin.html de siempre. Plantilla `templates/page.telemetria.json`.
+
+## 11. Los tótems, dentro de la Telemetría (3 de noviembre de 2026)
+
+El admin en vivo (`vivo.html`, `/pages/admin`) se va al Cache Hub: la pestaña
+«Match en vivo» hace lo mismo y más (carrito, tamaños, historial, quién
+atiende con `cm_atencion`). De él solo se quería conservar la telemetría de
+los tótems, que era una página aparte (`totems.html`, `?view=totems`) con su
+propio login y a la que solo se llegaba con un botón del admin en vivo.
+
+- **Ahora es la sección «Tótems» de la Telemetría** (`admin.html#totems`),
+  segunda del menú. Mismo login y **mismo rango de fechas** que el resto: sin
+  rango, desde que hay tótems (26 oct.); un solo día se enseña hora por hora
+  (lo que antes era el botón «Hoy»). Los números siguen saliendo de
+  `cm_totem_datos()` en una llamada, ahora con la sesión de la Telemetría.
+- **`totems.js`** monta la sección con `crearTotems(rpc)` y todo vive dentro
+  de esa función: en la tienda va en el mismo bloque que `admin.js` y sus
+  nombres (`cargar`, `pintar`, `barras`, `rango`) chocaban. Solo pide a
+  Supabase con la sección abierta.
+- **`totems.css`** va todo dentro de `.totems` (la Telemetría también tiene
+  `.vacio`) y trae la paginación que antes tomaba de `vivo.css`.
+- **La página vieja** redirige a la nueva: `totems.html` en local y la
+  plantilla `?view=totems` en la tienda. `cache-totems.js` y `.css` ya no se
+  generan; en la tienda quedan sin uso hasta quitarlos a mano.
+- **El admin en vivo sigue en la tienda** hasta que el hub esté publicado.
+  Los estados «En espera / Con X» que se habían hecho en él no se subieron
+  nunca y se descartaron: viven en el hub. `supabase/20_atencion.sql` se
+  queda, porque el hub usa esa tabla.

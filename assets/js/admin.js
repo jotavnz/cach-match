@@ -25,6 +25,7 @@
  */
 
 import { crearTabla, esc } from './tabla.js';
+import { crearTotems } from './totems.js';
 
 const SUPABASE_URL = 'https://rlutyrmhinpshuevjkqp.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsdXR5cm1oaW5wc2h1ZXZqa3FwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDEyNTMsImV4cCI6MjEwODYxNzI1M30.zZozFUn55YScPdmVTv_9zXO-zOc8x9iqlCxSuTmbtSY';
@@ -72,19 +73,29 @@ function salir() {
  * 1.000 filas por peticion no aplica a una llamada de funcion.
  */
 async function leer(vista) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cm_admin`, {
+  try { return await rpc('cm_admin', { vista }); }
+  catch (e) { throw new Error(vista + ': ' + e.message); }
+}
+
+/** Una funcion de Supabase con la sesion del panel (tambien la de los tótems). */
+async function rpc(funcion, argumentos) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${funcion}`, {
     method: 'POST',
     headers: {
       apikey: SUPABASE_ANON_KEY,
       Authorization: 'Bearer ' + token,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ vista })
+    body: JSON.stringify(argumentos)
   });
   if (r.status === 401 || r.status === 403) { salir(); throw new Error('sesión caducada'); }
-  if (!r.ok) throw new Error(vista + ': ' + r.status + ' ' + await r.text());
+  if (!r.ok) throw new Error(r.status + ' ' + await r.text());
   return r.json();
 }
+
+/*  La seccion «Tótems» (totems.js): pide sus numeros a Supabase ella sola,
+ *  cuando se abre o cambia el rango, con esta misma sesion. */
+const totems = crearTotems(rpc);
 
 /**
  * Igual que leer(), pero una vista que todavia no existe no tumba el panel
@@ -249,6 +260,7 @@ function aplicarRango(atajo) {
   // nada de lo de esta tarde.
   rango.desde = d ? new Date(d + 'T00:00:00').getTime() : null;
   rango.hasta = h ? new Date(h + 'T23:59:59.999').getTime() : null;
+  totems.fechas(rango.desde, rango.hasta);
   $('atajos').querySelectorAll('.atajo').forEach(b =>
     b.classList.toggle('is-on', atajo ? b.dataset.atajo === atajo
                                       : (!d && !h && b.dataset.atajo === 'todo')));
@@ -259,6 +271,7 @@ function aplicarRango(atajo) {
 
 const SECCIONES = [
   { id: 'resumen',     txt: 'Resumen' },
+  { id: 'totems',      txt: 'Tótems' },
   { id: 'personas',    txt: 'Personas',    n: () => datos.personas?.length },
   { id: 'comentarios', txt: 'Comentarios', n: () => mostrado.comentarios?.length },
   { id: 'perfumes',    txt: 'Perfumes',    n: () => datos.perfumes?.length },
@@ -284,6 +297,7 @@ function irA(id) {
   const s = SECCIONES.find(x => x.id === id);
   $('tituloSec').textContent = s ? s.txt : id;
   document.querySelectorAll('.sec').forEach(n => { n.hidden = n.dataset.sec !== id; });
+  totems.ver(id === 'totems');
   $('nav').querySelectorAll('.nav-item').forEach(b =>
     b.classList.toggle('is-on', b.dataset.sec === id));
   $('lado').classList.remove('abierta');
@@ -791,6 +805,7 @@ $('reloadBtn').addEventListener('click', async () => {
   b.disabled = true;
   b.textContent = 'Actualizando…';
   try { await cargar(); } catch (e) { console.error(e); }
+  totems.recargar();
   b.disabled = false;
   b.textContent = 'Actualizar';
 });

@@ -35,7 +35,10 @@ como pagina escondida de la tienda:
                                         ni footer de la tienda y sin su CSS
   sections/cache-telemetria.liquid      el marcado de admin.html
   templates/page.telemetria.json        la pagina que usa ese layout
-  assets/cache-telemetria.js / .css     admin.js + tabla.js, tokens + admin.css
+  assets/cache-telemetria.js / .css     admin.js + tabla.js + totems.js (con
+                                        recursos, vitrinas, idioma, questions
+                                        y paginar), tokens + admin.css +
+                                        totems.css
 
 Y el ADMIN EN VIVO (vivo.html), otra pagina escondida y aparte de la
 Telemetria: quien esta haciendo el Match en los tótems de la tienda, en vivo.
@@ -61,16 +64,13 @@ la plantilla alternativa de la del Match, /pages/match?view=mapa&m=<token>.
   assets/cm-qr.js                       qrcode-generator (MIT), para el QR del
                                         tótem: ui.js lo pide al abrir el plano
 
-Y la TELEMETRIA DE LOS TÓTEMS (totems.html), aparte de la de la web: pocos
-numeros, solo de los tótems. Plantilla alternativa de la Telemetria,
-/pages/telemetria?view=totems, sin crear otra pagina en Shopify.
+Y la vieja TELEMETRIA DE LOS TÓTEMS, /pages/telemetria?view=totems. Desde
+nov. 2026 es la seccion «Tótems» de la Telemetria; la plantilla alternativa
+se queda solo para mandar ahi a quien la tenga guardada:
 
-  layout/cm-totems.liquid               pagina entera, como la del admin
-  sections/cache-totems.liquid          el marcado de totems.html
+  layout/cm-totems.liquid               una pagina que redirige
+  sections/cache-totems.liquid          el enlace, por si no hay JavaScript
   templates/page.totems.json            la plantilla alternativa (?view=totems)
-  assets/cache-totems.js / .css         totems.js (con recursos, vitrinas,
-                                        idioma y questions) y tokens +
-                                        vivo.css + totems.css
 
 Las dos van con layout propio y no dentro del theme como el Match porque son
 herramientas de trabajo, no parte de la tienda. La de la Telemetria:
@@ -378,7 +378,8 @@ def seccion_totem(seccion):
     return seccion
 
 
-TELEMETRIA_MODULOS = ["tabla.js", "admin.js"]
+TELEMETRIA_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "questions.js", "paginar.js",
+                      "tabla.js", "totems.js", "admin.js"]
 
 
 def construir_js_telemetria():
@@ -396,7 +397,7 @@ def construir_js_telemetria():
 
 def construir_css_telemetria():
     """Sin encerrar: la Telemetria tiene la pagina para ella sola."""
-    css = leer("assets", "css", "tokens.css") + "\n" + leer("assets", "css", "admin.css")
+    css = "\n".join(leer("assets", "css", f) for f in ("tokens.css", "admin.css", "totems.css"))
     css = re.sub(r"url\(\s*(['\"]?)\.\./([^'\")]+)\1\s*\)",
                  lambda m: f"url('{aplanar_ruta('assets/' + m.group(2))}')", css)
     return ("/* Generado por scripts/build-shopify.py desde assets/css/ del repo cach-match.\n"
@@ -445,6 +446,20 @@ SECCION_TELEMETRIA = """{%- comment -%}
   Solo tiene sentido dentro de templates/page.telemetria.json, que la pone en
   su propio layout (layout/cm-telemetria.liquid).
 {%- endcomment -%}
+{%- liquid
+  assign base = 'cache-telemetria.js' | asset_url | split: '/cdn/' | last | prepend: '/cdn/' | split: 'cache-telemetria.js' | first
+  assign url_catalogo = 'cm-catalogo.json' | asset_url | split: '/cdn/' | last | prepend: '/cdn/'
+-%}
+<script>
+  /* Lo que la seccion Tótems (totems.js) necesita de la tienda: de donde
+     sacar el catalogo (fotos y vitrinas) y que las preguntas salgan en
+     español. */
+  window.CACHE_MATCH = {
+    base: {{ base | json }},
+    datos: { 'data/catalog.json': {{ url_catalogo | json }} },
+    idioma: 'es'
+  };
+</script>
 __CUERPO__
 
 {% schema %}
@@ -572,48 +587,41 @@ PAGINA_ADMIN = """{
 """
 
 
-TOTEMS_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "questions.js", "paginar.js", "totems.js"]
+LAYOUT_TOTEMS = """<!doctype html>
+{%- comment -%}
+  La vieja telemetria de los tótems (?view=totems). Desde nov. 2026 es la
+  seccion «Tótems» de la Telemetria: esto solo manda alli.
+  GENERADO por scripts/build-shopify.py en el repo cach-match: no editar aqui.
+{%- endcomment -%}
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Caché Match · Tótems</title>
+  <script>location.replace('{{ page.url }}#totems');</script>
+  {{ content_for_header }}
+</head>
+<body>
+  {{ content_for_layout }}
+</body>
+</html>
+"""
 
+SECCION_TOTEMS = """{%- comment -%}
+  La vieja telemetria de los tótems: el enlace a su sitio nuevo, por si no
+  hay JavaScript (layout/cm-totems.liquid redirige solo).
+  GENERADO por scripts/build-shopify.py en el repo cach-match: no editar aqui.
+{%- endcomment -%}
+<p style="font-family: sans-serif; padding: 2rem">Los números de los tótems están ahora en la
+  <a href="{{ page.url }}#totems">Telemetría, sección Tótems</a>.</p>
 
-def construir_js_totems():
-    sa = standalone()
-    partes = []
-    for nombre in TOTEMS_MODULOS:
-        codigo, _ = sa.strip_modules(leer("assets", "js", nombre))
-        partes.append(f"/* ===== {nombre} ===== */\n{codigo}")
-    js = "\n\n".join(partes)
-    sa.check_no_redeclarations(js)
-    return ("/* Generado por scripts/build-shopify.py desde assets/js/ del repo cach-match.\n"
-            "   No editar aqui: se sobrescribe en cada armado. */\n"
-            "(() => {\n'use strict';\n" + js + "\n})();\n")
-
-
-def construir_css_totems():
-    css = "\n".join(leer("assets", "css", f) for f in ("tokens.css", "vivo.css", "totems.css"))
-    css = re.sub(r"url\(\s*(['\"]?)\.\./([^'\")]+)\1\s*\)",
-                 lambda m: f"url('{aplanar_ruta('assets/' + m.group(2))}')", css)
-    return ("/* Generado por scripts/build-shopify.py desde assets/css/ del repo cach-match.\n"
-            "   No editar aqui: se sobrescribe en cada armado. */\n" + css)
-
-
-def cuerpo_totems():
-    html = leer("totems.html")
-    i = html.index("<!-- ------------------------------------------------------------- entrada -->")
-    j = html.index('<script src="assets/vendor/')
-    return html[i:j].rstrip()
-
-
-LAYOUT_TOTEMS = LAYOUT_ADMIN.replace("El admin en vivo del Caché Match: quien esta haciendo el Match en los\n  tótems de la tienda. Aparte de la Telemetria.",
-                                     "La telemetria de los tótems del Caché Match: pocos numeros, solo de los\n  tótems. Aparte de la Telemetria de la web.") \
-    .replace("Caché Match · Admin en vivo", "Caché Match · Tótems") \
-    .replace("cache-admin.css", "cache-totems.css").replace("cache-admin.js", "cache-totems.js")
-
-SECCION_TOTEMS = SECCION_ADMIN.replace("El admin en vivo del Caché Match (vivo.html).", "La telemetria de los tótems (totems.html).") \
-    .replace("templates/page.admin.json", "templates/page.totems.json") \
-    .replace("layout/cm-admin.liquid", "layout/cm-totems.liquid") \
-    .replace("cache-admin.js", "cache-totems.js") \
-    .replace("Lo que vivo.js necesita", "Lo que totems.js necesita") \
-    .replace('"name": "Admin en vivo"', '"name": "Telemetría de tótems"')
+{% schema %}
+{
+  "name": "Telemetría de tótems",
+  "settings": []
+}
+{% endschema %}
+"""
 
 PAGINA_TOTEMS = """{
   "layout": "cm-totems",
@@ -975,10 +983,8 @@ def main():
     poner("sections/cache-admin.liquid", SECCION_ADMIN.replace("__CUERPO__", cuerpo_admin()))
     if not os.path.exists(os.path.join(THEME, "templates", "page.admin.json")):
         poner("templates/page.admin.json", PAGINA_ADMIN)
-    poner("assets/cache-totems.js", construir_js_totems())
-    poner("assets/cache-totems.css", construir_css_totems())
     poner("layout/cm-totems.liquid", LAYOUT_TOTEMS)
-    poner("sections/cache-totems.liquid", SECCION_TOTEMS.replace("__CUERPO__", cuerpo_totems()))
+    poner("sections/cache-totems.liquid", SECCION_TOTEMS)
     if not os.path.exists(os.path.join(THEME, "templates", "page.totems.json")):
         poner("templates/page.totems.json", PAGINA_TOTEMS)
     poner("assets/cache-mapa.js", construir_js_llevar())
