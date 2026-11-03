@@ -1505,7 +1505,9 @@ function renderResult(orden, opts = {}) {
       answers: { ...state.answers },
       answered_count: Object.keys(state.answers).length,
       skipped_keys: QUESTIONS.filter(q => state.answers[q.key] === undefined).map(q => q.key),
-      top_sku: top.sku ?? null,
+      // El frasco que se enseño (otro tamaño si el del catalogo se agoto),
+      // como el nombre y el precio de esta misma fila: ver tienda.js.
+      top_sku: top.skuTienda ?? top.sku ?? null,
       top_brand: top.brand ?? null,
       top_model: top.model ?? null,
       top_name: cleanName(top),
@@ -1516,7 +1518,7 @@ function renderResult(orden, opts = {}) {
       top_price: top.salePrice ?? null,
       top_rating: top.rating ?? null,
       alternatives: rest.map(p => ({
-        sku: p.sku, name: cleanName(p), brand: p.brand, score: p.score, price: p.salePrice
+        sku: p.skuTienda ?? p.sku, name: cleanName(p), brand: p.brand, score: p.score, price: p.salePrice
       })),
       candidates_cache: evaluated,
       quiz_ms: quizT0 ? Date.now() - quizT0 : null

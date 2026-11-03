@@ -9,7 +9,10 @@
  *   1. Disponible y precio de cada perfume, de los que ya conocemos.
  *   2. Lo que se quito de la tienda deja de competir.
  *   3. Si el tamaño que el catalogo eligio se agoto y otro sigue a la venta,
- *      se enseña el otro (`hermanos`, ver una_por_perfume en el armado).
+ *      se enseña el otro (`hermanos`, ver una_por_perfume en el armado). El
+ *      SKU del frasco que se enseña va en `skuTienda`: es el que se anota en
+ *      la telemetria, para que el asesor le ponga al cliente ese frasco y no
+ *      el agotado. `sku` sigue siendo el del perfume (votos, comentarios).
  *   4. Lo que entro DESPUES del armado se arma aqui con la descripcion del
  *      producto, que en el 81% de la tienda trae "Main accords / Top notes /
  *      Middle notes / Base notes". Medido contra Fragrantica, el primer
@@ -51,7 +54,7 @@ function raizDeTienda(cfg) {
   return String(cfg.raiz || '/').replace(/\/?$/, '/');
 }
 
-/** Lo que hay ahora mismo en la tienda: handle -> {a, p, c, t}. */
+/** Lo que hay ahora mismo en la tienda: handle -> {a, p, c, t, s}. */
 async function leerTienda(cfg) {
   const url = n => cfg.tienda + (cfg.tienda.includes('?') ? '&' : '?') + 'page=' + n;
   const pagina = async n => {
@@ -79,7 +82,12 @@ function alDia(p, vivos) {
     q.available = !!v.a;
     q.salePrice = v.p / 100;
     q.listPrice = (v.c || v.p) / 100;
-    if (h) { q.url = TIENDA_URL + h; if (v.t) q.model = v.t; }
+    if (h) {
+      q.url = TIENDA_URL + h;
+      if (v.t) q.model = v.t;
+      // Sin el "CP_" de Shopify, como los SKU del catalogo.
+      if (v.s) q.skuTienda = String(v.s).replace(/^CP_/i, '');
+    }
   };
   if (propio) poner(null, propio);
   if (!propio || !propio.a) {

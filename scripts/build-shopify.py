@@ -905,13 +905,13 @@ DATOS_TIENDA = """{%- layout none -%}
 
   Se pide como /collections/all?view=cm-datos&page=N. Existe porque
   /products.json trae la descripcion entera de cada producto y pesaba unos
-  470 KB por visita; esto trae solo handle, disponible, precio y titulo.
+  470 KB por visita; esto trae solo handle, disponible, precio, titulo y SKU.
   Precios en centavos, como los da Liquid.
 {%- endcomment -%}
 {%- paginate collection.products by 250 -%}
 {"pagina":{{ paginate.current_page | json }},"paginas":{{ paginate.pages | json }},"productos":[
 {%- for p in collection.products -%}
-{"h":{{ p.handle | json }},"a":{{ p.available | json }},"p":{{ p.price | json }},"c":{{ p.compare_at_price | default: 0 | json }},"t":{{ p.title | json }}}{%- unless forloop.last -%},{%- endunless -%}
+{"h":{{ p.handle | json }},"a":{{ p.available | json }},"p":{{ p.price | json }},"c":{{ p.compare_at_price | default: 0 | json }},"t":{{ p.title | json }},"s":{{ p.selected_or_first_available_variant.sku | json }}}{%- unless forloop.last -%},{%- endunless -%}
 {%- endfor -%}
 ]}
 {%- endpaginate -%}
