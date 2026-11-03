@@ -12,6 +12,8 @@
 --   cm_votes     las estrellas
 --   cm_comments  lo que escribieron
 --   cm_mapas     los QR del mapa para llevar
+-- y, desde 20_atencion.sql, cm_atencion (quien atiende a quien), que apunta
+-- a cm_sessions: sin ella en la lista, Postgres no deja vaciar cm_sessions.
 -- Las tablas, las funciones, las politicas y las vistas se quedan: solo se
 -- vacian. Los contadores (id) vuelven a 1.
 --
@@ -47,6 +49,7 @@ truncate table
   public.cm_votes,
   public.cm_comments,
   public.cm_mapas,
+  public.cm_atencion,
   public.cm_sessions
 restart identity;
 commit;
