@@ -22,6 +22,13 @@ eso la regla es estricta:
     Fragrantica (con tolerancia a erratas de una letra).
   - Lo que Fragrantica tenga de mas solo puede ser relleno ("for men",
     "pour homme", el nombre de la marca) o, como mucho, una palabra.
+  - La concentracion cuenta: "Sauvage" EDT, "Sauvage Eau de Parfum" y
+    "Sauvage Parfum" son tres perfumes, y "Eau Sauvage" otro. Entre los que
+    casan igual de bien y son del genero del producto gana el de su
+    concentracion; el nombre sin concentracion es la version base (en los de
+    diseñador, la EDT). "Elixir" cuenta como concentracion y como palabra.
+  - Una errata solo se perdona si no hay otro que case sin ella: "Ajwad" no
+    es "Ajwaa", ni "Yummy" es "Gummy".
   - Entre empatados gana el del genero del producto y luego el mas votado.
 
 Lo que no pasa queda sin ficha y se lista al final. Los errores que se vean
@@ -104,9 +111,41 @@ RELLENO_TIENDA = re.compile(
     r"spray|new|limited edition|edition)\b", re.I)
 
 # Palabras que Fragrantica añade y que no distinguen un perfume de otro.
+# "Eau" no: "Eau Sauvage" no es "Sauvage" (la de "Eau de Parfum" se quita
+# antes, con la concentracion).
 RELLENO = set("""for men women man woman him her he she pour homme femme hombre mujer
-unisex the de la le el di eau toilette parfum cologne edp edt spray and by
+unisex the de la le el di toilette parfum cologne edp edt spray and by
 uomo donna ck ch dkny""".split())
+
+# La concentracion, del titulo de la tienda y del nombre de Fragrantica. El
+# orden importa: "Le Parfum Edp" es Le Parfum y "Extrait de Parfum", extrait.
+CONCENTRACION = [
+    ("elixir", r"\belixir\b"),
+    ("extrait", r"\bextrait\b"),
+    ("le parfum", r"\ble parfum\b"),
+    ("edp", r"\b(edp|eau de parfum)\b"),
+    ("edt", r"\b(edt|eau de toilette)\b"),
+    ("edc", r"\b(edc|eau de cologne)\b"),
+    ("parfum", r"\b(parfum|perfume)\b"),
+]
+CONC_FRAGRANTICA = re.compile(r"\b(extrait de parfum|eau de parfum|eau de toilette|"
+                              r"eau de cologne|le parfum|extrait|parfum)\b")
+
+
+def concentracion(t):
+    t = norm(t)
+    return next((c for c, rx in CONCENTRACION if re.search(rx, t)), None)
+
+
+def castigo_conc(tienda, ficha):
+    """0 si la ficha es de la concentracion del producto, 2 si es de otra. La
+    ficha sin concentracion es la base: vale para una EDT y es segunda opcion
+    para las demas."""
+    if not tienda or ficha == tienda:
+        return 0
+    if ficha is None:
+        return 0 if tienda == "edt" else 1
+    return 2
 
 # Palabras que la tienda pone y Fragrantica no: si faltan en la ficha, se
 # perdona (con un punto de castigo, para preferir la ficha que si las tenga).
@@ -181,7 +220,10 @@ def puntuar(q, c):
     utiles = [x for x in sobra if x not in RELLENO]
     if len(utiles) > 1:
         return None
-    return len(utiles) * 10 + len(sobra) + len(falta)
+    # cada palabra que solo casa por una errata cuenta, para que gane el exacto
+    erratas = sum(1 for x in q if not any(SINONIMOS.get(x, x) == SINONIMOS.get(y, y) for y in c)
+                  and any(igual(x, y) for y in c))
+    return len(utiles) * 10 + len(sobra) + len(falta) + erratas
 
 
 GENERO = {"Men": "male", "Women": "female", "Unisex": "unisex"}
@@ -191,7 +233,8 @@ def leer_volcado(path):
     por_marca = defaultdict(list)
     for r in csv.DictReader(open(path, encoding="utf-8", newline="")):
         marca = norm(r["brand"])
-        nombre = [w for w in norm(r["name"]).split()]
+        r["conc"] = concentracion(r["name"])
+        nombre = [w for w in CONC_FRAGRANTICA.sub(" ", norm(r["name"])).split()] or norm(r["name"]).split()
         # quitar la marca si Fragrantica la repite en el nombre
         mw = marca.split()
         if nombre[:len(mw)] == mw:
@@ -264,6 +307,7 @@ def main():
         q = [w for w in q if w not in de_marca] or q
         q = [w for w in q if w not in SUBLINEAS.get(norm(p["vendor"]), ())] or q
         genero = GENERO.get(p["type"])
+        conc = concentracion(p["title"])
         mejor = None
         for m in marcas:
             for nombre, r in por_marca.get(norm(m), []):
@@ -271,7 +315,7 @@ def main():
                 if s is None:
                     continue
                 votos = int(r["vote_count"] or 0)
-                clave = (s, 0 if r["gender"] == genero else 1, -votos)
+                clave = (s, 0 if r["gender"] == genero else 1, castigo_conc(conc, r["conc"]), -votos)
                 if not mejor or clave < mejor[0]:
                     mejor = (clave, r)
         if mejor:
