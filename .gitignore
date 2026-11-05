@@ -4,9 +4,9 @@
 *.pem
 *.key
 
-# El .mcp.json SÍ se puede commitear: el token va por variable de entorno,
-# nunca escrito en el archivo. Si alguna vez aparece un "sbp_" ahí dentro,
-# es un error: sacalo y revoca el token.
+# Conexion local a Supabase (MCP): ya no se usa, va por el conector de
+# claude.ai. Si alguien la vuelve a crear, que no se suba.
+.mcp.json
 
 # Artefactos generados — se reconstruyen con los scripts
 cache-match.html
@@ -18,7 +18,8 @@ cache-match.html
 Thumbs.db
 desktop.ini
 
-# Token de Vercel para scripts/deploy-vercel.sh — nunca al repositorio
+# Vercel ya no sirve el Match (vive en el theme de Shopify). Se deja el
+# filtro por si queda un token viejo suelto en alguna copia.
 .vercel-token
 .vercel/
 
