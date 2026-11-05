@@ -25,7 +25,9 @@
  */
 
 import { crearTabla, esc } from './tabla.js';
-import { crearTotems } from './totems.js';
+import { crearTotems, TOT_INICIO } from './totems.js';
+import { crearExcel } from './excel.js';
+import { PREGUNTAS_ES } from './questions.js';
 
 const SUPABASE_URL = 'https://rlutyrmhinpshuevjkqp.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsdXR5cm1oaW5wc2h1ZXZqa3FwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDEyNTMsImV4cCI6MjEwODYxNzI1M30.zZozFUn55YScPdmVTv_9zXO-zOc8x9iqlCxSuTmbtSY';
@@ -694,79 +696,235 @@ function pintarAbandono() {
 
 /* -------------------------------------------------------------- descarga */
 
-/**
- * Una celda de CSV.
+/*
+ * La descarga es un Excel con pestañas (excel.js): una que explica todo, el
+ * resumen de los tótems, y los resultados y las pasadas por separado de los
+ * tótems y de la web, mas los comentarios. Baja lo que se esta viendo: el
+ * mismo rango de fechas que el panel.
  *
- * Se entrecomilla SIEMPRE, no solo cuando parece hacer falta. Los comentarios
- * traen comas, saltos de linea y comillas —es texto que escribe la gente— y
- * decidir caso por caso es justo donde se cuela el que rompe la tabla entera.
+ * Las vistas del panel no dicen si una pasada fue en un tótem o en la web.
+ * La cuenta del admin si puede leer las tablas (cm_sessions trae el tótem,
+ * cm_matches la pasada de cada resultado), asi que se cruzan aqui al
+ * descargar, de mil en mil filas, que es el tope de cada peticion.
  */
-function celda(v) {
-  if (v === null || v === undefined) return '""';
-  const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
-  return '"' + s.replace(/"/g, '""') + '"';
+async function leerTabla(tabla, columnas, orden) {
+  const filas = [];
+  for (let desde = 0; ; desde += 1000) {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${tabla}?select=${columnas}&order=${orden}`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token, Range: `${desde}-${desde + 999}`, 'Range-Unit': 'items' }
+    });
+    if (r.status === 401 || r.status === 403) { salir(); throw new Error('sesión caducada'); }
+    if (!r.ok) throw new Error(tabla + ': ' + r.status);
+    const parte = await r.json();
+    filas.push(...parte);
+    if (parte.length < 1000) return filas;
+  }
 }
 
-/**
- * La descarga: una fila por match, con todo lo que se sabe de el ya cruzado.
- *
- * Se cruza aqui y no en SQL porque el panel ya tiene las vistas cargadas, y
- * sobre todo porque asi baja exactamente lo que se esta viendo: el mismo rango
- * de fechas, sin tener que explicar por que el archivo trae otra cosa que la
- * pantalla.
- */
-function descargarCsv() {
-  const porMatch = new Map();
-  for (const c of (mostrado.comentarios || [])) {
-    if (!c.match_id) continue;
-    // Varias personas pueden comentar el mismo resultado si se comparte el
-    // enlace: se juntan en vez de que el ultimo pise a los demas.
-    porMatch.set(c.match_id, [...(porMatch.get(c.match_id) || []), c.texto]);
-  }
+/** «2026-11-04 18:21», en la hora de quien descarga: se ordena bien como texto. */
+const cuandoXl = v => v ? new Date(v).toLocaleString('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+const numXl = v => v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
 
-  const cols = [
-    ['fecha',        m => m.created_at],
-    ['persona',      m => m.persona],
-    ['perfume',      m => m.perfume],
-    ['marca',        m => m.marca],
-    ['sku',          m => m.sku],
-    ['afinidad_pct', m => m.afinidad],
-    ['precio',       m => m.precio],
-    ['estrellas',    m => m.estrellas],
-    ['comentario',   m => (porMatch.get(m.match_id) || []).join(' | ')],
-    ['motivo',       m => m.motivo],
-    ['intento',      m => m.intento],
-    ['segundos',     m => m.segundos],
-    ['evaluados',    m => m.evaluados],
-    ['dispositivo',  m => m.dispositivo],
-    ['ip',           m => m.ip],
-    ['pais',         m => m.pais],
-    ...Object.keys(DIM_ES).map(k => [k, m => m[k]])
-  ];
+/** La respuesta en palabras: «women» es «Mujer», ["no-dulce"] es «Lo muy dulce». */
+const OPCIONES = new Map(PREGUNTAS_ES.map(q => [q.key, new Map((q.options || []).map(o => [o.value, o.label || o.title || o.value]))]));
+function respuestaXl(clave, valor) {
+  if (valor === null || valor === undefined || valor === '') return '';
+  const lista = Array.isArray(valor) ? valor : [valor];
+  return lista.map(v => OPCIONES.get(clave)?.get(v) || v).join(', ');
+}
 
-  const filas = [cols.map(c => celda(c[0])).join(',')];
-  for (const m of (mostrado.matches || [])) {
-    filas.push(cols.map(([, f]) => celda(f(m))).join(','));
-  }
+const MOTIVOS = {
+  initial: 'Primer resultado', edit: 'Cambió una respuesta',
+  promote: 'Eligió otra de las opciones', shared_link: 'Abrió un link compartido'
+};
 
-  /*  El BOM del principio es para Excel: sin el abre el CSV en la codificacion
-   *  del sistema y los acentos salen rotos —"Caché" se lee "CachÃ©"— justo en
-   *  las columnas de texto que mas se miran. */
-  const blob = new Blob(['﻿' + filas.join('\r\n')],
-    { type: 'text/csv;charset=utf-8' });
-
-  const trozo = (rango.desde || rango.hasta)
-    ? `${$('desde').value || 'inicio'}_a_${$('hasta').value || 'hoy'}`
-    : 'todo';
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `cache-match_${trozo}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-
+async function descargarExcel() {
   const b = $('csvBtn');
-  b.textContent = `${filas.length - 1} filas ✓`;
-  setTimeout(() => { b.textContent = 'Descargar CSV'; }, 2200);
+  b.disabled = true;
+  b.textContent = 'Preparando…';
+  try {
+    const desde = rango.desde ? new Date(rango.desde) : new Date(TOT_INICIO);
+    const hasta = rango.hasta ? new Date(Math.min(rango.hasta, Date.now() + 60000)) : new Date(Date.now() + 60000);
+    const [sesTablas, matTablas, totem] = await Promise.all([
+      leerTabla('cm_sessions', 'id,totem', 'id'),
+      leerTabla('cm_matches', 'id,session_id,client_id', 'id'),
+      rpc('cm_totem_datos', { p_desde: desde.toISOString(), p_hasta: hasta.toISOString(), p_totem: null })
+    ]);
+    const totemDe = new Map(sesTablas.map(x => [x.id, x.totem || '']));
+    const sesionDeMatch = new Map(matTablas.map(x => [x.id, x.session_id]));
+    const sesionDeCliente = new Map(matTablas.map(x => [x.client_id, x.session_id]));
+    const tot = id => totemDe.get(id) || '';
+
+    const matches = (mostrado.matches || []).map(m => ({ ...m, _totem: tot(sesionDeMatch.get(m.id)) }));
+    const sesiones = (mostrado.sesiones || []).map(x => ({ ...x, _totem: tot(x.id) }));
+    const comentarios = (mostrado.comentarios || []).map(c => ({ ...c, _totem: tot(sesionDeCliente.get(c.match_id)) }));
+    const comentPorMatch = new Map();
+    for (const c of comentarios) if (c.match_id) comentPorMatch.set(c.match_id, [...(comentPorMatch.get(c.match_id) || []), c.texto]);
+
+    const fechasTxt = (rango.desde || rango.hasta)
+      ? `del ${$('desde').value || 'inicio'} al ${$('hasta').value || 'hoy'}`
+      : 'todo, desde que hay datos';
+    const E = v => ({ v, estilo: 'encabezado' }), S = v => ({ v, estilo: 'seccion' }), N = v => ({ v, estilo: 'nota' });
+
+    /* --- resultados (uno por match) */
+    const colsMatch = conTotem => [
+      ['Fecha', 17, m => cuandoXl(m.created_at)],
+      ['Persona', 16, m => m.persona || ''],
+      ...(conTotem ? [['Tótem', 12, m => m._totem]] : []),
+      ['Perfume', 28, m => m.perfume || ''],
+      ['Marca', 18, m => m.marca || ''],
+      ['SKU', 24, m => m.sku || ''],
+      ['Afinidad (%)', 11, m => numXl(m.afinidad)],
+      ['Precio (USD)', 11, m => numXl(m.precio)],
+      ['Estrellas', 9, m => numXl(m.estrellas)],
+      ['Comentario', 36, m => (comentPorMatch.get(m.match_id) || []).join(' | ') || m.comentario || ''],
+      ['Otras opciones', 48, m => (m.alternativas || []).map(o => `${o.name || o.sku}${o.brand ? ' (' + o.brand + ')' : ''}${o.score != null ? ' ' + o.score + '%' : ''}`).join(' · ')],
+      ['Cómo llegó', 22, m => MOTIVOS[m.motivo] || m.motivo || ''],
+      ['Intento', 8, m => numXl(m.intento)],
+      ['Segundos', 9, m => numXl(m.segundos)],
+      ['Perfumes evaluados', 11, m => numXl(m.evaluados)],
+      ...PREGUNTAS_ES.map(q => [q.eyebrow, 18, m => respuestaXl(q.key, m.respuestas?.[q.key] ?? m[q.key])]),
+      ['Dispositivo', 11, m => m.dispositivo || ''],
+      ['País', 6, m => m.pais || ''],
+      ['IP', 15, m => m.ip || '']
+    ];
+    const hojaMatches = (nombre, lista, conTotem) => {
+      const cols = colsMatch(conTotem);
+      return { nombre, fijar: 1, anchos: cols.map(c => c[1]),
+        filas: [cols.map(c => E(c[0])), ...lista.map(m => cols.map(c => c[2](m)))] };
+    };
+
+    /* --- pasadas (una por persona que abrió el Match, terminara o no) */
+    const colsPasada = conTotem => [
+      ['Fecha', 17, x => cuandoXl(x.created_at)],
+      ['Persona', 16, x => x.persona || ''],
+      ...(conTotem ? [['Tótem', 12, x => x._totem]] : []),
+      ['Estado', 16, x => ESTADOS[x.estado] || x.estado || ''],
+      ['Llegó hasta la pregunta', 12, x => numXl(x.paso_alcanzado)],
+      ['Última pregunta', 18, x => PREGUNTAS_ES.find(q => q.key === x.ultima_pregunta)?.eyebrow || x.ultima_pregunta || ''],
+      ['Perfume que le salió', 28, x => x.perfume || ''],
+      ['Estrellas', 9, x => numXl(x.estrellas)],
+      ['Dispositivo', 11, x => x.dispositivo || '']
+    ];
+    const hojaPasadas = (nombre, lista, conTotem) => {
+      const cols = colsPasada(conTotem);
+      return { nombre, fijar: 1, anchos: cols.map(c => c[1]),
+        filas: [cols.map(c => E(c[0])), ...lista.map(x => cols.map(c => c[2](x)))] };
+    };
+
+    const esTotem = x => !!x._totem;
+    const mT = matches.filter(esTotem), mW = matches.filter(x => !esTotem(x));
+    const sT = sesiones.filter(esTotem), sW = sesiones.filter(x => !esTotem(x));
+    const cT = comentarios.filter(esTotem), cW = comentarios.filter(x => !esTotem(x));
+    const cuenta = (lista, f) => lista.filter(f).length;
+
+    /* --- léeme */
+    const filaResumen = (etq, t, w) => [etq, t, w, t + w];
+    const leeme = {
+      nombre: 'Léeme', anchos: [30, 14, 14, 14, 60],
+      filas: [
+        [{ v: 'Caché Match · Telemetría', estilo: 'titulo' }],
+        [N(`Fechas: ${fechasTxt}. Descargado el ${cuandoXl(new Date())}. Las horas son las de esta computadora.`)],
+        [],
+        [S('Resumen')],
+        [E(''), E('Tótems'), E('Web'), E('Total')],
+        filaResumen('Pasadas (abrieron el Match)', sT.length, sW.length),
+        filaResumen('Terminaron', cuenta(sT, x => x.estado === 'completo'), cuenta(sW, x => x.estado === 'completo')),
+        filaResumen('Lo dejaron a medias', cuenta(sT, x => x.estado === 'abandono'), cuenta(sW, x => x.estado === 'abandono')),
+        filaResumen('Resultados mostrados', mT.length, mW.length),
+        filaResumen('Con estrellas', cuenta(mT, x => x.estrellas != null), cuenta(mW, x => x.estrellas != null)),
+        filaResumen('Comentarios', cT.length, cW.length),
+        [],
+        [S('Qué hay en cada pestaña')],
+        [E('Pestaña'), E('Qué tiene')],
+        ['Tótems · resumen', 'Lo mismo que la sección Tótems: del tótem a la compra, por tótem, los perfumes que más salen, por día y hasta qué pregunta llega la gente.'],
+        ['Tótems · resultados', 'Un renglón por cada resultado que se enseñó en un tótem: el perfume, sus otras opciones y lo que respondió la persona.'],
+        ['Tótems · pasadas', 'Un renglón por cada persona que empezó en un tótem, haya terminado o no.'],
+        ['Web · resultados', 'Igual que en los tótems, pero de quien hizo el Match en la página web.'],
+        ['Web · pasadas', 'Igual que en los tótems, pero de la web.'],
+        ['Comentarios', 'Lo que la gente escribió sobre su resultado, con su perfume y de dónde vino.'],
+        [],
+        [S('Qué significa cada columna')],
+        [E('Columna'), E('Qué significa')],
+        ['Afinidad (%)', 'Qué tanto encaja el perfume con lo que respondió la persona, según el Match.'],
+        ['Otras opciones', 'Los otros 3 perfumes que se le propusieron, con su afinidad.'],
+        ['Cómo llegó', 'Primer resultado; si cambió una respuesta; si eligió otra de las opciones; o si abrió un link compartido.'],
+        ['Intento', 'Cuántas veces vio un resultado en esa misma pasada (1 es la primera).'],
+        ['Segundos', 'Lo que tardó en responder las preguntas.'],
+        ['Perfumes evaluados', 'Cuántos perfumes del catálogo comparó el Match para elegir.'],
+        ['Estado', 'Terminó: vio su perfume. Lo dejó a medias: se fue en una pregunta. No empezó: abrió el Match y no respondió.'],
+        ['Para quién, Momento… Lo que no', 'Lo que respondió en cada pregunta, con las palabras que vio en pantalla.'],
+        ['Tótem', 'El tótem donde se hizo (entrada, etc.). En la web va vacío.']
+      ]
+    };
+
+    /* --- tótems · resumen */
+    const t = totem || {};
+    const pc = (a, b) => b ? Math.round(100 * a / b) : 0;
+    const vistas = new Map((t.preguntas || []).map(x => [x.paso, x.n]));
+    const resumenTotem = {
+      nombre: 'Tótems · resumen', anchos: [30, 26, 18, 26, 12],
+      filas: [
+        [{ v: 'Tótems', estilo: 'titulo' }],
+        [N(`Fechas: ${fechasTxt}. Personas que pusieron su nombre en un tótem.`)],
+        [],
+        [S('Del tótem a la compra')],
+        [E('Paso'), E('Personas'), E('% de los que empezaron')],
+        ['Empezaron el Match', numXl(t.empezaron), 100],
+        ['Terminaron', numXl(t.terminaron), pc(t.terminaron, t.empezaron)],
+        ['Abrieron el mapa', numXl(t.abrieron_mapa), pc(t.abrieron_mapa, t.empezaron)],
+        ['Se llevaron el mapa (escanearon el QR)', numXl(t.escanearon), pc(t.escanearon, t.empezaron)],
+        ['Tocaron comprar', numXl(t.compraron), pc(t.compraron, t.empezaron)],
+        [],
+        [S('Por tótem')],
+        [E('Tótem'), E('Empezaron'), E('Terminaron'), E('% que terminó')],
+        ...(t.totems || []).map(x => [x.totem, numXl(x.empezaron), numXl(x.terminaron), pc(x.terminaron, x.empezaron)]),
+        [],
+        [S('Los perfumes que más salen')],
+        [E('Perfume'), E('Marca'), E('SKU'), E('Veces')],
+        ...(t.perfumes || []).map(x => [x.nombre || x.sku, x.marca || '', x.sku || '', numXl(x.n)]),
+        [],
+        [S('Por día')],
+        [E('Día'), E('Personas que empezaron')],
+        ...(t.por_dia || []).map(x => [x.dia, numXl(x.n)]),
+        [],
+        [S('Hasta qué pregunta llega la gente')],
+        [E('Pregunta'), E('Personas que llegaron'), E('% de los que empezaron')],
+        ...PREGUNTAS_ES.map((q, i) => [`${i + 1}. ${q.eyebrow}`, vistas.get(i + 1) || 0, pc(vistas.get(i + 1) || 0, t.empezaron)])
+      ]
+    };
+
+    /* --- comentarios */
+    const hojaComentarios = {
+      nombre: 'Comentarios', fijar: 1, anchos: [17, 16, 12, 28, 18, 9, 60, 6],
+      filas: [
+        [E('Fecha'), E('Persona'), E('Dónde'), E('Perfume'), E('Marca'), E('Estrellas'), E('Comentario'), E('País')],
+        ...comentarios.map(c => [cuandoXl(c.created_at), c.persona || '', c._totem ? 'Tótem ' + c._totem : 'Web',
+          c.perfume || '', c.marca || '', numXl(c.estrellas), c.texto || '', c.pais || ''])
+      ]
+    };
+
+    const libro = crearExcel([
+      leeme, resumenTotem,
+      hojaMatches('Tótems · resultados', mT, true), hojaPasadas('Tótems · pasadas', sT, true),
+      hojaMatches('Web · resultados', mW, false), hojaPasadas('Web · pasadas', sW, false),
+      hojaComentarios
+    ]);
+
+    const trozo = (rango.desde || rango.hasta) ? `${$('desde').value || 'inicio'}_a_${$('hasta').value || 'hoy'}` : 'todo';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(libro);
+    a.download = `cache-match_${trozo}.xlsx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    b.textContent = `${matches.length} resultados ✓`;
+  } catch (e) {
+    console.error(e);
+    b.textContent = 'No se pudo: ' + (e.message || 'error').slice(0, 40);
+  } finally {
+    b.disabled = false;
+    setTimeout(() => { b.textContent = 'Descargar Excel'; }, 2600);
+  }
 }
 
 /* ---------------------------------------------------------------- eventos */
@@ -832,7 +990,7 @@ montarTablas();
   } catch { salir(); }
 })();
 
-$('csvBtn').addEventListener('click', descargarCsv);
+$('csvBtn').addEventListener('click', descargarExcel);
 $('desde').addEventListener('change', () => aplicarRango());
 $('hasta').addEventListener('change', () => aplicarRango());
 montarAtajos();

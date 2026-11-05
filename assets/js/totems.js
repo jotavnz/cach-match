@@ -19,13 +19,13 @@
  * bloque con admin.js (build-shopify.py), y los nombres de aqui (cargar,
  * pintar, barras...) chocarian con los de alla.
  */
-import { QUESTIONS } from './questions.js';
+import { PREGUNTAS_ES } from './questions.js';
 import { recurso } from './recursos.js';
 import { vitrinaDelProducto } from './vitrinas.js';
 import { paginar, controlesPagina } from './paginar.js';
 
 /*  Desde cuando hay tótems: sin rango («Todo»), se empieza aqui. */
-const TOT_INICIO = new Date('2026-10-26T00:00:00');
+export const TOT_INICIO = new Date('2026-10-26T00:00:00');
 
 /**
  * Monta la seccion. `rpc(funcion, argumentos)` llama a una funcion de
@@ -167,14 +167,14 @@ export function crearTotems(rpc) {
     ];
     /*  Hasta que pregunta llega la gente, y donde se va mas. */
     const vistas = new Map((d.preguntas || []).map(x => [x.paso, x.n]));
-    const pregs = QUESTIONS.map((q, i) => ({ etq: `${i + 1}. ${q.eyebrow}`, n: vistas.get(i + 1) || 0 }));
+    const pregs = PREGUNTAS_ES.map((q, i) => ({ etq: `${i + 1}. ${q.eyebrow}`, n: vistas.get(i + 1) || 0 }));
     let peor = -1, caida = 0;
     pregs.forEach((p, i) => {
       const antes = i ? pregs[i - 1].n : d.empezaron;
       if (antes - p.n > caida) { caida = antes - p.n; peor = i; }
     });
     const nota = peor >= 0 && caida > 0
-      ? `<p class="nota">Donde más se van: <b>antes de «${esc(QUESTIONS[peor].eyebrow)}»</b> (${fmt(caida)} ${caida === 1 ? 'persona' : 'personas'}).</p>` : '';
+      ? `<p class="nota">Donde más se van: <b>antes de «${esc(PREGUNTAS_ES[peor].eyebrow)}»</b> (${fmt(caida)} ${caida === 1 ? 'persona' : 'personas'}).</p>` : '';
     return bloque('Hasta dónde llega la gente',
         'De todos los que empezaron, cuántos llegan a cada paso. La barra es la parte del total.',
         `<div class="dos">

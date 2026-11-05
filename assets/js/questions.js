@@ -461,5 +461,7 @@ function traducir() {
 }
 
 export const QUESTIONS = traducir();
+/** Las preguntas siempre en español: la Telemetría solo existe en español, aunque quien la abra haya usado el Match en inglés. */
+export const PREGUNTAS_ES = QUESTIONS_ES;
 export const LABELS = IDIOMA === 'en' ? LABELS_EN : LABELS_ES;
 export const DIMENSION_LABELS = IDIOMA === 'en' ? DIMENSION_LABELS_EN : DIMENSION_LABELS_ES;

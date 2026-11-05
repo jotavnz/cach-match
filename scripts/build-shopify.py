@@ -35,7 +35,7 @@ como pagina escondida de la tienda:
                                         ni footer de la tienda y sin su CSS
   sections/cache-telemetria.liquid      el marcado de admin.html
   templates/page.telemetria.json        la pagina que usa ese layout
-  assets/cache-telemetria.js / .css     admin.js + tabla.js + totems.js (con
+  assets/cache-telemetria.js / .css     admin.js + tabla.js + excel.js + totems.js (con
                                         recursos, vitrinas, idioma, questions
                                         y paginar), tokens + admin.css +
                                         totems.css
@@ -379,7 +379,7 @@ def seccion_totem(seccion):
 
 
 TELEMETRIA_MODULOS = ["recursos.js", "vitrinas.js", "idioma.js", "questions.js", "paginar.js",
-                      "tabla.js", "totems.js", "admin.js"]
+                      "tabla.js", "excel.js", "totems.js", "admin.js"]
 
 
 def construir_js_telemetria():
