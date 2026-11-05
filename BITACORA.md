@@ -2048,3 +2048,20 @@ propio login y a la que solo se llegaba con un botón del admin en vivo.
   Los estados «En espera / Con X» que se habían hecho en él no se subieron
   nunca y se descartaron: viven en el hub. `supabase/20_atencion.sql` se
   queda, porque el hub usa esa tabla.
+
+## 12. La descarga de la Telemetría, en Excel (5 de noviembre de 2026)
+
+El CSV traía una sola tabla con todos los resultados juntos y sin decir si
+venían de un tótem o de la web. Ahora «Descargar Excel» baja un `.xlsx` con
+siete pestañas: **Léeme** (resumen tótems contra web, qué hay en cada pestaña
+y qué significa cada columna), **Tótems · resumen** (lo mismo que la sección
+Tótems), **resultados** y **pasadas** de los tótems y de la web por separado,
+y **Comentarios**. Respeta el rango de fechas del panel.
+
+- Las vistas del panel no dicen tótem o web; la cuenta del admin sí puede
+  leer `cm_sessions` (el tótem) y `cm_matches` (la pasada de cada resultado),
+  así que se cruzan en el navegador al descargar. No hubo que tocar la base.
+- Las respuestas salen con las palabras de la pantalla («Para una cita»),
+  y la Telemetría usa siempre las preguntas en español (`PREGUNTAS_ES`),
+  aunque quien la abra haya usado el Match en inglés en ese navegador.
+- `excel.js` arma el libro sin librerías: unos XML y un zip sin comprimir.
