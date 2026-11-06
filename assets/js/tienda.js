@@ -320,10 +320,10 @@ export async function sincronizarConTienda(data, cfg) {
     ...data.products.flatMap(p => p.hermanos || []),
     ...(data.otros || [])
   ]);
-  /*  Disponibles primero: si hay que dejar nuevos para el siguiente armado,
-   *  que sean los que hoy no se pueden comprar. */
-  const nuevos = [...vivos.values()].filter(x => !conocidos.has(x.h))
-    .sort((x, y) => (y.a ? 1 : 0) - (x.a ? 1 : 0))
+  /*  Solo los que hoy se pueden comprar: un agotado no compite en el motor
+   *  (engine.baseEligible), asi que pedir su ficha seria una peticion
+   *  perdida. Si le vuelve a entrar stock, se arma en esa visita. */
+  const nuevos = [...vivos.values()].filter(x => !conocidos.has(x.h) && x.a)
     .slice(0, TIENDA_MAX_NUEVOS);
   if (nuevos.length && cfg.reglas) {
     const reglas = await (await fetch(cfg.reglas)).json();

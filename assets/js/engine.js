@@ -149,6 +149,13 @@ function hayEscuelaSuficiente(a) {
 
 function baseEligible(p, a) {
   if (Number(p.stock || 0) <= 0) return false;      // sin existencia, fuera
+  /*  Solo compite lo que se puede comprar hoy (nov. 2026; antes los agotados
+   *  competian igual y el 60% de los #1 salia agotado). `available` lo pone
+   *  al dia tienda.js en cada visita, asi que un perfume que se agota deja
+   *  de salir y vuelve solo cuando le entra stock. Fuera de la tienda vale
+   *  lo que traia el catalogo al armarse. Las referencias de Fragrantica
+   *  (`externo`) no traen `available` y no se ven afectadas. */
+  if (p.available === false) return false;
   if (p.kind && p.kind !== 'perfume') return false;  // ni sets ni body sprays
   // Ficha demasiado pobre para juzgarla: con un solo acorde el reparto de
   // credito le da la especificidad maxima sin haberla ganado.

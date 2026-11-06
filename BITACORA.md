@@ -2065,3 +2065,30 @@ y **Comentarios**. Respeta el rango de fechas del panel.
   y la Telemetría usa siempre las preguntas en español (`PREGUNTAS_ES`),
   aunque quien la abra haya usado el Match en inglés en ese navegador.
 - `excel.js` arma el libro sin librerías: unos XML y un zip sin comprimir.
+
+## 13. Solo compite lo que tiene existencia (6 de noviembre de 2026)
+
+Hasta hoy los agotados competían igual que los disponibles y salían con la
+píldora «Agotado por ahora». Medido con `calidad.mjs`, el 60 % de los #1
+salía agotado. El usuario pidió que el Match solo recomiende lo que tiene
+stock y que eso se mantenga solo, sin volver a armar el catálogo.
+
+- `engine.baseEligible` descarta los productos con `available === false`.
+  `tienda.js` ya ponía `available` al día en cada visita (con la plantilla
+  `collection.cm-datos`), así que un perfume que se agota deja de salir y
+  vuelve solo cuando le entra stock. Fuera de la tienda vale la existencia
+  del último armado. Las referencias de Fragrantica (`externo`) no traen
+  `available` y siguen igual.
+- `sincronizarConTienda` solo pide la ficha de los productos nuevos que
+  están disponibles: un agotado no competiría y sería una petición perdida.
+- `calidad.mjs` antes → después: #1 agotado 60 % → 0 %; nota mediana del
+  #1 4,10 → 4,10; ganadores distintos 605 → 322; perfiles que honran todo
+  70 % → 47 %. Con unos 500 perfumes en vez de 1.360 hay más perfiles donde
+  el #1 incumple alguna respuesta; el Match lo explica en pantalla.
+- Probado en `theme dev` y en vivo con 12 resultados por enlace compartido
+  (`?notrack=1&lang=es`): 0 agotados. Theme `4859b3a`.
+
+Pendiente (parte 2): de los 14 productos nuevos con stock desde el 3 nov.,
+solo 1 trae acordes en la descripción; los demás necesitan el cruce con
+Fragrantica, que se hace fuera del navegador. La propuesta es un armado
+programado cada noche que publique el catálogo en Supabase.
