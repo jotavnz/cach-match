@@ -27,6 +27,8 @@ desktop.ini
 # Lo que sirve el navegador son las de assets/img/notas/, que salen de aqui
 # con `node scripts/optimizar-notas.mjs`. Los originales conviene guardarlos
 # fuera del repositorio; en git son 36 MB que nadie descarga para nada.
+# Desde nov. 2026 viven en ~/Downloads/Caché Match - Originales/assets/notas:
+# para regenerar, se copian aqui un momento y se corre el script.
 assets/notas/
 
 # sharp, que solo usa scripts/optimizar-notas.mjs. Se instala cuando hace
@@ -38,11 +40,13 @@ package-lock.json
 
 # Originales de los acordes: 34 PNG, 69 MB. Lo que sirve el navegador son las
 # webp de assets/img/acordes/. El despliegue ya los poda, pero sin esto se
-# pueden colar al repositorio.
+# pueden colar al repositorio. Viven en Caché Match - Originales/assets/acordes
+# (scripts/optimizar-acordes.mjs los lee de aqui cuando se copian de vuelta).
 assets/acordes/
 
 # Volcado completo de Fragrantica (Kaggle, ledecanteur/fragrantica-perfumes,
 # sep. 2026): 140 mil perfumes, 138 MB. Solo lo lee
 # scripts/match-fragrantica.py, que deja lo que hace falta en
 # data/fragrantica-match.tsv. Se vuelve a bajar de Kaggle si se pierde.
+# Copia en Caché Match - Originales/reference/fragrantica-2026.
 reference/fragrantica-2026/
